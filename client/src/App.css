@@ -5782,3 +5782,51 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Phones: filters as one swipeable row of small pills, and a shorter page intro */
+@media (max-width: 720px) {
+  .order-catalog-block .section.order-catalog-shell {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .flavor-filter-bar {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .flavor-filter-pills {
+    display: flex !important;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 8px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    margin: 0 -4px;
+    padding: 2px 4px 4px;
+  }
+  .flavor-filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .flavor-filter-pill {
+    width: auto !important;
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    white-space: nowrap;
+    padding: 7px 14px !important;
+    font-size: 0.88rem !important;
+    border-radius: 999px;
+  }
+  .flavor-filter-pill-active {
+    background: var(--river);
+    border-color: var(--river);
+    color: #fff;
+  }
+  .flavor-filter-input {
+    padding: 10px 14px !important;
+    border-radius: 999px;
+  }
+  .order-page-intro h1 {
+    font-size: 2.1rem;
+  }
+}
