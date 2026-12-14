@@ -4,7 +4,7 @@ import ccImage from '../assets/containers/sweet_cream_vanilla.png';
 import cookiesCreamImage from '../assets/cookes_cream_top.jpg';
 import applePieImage from '../assets/apple_pie.jpg';
 import chocolateTopImage from '../assets/chocolate_top.jpg';
-import strawberryTopImage from '../assets/strawberry_top.jpg';
+import strawberryTopImage from '../assets/strawberry_hearts.jpg';
 import lemonTopImage from '../assets/lemon_top_1.jpg';
 import coconutTopImage from '../assets/coconut_top.jpg';
 import cottonCandyTopImage from '../assets/cotton_candy_top.jpg';

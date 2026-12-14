@@ -1,11 +1,11 @@
 import waffleConesPhoto from '../assets/waffle_cones.jpg';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import pintPhoto from '../assets/chocolate_container_steel_barrel_v2.jpg';
+import pintPhoto from '../assets/containers/chocolate.png';
 import cakePhoto from '../assets/illustrations/ice_cream_cake.svg';
 import partyPhoto from '../assets/illustrations/party_in_a_box.svg';
 import sandwichPhoto from '../assets/ice_cream_sandwiches.jpg';
 import conePhoto from '../assets/salted_caramel.jpg';
-import flavorsPhoto from '../assets/strawberry_top.jpg';
+import flavorsPhoto from '../assets/strawberry_hearts.jpg';
 import bundlesPhoto from '../assets/coconut_top_home.jpg';
 import newArrivalsPhoto from '../assets/ricotta_fig.jpg';
 import glutenFreePhoto from '../assets/cookes_cream_top_order.jpg';
@@ -19,8 +19,23 @@ import strawberryScoop from '../assets/scoops/strawberry_scoop.png';
 import cottonCandyScoop from '../assets/scoops/cotton_candy_scoop.png';
 import pistachioScoop from '../assets/scoops/pistachio_scoop.png';
 import mooseTracksScoop from '../assets/scoops/moose_tracks_scoop.png';
+import { getContainerImage } from './containerImages';
 
 const prepackagedHref = '/order?filter=Prepackaged';
+
+// Take-home pints, shown with their tub pictures.
+const pintFlavors = [
+  { name: 'Chocolate', copy: 'Dark, fudgy, and rich.' },
+  { name: 'Strawberry', copy: 'Sweet, bright, and full of berries.' },
+  { name: 'Cookies and Cream', copy: 'Loaded with cookie pieces.' },
+  { name: 'Salted Caramel', copy: 'Buttery caramel with a pinch of salt.' },
+  { name: 'Mint Chocolate Chip', copy: 'Cool mint and chocolate chips.' },
+  { name: 'Moose Tracks', copy: 'Fudge ribbons and peanut butter cups.' },
+  { name: 'Sweet Cream Vanilla', copy: 'The one everything else is measured against.' },
+  { name: 'Cookie Dough', copy: 'Big chunks of chocolate chip cookie dough.' }
+]
+  .map((flavor) => ({ ...flavor, image: getContainerImage(flavor.name) }))
+  .filter((flavor) => flavor.image);
 
 const occasionProducts = [
   {
@@ -28,7 +43,6 @@ const occasionProducts = [
     copy: 'Packed by the pint, quart, or half gallon.',
     price: 'From $7.95',
     image: pintPhoto,
-    photo: true,
     href: prepackagedHref
   },
   {
@@ -174,7 +188,7 @@ const perks = [
 function Carousel({ label, autoPlay = false, interval = 3500, children }) {
   const trackRef = useRef(null);
   const pausedRef = useRef(false);
-  const [edges, setEdges] = useState({ atStart: true, atEnd: false });
+  const [edges, setEdges] = useState({ atStart: true, atEnd: false, progress: 0, share: 1 });
 
   const updateEdges = useCallback(() => {
     const track = trackRef.current;
@@ -182,7 +196,12 @@ function Carousel({ label, autoPlay = false, interval = 3500, children }) {
       return;
     }
     const maxScroll = track.scrollWidth - track.clientWidth;
-    setEdges({ atStart: track.scrollLeft <= 4, atEnd: track.scrollLeft >= maxScroll - 4 });
+    setEdges({
+      atStart: track.scrollLeft <= 4,
+      atEnd: track.scrollLeft >= maxScroll - 4,
+      progress: maxScroll > 0 ? Math.min(1, track.scrollLeft / maxScroll) : 0,
+      share: track.scrollWidth > 0 ? Math.min(1, track.clientWidth / track.scrollWidth) : 1
+    });
   }, []);
 
   const step = useCallback(() => {
@@ -273,6 +292,11 @@ function Carousel({ label, autoPlay = false, interval = 3500, children }) {
           ›
         </button>
       ) : null}
+      {edges.share < 1 ? (
+        <div className="jh-carousel-progress" aria-hidden="true">
+          <span style={{ width: `${edges.share * 100}%`, left: `${edges.progress * (1 - edges.share) * 100}%` }} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -341,6 +365,37 @@ function HomeSalesSections() {
         </div>
       </section>
 
+      <section className="jh-row" id="pints">
+        <div className="section">
+          <div className="jh-row-head">
+            <h2 className="jh-display">Take home a pint</h2>
+            <a className="jh-button" href={prepackagedHref}>
+              Shop Pints
+            </a>
+          </div>
+          <Carousel label="Pints">
+            {pintFlavors.map((flavor) => (
+              <article className="jh-product jh-pint" role="listitem" key={flavor.name}>
+                <a className="jh-product-tile jh-pint-tile" href={prepackagedHref}>
+                  <img loading="lazy" decoding="async" src={flavor.image} alt="" />
+                  <span className="jh-plus" aria-hidden="true">+</span>
+                </a>
+                <h3>
+                  <a href={prepackagedHref}>{flavor.name}</a>
+                </h3>
+                <p>{flavor.copy}</p>
+                <span className="jh-price">Pint $7.95</span>
+              </article>
+            ))}
+          </Carousel>
+        </div>
+      </section>
+
+      <div className="jh-explore">
+        <div className="jh-explore-head section">
+          <h2 className="jh-display">Explore</h2>
+        </div>
+        <div className="jh-explore-track">
       {exploreSections.map((section, index) => (
         <section
           key={section.id}
@@ -365,6 +420,8 @@ function HomeSalesSections() {
           </div>
         </section>
       ))}
+        </div>
+      </div>
 
       <section className="jh-perks">
         <div className="section">

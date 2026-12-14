@@ -5254,3 +5254,309 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
   display: flex;
   justify-content: center;
 }
+
+/* ---- Closed drawers: keep them (and their shadows) off the page ---- */
+.cart-drawer:not(.cart-drawer-open),
+.cake-builder-drawer:not(.cake-builder-drawer-open) {
+  visibility: hidden;
+  box-shadow: none;
+  transition: transform 180ms ease, visibility 0s linear 180ms;
+}
+.cart-drawer-open,
+.cake-builder-drawer-open {
+  visibility: visible;
+}
+
+/* ---- Pint tiles (tub pictures) ---- */
+.jh-pint-tile {
+  background: linear-gradient(180deg, #f6f1ea 0%, #ece4d8 100%);
+}
+.jh-pint-tile img {
+  padding: 8% 14% 6%;
+  filter: drop-shadow(0 14px 18px rgba(12, 41, 64, 0.18));
+}
+
+/* ---- Carousel progress bar (shown on phones) ---- */
+.jh-carousel-progress {
+  display: none;
+  position: relative;
+  height: 3px;
+  margin: 22px 2px 0;
+  border-radius: 3px;
+  background: rgba(12, 41, 64, 0.12);
+  overflow: hidden;
+}
+.jh-carousel-progress span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--navy);
+  transition: left 120ms linear;
+}
+
+/* Explore: stacked blocks on larger screens */
+.jh-explore-head {
+  display: none;
+}
+
+/* ---- Phones, in the spirit of jenis.com ---- */
+@media (max-width: 720px) {
+  /* Header: menu left, logo centred, cart right */
+  .topbar {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(12, 41, 64, 0.08);
+  }
+  .topbar .brand {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .topbar .brand-wordmark {
+    height: 34px;
+    width: auto;
+  }
+  .topbar-mobile-actions {
+    display: contents;
+  }
+  .topbar-mobile-actions .mobile-menu-button {
+    grid-column: 1;
+    grid-row: 1;
+    border: 0;
+    background: transparent;
+  }
+  .topbar-mobile-actions .cart-nav-button {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .jh-hero {
+    margin-top: 0;
+  }
+
+  /* Hero: picture full width, card tucked up under it */
+  .jh-hero-media {
+    aspect-ratio: 4 / 3.4;
+  }
+  .jh-hero-card {
+    margin: -40px 12px 0;
+    padding: 22px 20px 24px;
+  }
+  .jh-hero-card .jh-display,
+  .jh-hero-card h1 {
+    font-size: clamp(1.9rem, 8.6vw, 2.4rem);
+  }
+  .jh-hero-card .jh-button,
+  .jh-hero-card a.jh-button {
+    display: block;
+    width: 100%;
+    text-align: center;
+  }
+
+  /* Section headings centred, buttons full width under the row */
+  .jh-statement,
+  .jh-perks {
+    padding: 44px 0;
+    text-align: center;
+  }
+  .jh-row {
+    padding: 40px 0 44px;
+  }
+  .jh-row .section {
+    display: flex;
+    flex-direction: column;
+  }
+  .jh-row-head {
+    display: contents;
+  }
+  .jh-row-head .jh-display {
+    order: 0;
+    text-align: center;
+    margin: 0 0 20px;
+    font-size: clamp(1.6rem, 7vw, 2rem);
+  }
+  .jh-row .jh-carousel {
+    order: 1;
+  }
+  .jh-row-head .jh-button {
+    order: 2;
+    align-self: stretch;
+    text-align: center;
+    margin-top: 22px;
+  }
+  .jh-statement .jh-display {
+    font-size: clamp(1.6rem, 7vw, 2rem);
+  }
+  .jh-statement .jh-button {
+    display: block;
+    text-align: center;
+  }
+
+  /* Swipe rows: one big card with a peek of the next, snapping into place */
+  .jh-carousel-track {
+    grid-auto-columns: 78%;
+    gap: 14px;
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 0;
+  }
+  .jh-carousel-track > * {
+    scroll-snap-align: start;
+  }
+  .jh-carousel-progress {
+    display: block;
+  }
+  .jh-product h3 {
+    text-align: center;
+  }
+  .jh-product p,
+  .jh-product .jh-price {
+    text-align: center;
+  }
+  .jh-product .jh-price {
+    display: block;
+  }
+
+  /* Explore: one swipeable row of cards instead of six tall blocks */
+  .jh-explore {
+    padding: 40px 0 44px;
+  }
+  .jh-explore-head {
+    display: block;
+    text-align: center;
+  }
+  .jh-explore-head .jh-display {
+    margin: 0 0 20px;
+    font-size: clamp(1.6rem, 7vw, 2rem);
+  }
+  .jh-explore-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 82%;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 0 16px 6px;
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 16px;
+    scrollbar-width: none;
+  }
+  .jh-explore-track::-webkit-scrollbar {
+    display: none;
+  }
+  .jh-explore-track .jh-split,
+  .jh-explore-track .jh-split-reverse {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    scroll-snap-align: start;
+    background: var(--paper);
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(12, 41, 64, 0.08);
+  }
+  .jh-explore-track .jh-split-media {
+    aspect-ratio: 4 / 3;
+    order: 0;
+  }
+  .jh-explore-track .jh-split-copy {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 18px 18px 20px;
+  }
+  .jh-explore-track .jh-split-copy .jh-display {
+    font-size: 1.35rem;
+    margin: 6px 0 8px;
+  }
+  .jh-explore-track .jh-split-copy p {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.95rem;
+    margin: 0 0 16px;
+  }
+  .jh-explore-track .jh-actions {
+    margin-top: auto;
+  }
+  .jh-explore-track .jh-actions .jh-button {
+    display: block;
+    text-align: center;
+  }
+  .jh-explore-track .jh-text-link {
+    display: none;
+  }
+
+  /* Perks: compact list, icon beside the words */
+  .jh-perk-grid {
+    gap: 18px;
+    text-align: left;
+  }
+  .jh-perk {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    column-gap: 14px;
+    align-items: start;
+  }
+  .jh-perk svg {
+    grid-row: span 2;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+  }
+  .jh-perk h3 {
+    margin: 2px 0 4px;
+    font-size: 1.05rem;
+  }
+  .jh-perk p {
+    margin: 0;
+  }
+  .jh-perks .jh-actions-center .jh-button {
+    display: block;
+    width: 100%;
+    text-align: center;
+  }
+
+  /* "Find an order": a small round button that stays out of the way */
+  .order-support-widget {
+    right: 14px;
+    bottom: 14px;
+  }
+}
+
+@media (max-width: 720px) {
+  .order-support-launcher {
+    padding: 8px;
+    gap: 0;
+  }
+  .order-support-launcher span {
+    width: 40px;
+    height: 40px;
+  }
+  .order-support-launcher strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .jh-explore-track .jh-actions {
+    display: block;
+  }
+  .jh-explore-track .jh-actions .jh-button {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .jh-perks .jh-display {
+    font-size: clamp(1.6rem, 7vw, 2rem);
+    margin-bottom: 24px;
+  }
+}
