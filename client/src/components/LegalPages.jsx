@@ -11,7 +11,7 @@ const EMAIL = 'info@steelbarrelcreamery.com';
 const PHONE = '(406) 218-6410';
 const PHONE_HREF = 'tel:+14062186410';
 const SITE = 'steelbarrelcreamery.com';
-const UPDATED = 'December 13, 2026';
+const UPDATED = 'December 14, 2026';
 const SMS_MAX = 4;
 
 function LegalShell({ eyebrow, title, intro, children, openCart, cartCount }) {
@@ -79,6 +79,18 @@ export function PrivacyPolicyPage({ openCart, cartCount = 0 }) {
           them.
         </li>
         <li>
+          <strong>Sign in with Google:</strong> if you choose to sign in with your Google account, Google shares your name, email address and profile picture with us,
+          and confirms that your email address is verified. We use these only to create and sign in to your account. We don't receive your Google password or access to
+          anything else in your Google account. Google's use of your information is described in the{' '}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">
+            Google Privacy Policy
+          </a>
+          .
+        </li>
+        <li>
+          <strong>Refunds and store credit:</strong> refunds we issue and any store credit balance, with the reason and the order it relates to.
+        </li>
+        <li>
           <strong>Communication choices:</strong> whether you agreed to order emails, order texts, marketing emails and marketing texts, and when and how you agreed or opted
           out.
         </li>
@@ -135,6 +147,9 @@ export function PrivacyPolicyPage({ openCart, cartCount = 0 }) {
         </li>
         <li>
           <strong>Twilio and SendGrid</strong>, to deliver our text messages and emails.
+        </li>
+        <li>
+          <strong>Google</strong>, only if you choose Sign in with Google, to confirm who you are.
         </li>
         <li>
           <strong>Website hosting and database providers</strong>, to run the site and store order records.
@@ -229,7 +244,18 @@ export function TermsPage({ openCart, cartCount = 0 }) {
         <li>
           If something is wrong with your order, let us know within 24 hours with your order number, and we'll make it right with a replacement, credit or refund.
         </li>
+        <li>
+          Refunds go back to the original payment method. Card refunds are sent through Stripe and usually appear on your statement within 5–10 business days, depending
+          on your bank. If you agree, we can give the refund as store credit instead.
+        </li>
       </ul>
+
+      <h2>Store credit</h2>
+      <p>
+        Store credit can be used toward future orders with {BRAND}. It has no cash value, can't be exchanged for cash or transferred to someone else, and isn't
+        refundable, except where the law requires. It doesn't expire unless we tell you otherwise when we issue it. Store credit is tied to the email address or
+        phone number on your orders; ask us at checkout or pickup to apply it. We may remove store credit that was issued by mistake or obtained through fraud.
+      </p>
 
       <h2>Discount codes and Rewards</h2>
       <p>
