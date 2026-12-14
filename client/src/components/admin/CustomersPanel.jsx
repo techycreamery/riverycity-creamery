@@ -18,6 +18,9 @@ function when(order) {
   return order.pickupTime ? `Pickup ${pickupLabel(order.pickupTime)}` : 'Pickup';
 }
 
+// Customers without an email are keyed by phone ("phone:4065550101").
+const keyOf = (customer) => customer.key || customer.email;
+
 function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team = [], groups = [], me = '' }) {
   const [customers, setCustomers] = useState([]);
   const [view, setView] = useState({});
@@ -53,7 +56,8 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
   const visible = useMemo(() => visibleCustomers(customers, view), [customers, view]);
   const accounts = visible.filter((customer) => customer.hasAccount).length;
 
-  const selected = customers.find((customer) => customer.email === selectedEmail);
+  const selected = customers.find((customer) => keyOf(customer) === selectedEmail);
+  const selectedKey = selected ? keyOf(selected) : '';
   const [detail, setDetail] = useState(null);
 
   const loadDetail = useCallback(async (email) => {
@@ -71,16 +75,17 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
   }, [selectedEmail, loadDetail]);
 
   useEffect(() => {
-    if (selected) setForm({ firstName: selected.firstName || '', lastName: selected.lastName || '', phone: selected.phone || '', notes: selected.notes || '' });
+    if (selected) setForm({ firstName: selected.firstName || '', lastName: selected.lastName || '', phone: selected.phone || '', notes: selected.notes || '', email: '' });
     setNote('');
   }, [selectedEmail]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (changes, message) => {
     setError('');
     try {
-      await request(`/customers/${encodeURIComponent(selected.email)}`, { method: 'PATCH', body: changes });
+      const { customer } = await request(`/customers/${encodeURIComponent(selectedKey)}`, { method: 'PATCH', body: changes });
       await load();
-      await loadDetail(selected.email);
+      if (customer?.key && customer.key !== selectedKey) setSelectedEmail(customer.key);
+      else await loadDetail(selectedKey);
       setNote(message);
     } catch (saveError) {
       setError(saveError.message);
@@ -104,10 +109,10 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
       const { customer } = await request('/customers', { method: 'POST', body: newCustomer });
       await load();
       setView({});
-      setSelectedEmail(customer.email);
+      setSelectedEmail(keyOf(customer));
       setAdding(false);
       setNote(`${fullName(customer)} added.`);
-      if (newCustomer.invite) await resetLink(customer);
+      if (newCustomer.invite && customer.email) await resetLink(customer);
       setNewCustomer({ firstName: '', lastName: '', email: '', phone: '', notes: '', invite: false });
     } catch (addError) {
       setError(addError.message);
@@ -137,7 +142,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
             </div>
             <label>
               Email
-              <input type="email" value={newCustomer.email} onChange={(event) => setNewCustomer({ ...newCustomer, email: event.target.value })} required />
+              <input type="email" value={newCustomer.email} onChange={(event) => setNewCustomer({ ...newCustomer, email: event.target.value })} placeholder="Optional if you add a phone number" />
             </label>
             <label>
               Phone
@@ -162,10 +167,10 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
         {!loading && !visible.length ? <p className="admin-muted">{customers.length ? 'No matching customers.' : 'No customers yet.'}</p> : null}
         <div className="admin-rows">
           {visible.map((customer) => (
-            <button key={customer.email} type="button" className={`admin-row${customer.email === selectedEmail ? ' is-selected' : ''}`} onClick={() => setSelectedEmail(customer.email)}>
+            <button key={keyOf(customer)} type="button" className={`admin-row${keyOf(customer) === selectedEmail ? ' is-selected' : ''}`} onClick={() => setSelectedEmail(keyOf(customer))}>
               <span className="admin-row-main">
                 <strong>{fullName(customer)}</strong>
-                <span className="admin-record-email" title={customer.email}>{customer.email}</span>
+                <span className="admin-record-email" title={customer.email || customer.phone}>{customer.email || `${customer.phone} · no email`}</span>
                 {view.sort === 'latest' && <span>{customer.lastOrderAt ? `Last order ${shortDate(customer.lastOrderAt)}` : 'No orders yet'}</span>}
               </span>
               <span className="admin-row-side">
@@ -231,7 +236,11 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
               </div>
               <label>
                 Email
-                <input value={selected.email} disabled />
+                {selected.email ? (
+                  <input value={selected.email} disabled />
+                ) : (
+                  <input type="email" value={form.email || ''} placeholder="No email yet. Add one to send emails and invite them." onChange={(event) => setForm({ ...form, email: event.target.value })} />
+                )}
               </label>
               <label>
                 Phone
@@ -245,7 +254,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
                 <button type="submit" className="admin-button admin-button-primary">
                   Save
                 </button>
-                <button type="button" className="admin-button" onClick={() => onCompose({ onSent: () => loadDetail(selected.email), title: 'Message customer', to: { name: fullName(selected), email: selected.email, phone: form.phone }, subject: 'From Steel Barrel Creamery', body: `Hi ${selected.firstName || 'there'}, ` })}>
+                <button type="button" className="admin-button" onClick={() => onCompose({ onSent: () => loadDetail(selectedKey), title: 'Message customer', to: { name: fullName(selected), email: selected.email, phone: form.phone }, subject: 'From Steel Barrel Creamery', body: `Hi ${selected.firstName || 'there'}, ` })}>
                   Message
                 </button>
                 {selected.hasAccount ? (
@@ -265,7 +274,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
                     </button>
                   </>
                 ) : (
-                  <button type="button" className="admin-button" onClick={() => resetLink()}>
+                  <button type="button" className="admin-button" onClick={() => resetLink()} disabled={!selected.email} title={selected.email ? '' : 'Add an email first'}>
                     Invite to create a login
                   </button>
                 )}
@@ -351,13 +360,13 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
               <h3>Team discussion</h3>
               <TeamThread
                 request={request}
-                thread={`customer:${selected.email}`}
+                thread={`customer:${selectedKey}`}
                 team={team}
                 groups={groups}
                 me={me}
                 compact
                 placeholder="Talk about this customer. Type @ to tag someone, or ! for shortcuts like !message or !task."
-                taskContext={{ customerEmail: selected.email, label: fullName(selected) }}
+                taskContext={{ customerEmail: selectedKey, label: fullName(selected) }}
                 commands={[
                   {
                     id: 'message',
@@ -370,7 +379,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
                         channel: word === 'text' ? 'Text' : word === 'email' ? 'Email' : undefined,
                         subject: 'From Steel Barrel Creamery',
                         body: `Hi ${selected.firstName || 'there'}, ${rest}`.trim(),
-                        onSent: () => loadDetail(selected.email)
+                        onSent: () => loadDetail(selectedKey)
                       }
                     })
                   }
@@ -381,7 +390,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
 
             <section className="admin-detail-section">
               <h3>Communication history</h3>
-              <MessageHistory request={request} onCompose={onCompose} entries={detail ? detail.history : null} onChanged={() => loadDetail(selected.email)} />
+              <MessageHistory request={request} onCompose={onCompose} entries={detail ? detail.history : null} onChanged={() => loadDetail(selectedKey)} />
             </section>
           </>
         )}

@@ -373,22 +373,46 @@ router.post('/messages', anyone, handle(async (req, res) => {
 }));
 
 // ---- Customers ----
+// Customers are known by email, or by phone number when they never gave an email
+// (phone and walk-in orders). A phone-only order whose number matches a customer
+// with an email belongs to that customer. Keys: the email, or "phone:4065550101".
+const phoneKeyOf = (phone) => String(phone || '').replace(/\D/g, '').slice(-10);
+function customerIndex(records, allOrders) {
+  const emailByPhone = new Map();
+  const note = (email, phone) => {
+    const digits = phoneKeyOf(phone);
+    if (email && digits.length === 10 && !emailByPhone.has(digits)) emailByPhone.set(digits, email);
+  };
+  records.forEach((record) => note(auth.normalizeEmail(record.email), record.phone));
+  allOrders.forEach((order) => note(auth.normalizeEmail(order.customer?.email), order.customer?.phone));
+  const keyFor = (email, phone) => {
+    const normalized = auth.normalizeEmail(email);
+    if (normalized) return normalized;
+    const digits = phoneKeyOf(phone);
+    if (digits.length !== 10) return '';
+    return emailByPhone.get(digits) || `phone:${digits}`;
+  };
+  return { keyFor, orderKey: (order) => keyFor(order.customer?.email, order.customer?.phone) };
+}
+
 router.get('/customers', managers, handle(async (req, res) => {
   const [records, allOrders, list] = await Promise.all([customers.customers.list(), orders.list(), mailingList.list()]);
-  const byEmail = new Map();
-  const entry = (email) => {
-    const key = auth.normalizeEmail(email);
+  const index = customerIndex(records, allOrders);
+  const byKey = new Map();
+  const entry = (key) => {
     if (!key) return null;
-    if (!byEmail.has(key)) byEmail.set(key, { email: key, firstName: '', lastName: '', phone: '', orderCount: 0, totalSpend: 0, lastOrderAt: null, hasAccount: false, active: true, notes: '', subscribed: false });
-    return byEmail.get(key);
+    if (!byKey.has(key)) {
+      byKey.set(key, { key, email: key.startsWith('phone:') ? '' : key, firstName: '', lastName: '', phone: '', orderCount: 0, totalSpend: 0, lastOrderAt: null, hasAccount: false, active: true, notes: '', subscribed: false });
+    }
+    return byKey.get(key);
   };
   for (const record of records) {
-    const item = entry(record.email);
+    const item = entry(index.keyFor(record.email, record.phone));
     if (!item) continue;
-    Object.assign(item, customers.publicCustomer(record));
+    Object.assign(item, customers.publicCustomer(record), { key: item.key, email: item.email });
   }
   for (const order of allOrders) {
-    const item = entry(order.customer?.email);
+    const item = entry(index.orderKey(order));
     if (!item) continue;
     item.firstName = item.firstName || order.customer?.firstName || '';
     item.lastName = item.lastName || order.customer?.lastName || '';
@@ -398,10 +422,10 @@ router.get('/customers', managers, handle(async (req, res) => {
     if (!item.lastOrderAt || String(order.createdAt) > String(item.lastOrderAt)) item.lastOrderAt = order.createdAt;
   }
   for (const subscriber of list) {
-    const item = byEmail.get(auth.normalizeEmail(subscriber.email));
+    const item = byKey.get(index.keyFor(subscriber.email, subscriber.phone));
     if (item && subscriber.status !== 'Unsubscribed') item.subscribed = true;
   }
-  const result = [...byEmail.values()].map((item) => ({ ...item, totalSpend: Number(item.totalSpend.toFixed(2)) }));
+  const result = [...byKey.values()].map((item) => ({ ...item, totalSpend: Number(item.totalSpend.toFixed(2)) }));
   result.sort((a, b) => String(b.lastOrderAt || b.createdAt || '').localeCompare(String(a.lastOrderAt || a.createdAt || '')));
   res.json({ customers: result });
 }));
@@ -562,35 +586,43 @@ router.post('/messages/resend', anyone, handle(async (req, res) => {
 
 // One customer: account, orders, communication preferences and everything sent to them.
 router.get('/customers/:email/detail', managers, handle(async (req, res) => {
-  const email = auth.normalizeEmail(req.params.email);
-  if (!email) throw userError('Customer not found.', 404);
+  const raw = String(req.params.email || '').trim();
+  const phoneOnly = raw.toLowerCase().startsWith('phone:');
+  const key = phoneOnly ? `phone:${phoneKeyOf(raw.slice(6))}` : auth.normalizeEmail(raw);
+  if (!key || key === 'phone:') throw userError('Customer not found.', 404);
   const commStore = require('../lib/communicationStore').current();
-  const [record, allOrders, list, sent] = await Promise.all([
-    customers.findByEmail(email),
+  const [records, allOrders, list, sent] = await Promise.all([
+    customers.customers.list(),
     orders.list(),
     mailingList.list(),
     messages.list()
   ]);
+  const index = customerIndex(records, allOrders);
+  const record = records.find((entry) => index.keyFor(entry.email, entry.phone) === key) || null;
+  const email = phoneOnly ? '' : key;
   const theirOrders = allOrders
-    .filter((order) => auth.normalizeEmail(order.customer?.email) === email)
+    .filter((order) => index.orderKey(order) === key)
     .sort(byNewest)
     .map(withLabels);
+  if (!record && !theirOrders.length && phoneOnly) throw userError('Customer not found.', 404);
   const latest = theirOrders[0];
-  const phone = record?.phone || latest?.customer?.phone || '';
+  const phone = record?.phone || latest?.customer?.phone || (phoneOnly ? key.slice(6) : '');
   const phoneKey = last10(phone);
 
   // Saved choices from the preferences page win; otherwise the boxes ticked at their latest checkout.
-  const saved = await commStore.prefs.get(email).catch(() => null);
+  const saved = email ? await commStore.prefs.get(email).catch(() => null) : null;
   const fromCheckout = latest?.communicationConsent || null;
   const source = saved ? 'Preferences page' : fromCheckout ? `Checkout, order #${latest.reference}` : '';
   const choice = (key, fallback = false) => Boolean(saved ? saved[key] : fromCheckout ? fromCheckout[key] : fallback);
-  const subscriber = list.find((entry) => entry.email === email || (phoneKey && last10(entry.phone) === phoneKey));
+  const subscriber = list.find((entry) => (email && entry.email === email) || (phoneKey && last10(entry.phone) === phoneKey));
   const suppressed = phoneKey ? await commStore.suppressions.get(`+1${phoneKey}`).catch(() => null) : null;
 
   const history = await messageHistory({ email, phoneKey, sent });
 
   res.json({
+    key,
     email,
+    phone,
     account: record?.passwordHash
       ? { active: record.active !== false, createdAt: record.createdAt, lastLoginAt: record.lastLoginAt || null }
       : null,
@@ -627,17 +659,44 @@ router.get('/customers/:email/detail', managers, handle(async (req, res) => {
 router.post('/customers', managers, handle(async (req, res) => {
   const body = req.body || {};
   const email = auth.normalizeEmail(body.email);
-  if (!auth.looksLikeEmail(email)) throw userError('Enter a valid email address.');
   if (!String(body.firstName || '').trim()) throw userError("Enter the customer's first name.");
+  if (!email) {
+    // No email: keep them by phone number.
+    const digits = phoneKeyOf(body.phone);
+    if (digits.length !== 10) throw userError('Enter an email address or a 10-digit phone number.');
+    const [records, allOrders] = await Promise.all([customers.customers.list(), orders.list()]);
+    const index = customerIndex(records, allOrders);
+    if (records.some((record) => index.keyFor(record.email, record.phone) === index.keyFor('', digits)) || allOrders.some((order) => index.orderKey(order) === index.keyFor('', digits))) {
+      throw userError('There is already a customer with that phone number. Search for them in the list.');
+    }
+    const customer = await customers.upsertByPhone(body.phone, { firstName: body.firstName, lastName: body.lastName, phone: body.phone, notes: body.notes });
+    return res.status(201).json({ customer: { ...customer, key: `phone:${digits}` } });
+  }
+  if (!auth.looksLikeEmail(email)) throw userError('Enter a valid email address.');
   const known = (await customers.findByEmail(email)) || (await orders.list()).some((order) => auth.normalizeEmail(order.customer?.email) === email);
   if (known) throw userError('There is already a customer with that email. Search for them in the list.');
   const customer = await customers.upsertByEmail(email, { firstName: body.firstName, lastName: body.lastName, phone: body.phone, notes: body.notes });
-  res.status(201).json({ customer });
+  res.status(201).json({ customer: { ...customer, key: email } });
 }));
 
 router.patch('/customers/:email', managers, handle(async (req, res) => {
-  const customer = await customers.upsertByEmail(req.params.email, req.body || {});
-  res.json({ customer });
+  const raw = String(req.params.email || '').trim();
+  if (raw.toLowerCase().startsWith('phone:')) {
+    const digits = phoneKeyOf(raw.slice(6));
+    const body = req.body || {};
+    // Keep the name from their order if staff only add notes.
+    const fromOrder = (await orders.list()).find((order) => !order.customer?.email && phoneKeyOf(order.customer?.phone) === digits);
+    const customer = await customers.upsertByPhone(digits, {
+      firstName: body.firstName ?? fromOrder?.customer?.firstName,
+      lastName: body.lastName ?? fromOrder?.customer?.lastName,
+      phone: body.phone ?? fromOrder?.customer?.phone ?? digits,
+      notes: body.notes,
+      email: body.email
+    });
+    return res.json({ customer: { ...customer, key: customer.email || `phone:${digits}` } });
+  }
+  const customer = await customers.upsertByEmail(raw, req.body || {});
+  res.json({ customer: { ...customer, key: customer.email } });
 }));
 
 router.post('/customers/:email/reset-link', managers, handle(async (req, res) => {

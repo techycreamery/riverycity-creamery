@@ -781,3 +781,36 @@ test('sign in with Google: customers get an account, staff need an existing logi
   process.env.GOOGLE_STAFF_DOMAIN = '';
   process.env.GOOGLE_CLIENT_ID = '';
 });
+
+test('customers: phone-only orders show up as customers, keyed by phone', async () => {
+  const order = { source: 'phone', items: [{ productId: 'take-home', flavor: 'Chocolate', size: 'Pint', quantity: 1 }], fulfillmentMethod: 'pickup', pickupTime: '2026-12-18T12:00', payment: { when: 'later' } };
+  const placed = await call('POST', '/api/admin/orders', { ...order, customer: { firstName: 'percy', lastName: 'phoneonly', phone: '(406) 555-0144' } }, ownerToken);
+  assert.equal(placed.status, 201, JSON.stringify(placed.body));
+  const list = async () => (await call('GET', '/api/admin/customers', null, ownerToken)).body.customers;
+  const percy = (await list()).find((c) => c.key === 'phone:4065550144');
+  assert.ok(percy, 'phone-only customer is listed');
+  assert.equal(percy.email, '');
+  assert.equal(percy.firstName, 'Percy');
+  assert.equal(percy.orderCount, 1);
+
+  const detail = await call('GET', `/api/admin/customers/${encodeURIComponent('phone:4065550144')}/detail`, null, ownerToken);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.orders.length, 1);
+
+  // Notes save against the phone number; adding an email turns them into a regular customer.
+  assert.equal((await call('PATCH', `/api/admin/customers/${encodeURIComponent('phone:4065550144')}`, { notes: 'Likes chocolate' }, ownerToken)).status, 200);
+  assert.equal((await list()).find((c) => c.key === 'phone:4065550144').notes, 'Likes chocolate');
+  const withEmail = await call('PATCH', `/api/admin/customers/${encodeURIComponent('phone:4065550144')}`, { email: 'percy@example.invalid' }, ownerToken);
+  assert.equal(withEmail.body.customer.key, 'percy@example.invalid');
+  const merged = (await list()).filter((c) => c.firstName === 'Percy');
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].key, 'percy@example.invalid');
+  assert.equal(merged[0].orderCount, 1); // the phone-only order follows them
+
+  // A customer can be added by hand with just a phone number.
+  const added = await call('POST', '/api/admin/customers', { firstName: 'Walk', lastName: 'In', phone: '406-555-0133' }, ownerToken);
+  assert.equal(added.status, 201);
+  assert.equal(added.body.customer.key, 'phone:4065550133');
+  assert.equal((await call('POST', '/api/admin/customers', { firstName: 'Walk', phone: '406-555-0133' }, ownerToken)).status, 400);
+  assert.equal((await call('POST', '/api/admin/customers', { firstName: 'Nobody' }, ownerToken)).status, 400);
+});

@@ -24,7 +24,10 @@ function sessionFor(customer) {
   return { token, customer: publicCustomer(customer) };
 }
 
-const findByEmail = (email) => customers.findOne({ email: auth.normalizeEmail(email) });
+const findByEmail = (email) => {
+  const normalized = auth.normalizeEmail(email);
+  return normalized ? customers.findOne({ email: normalized }) : Promise.resolve(null);
+};
 
 async function signup({ firstName, lastName, email, phone, password }) {
   const normalized = auth.normalizeEmail(email);
@@ -138,4 +141,37 @@ async function upsertByEmail(email, changes) {
   return publicCustomer(saved);
 }
 
-module.exports = { customers, publicCustomer, findByEmail, signup, login, googleLogin, fromToken, updateProfile, newResetLink, resetPassword, upsertByEmail };
+const phoneDigits = (phone) => String(phone || '').replace(/\D/g, '').slice(-10);
+
+// Customers who only gave a phone number (phone and walk-in orders) are kept by phone.
+async function findByPhoneOnly(phone) {
+  const digits = phoneDigits(phone);
+  if (digits.length !== 10) return null;
+  return (await customers.list()).find((record) => !record.email && phoneDigits(record.phone) === digits) || null;
+}
+
+async function upsertByPhone(phone, changes) {
+  const digits = phoneDigits(phone);
+  if (digits.length !== 10) throw new Error('Enter a 10-digit phone number.');
+  const existing = await findByPhoneOnly(digits);
+  const patch = {};
+  ['firstName', 'lastName', 'notes'].forEach((key) => {
+    if (changes[key] !== undefined) patch[key] = String(changes[key]).trim();
+  });
+  if (patch.firstName !== undefined) patch.firstName = formatName(patch.firstName);
+  if (patch.lastName !== undefined) patch.lastName = formatName(patch.lastName, { lastName: true });
+  if (changes.phone !== undefined && phoneDigits(changes.phone).length === 10) patch.phone = String(changes.phone).trim();
+  // Adding an email turns them into a regular (email) customer.
+  const email = auth.normalizeEmail(changes.email);
+  if (email) {
+    if (!auth.looksLikeEmail(email)) throw new Error('Enter a valid email address.');
+    if (await findByEmail(email)) throw new Error('Another customer already has that email.');
+    patch.email = email;
+  }
+  const saved = existing
+    ? await customers.update(existing._id, patch)
+    : await customers.insert({ email: '', phone: String(changes.phone || digits).trim(), active: true, source: 'Staff', ...patch });
+  return publicCustomer(saved);
+}
+
+module.exports = { customers, publicCustomer, findByEmail, findByPhoneOnly, upsertByPhone, phoneDigits, signup, login, googleLogin, fromToken, updateProfile, newResetLink, resetPassword, upsertByEmail };
