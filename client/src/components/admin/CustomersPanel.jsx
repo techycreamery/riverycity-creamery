@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import TeamThread from './TeamThread';
 import MessageHistory from './MessageHistory';
 import ListControls from './ListControls';
+import TagEditor, { TagChips } from './TagEditor';
 import { customerSorts, fullName, visibleCustomers } from './listOptions';
 import { currency, itemLine, pickupLabel, shortDate } from './adminApi';
 
@@ -54,6 +55,12 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
   }, [load]);
 
   const visible = useMemo(() => visibleCustomers(customers, view), [customers, view]);
+  const tagFilter = useMemo(() => {
+    const seen = new Map();
+    customers.forEach((customer) => (customer.tags || []).forEach((tag) => seen.set(tag.toLowerCase(), tag)));
+    const options = [...seen.values()].sort((a, b) => a.localeCompare(b));
+    return { key: 'tag', label: 'Tag', options: [['', 'Any tag'], ...options.map((tag) => [tag, tag])] };
+  }, [customers]);
   const accounts = visible.filter((customer) => customer.hasAccount).length;
 
   const selected = customers.find((customer) => keyOf(customer) === selectedEmail);
@@ -161,7 +168,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
           </form>
         ) : null}
         <ListControls name="customers" placeholder="Search name, email or phone"
-          sorts={customerSorts} filters={filters} value={view} onChange={setView}
+          sorts={customerSorts} filters={[...filters, tagFilter]} value={view} onChange={setView}
           count={visible.length} total={customers.length} loading={loading}
           summary={`${accounts} ${accounts === 1 ? 'account' : 'accounts'}`} />
         {!loading && !visible.length ? <p className="admin-muted">{customers.length ? 'No matching customers.' : 'No customers yet.'}</p> : null}
@@ -172,6 +179,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
                 <strong>{fullName(customer)}</strong>
                 <span className="admin-record-email" title={customer.email || customer.phone}>{customer.email || `${customer.phone} · no email`}</span>
                 {view.sort === 'latest' && <span>{customer.lastOrderAt ? `Last order ${shortDate(customer.lastOrderAt)}` : 'No orders yet'}</span>}
+                <TagChips tags={customer.tags} />
               </span>
               <span className="admin-row-side">
                 <span>
@@ -203,6 +211,23 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
                 {selected.hasAccount ? (selected.active ? 'Has account' : 'Deactivated') : 'No account'}
               </span>
             </div>
+            <section className="admin-detail-section">
+              <h3>Tags</h3>
+              <TagEditor
+                key={selectedKey}
+                request={request}
+                tags={selected.tags || []}
+                onSave={async (tags) => {
+                  setError('');
+                  try {
+                    await request(`/customers/${encodeURIComponent(selectedKey)}`, { method: 'PATCH', body: { tags } });
+                    await load();
+                  } catch (tagError) {
+                    setError(tagError.message);
+                  }
+                }}
+              />
+            </section>
             <section className="admin-detail-section">
               <h3>Account</h3>
               {detail?.account ? (

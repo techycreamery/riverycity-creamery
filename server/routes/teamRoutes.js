@@ -223,7 +223,8 @@ function checkThread(thread, me, myGroups = []) {
   }
   match = /^order:([\w-]{1,64})$/.exec(thread);
   if (match) return { kind: 'order', orderId: match[1] };
-  match = /^customer:([^\s:]{3,160})$/.exec(thread);
+  // Customers are keyed by email, or "phone:<10 digits>" when they have no email.
+  match = /^customer:((?:phone:\d{10})|[^\s:]{3,160})$/.exec(thread);
   if (match) return { kind: 'customer', email: match[1].toLowerCase() };
   throw fail('Unknown conversation.');
 }
@@ -242,6 +243,7 @@ async function threadTitle(thread, info, people) {
     const order = await orders.get(info.orderId);
     return order ? `Order #${orders.reference(order)}` : 'Order';
   }
+  if (info.email.startsWith('phone:')) return `Customer ${info.email.slice(6).replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3')}`;
   return info.email;
 }
 

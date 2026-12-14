@@ -137,6 +137,7 @@ async function upsertByEmail(email, changes) {
   if (patch.firstName !== undefined) patch.firstName = formatName(patch.firstName);
   if (patch.lastName !== undefined) patch.lastName = formatName(patch.lastName, { lastName: true });
   if (changes.active !== undefined) patch.active = Boolean(changes.active);
+  if (changes.tags !== undefined) patch.tags = require('./tags').cleanTags(changes.tags);
   const saved = existing ? await customers.update(existing._id, patch) : await customers.insert({ email: normalized, active: true, source: 'Staff', ...patch });
   return publicCustomer(saved);
 }
@@ -161,6 +162,7 @@ async function upsertByPhone(phone, changes) {
   if (patch.firstName !== undefined) patch.firstName = formatName(patch.firstName);
   if (patch.lastName !== undefined) patch.lastName = formatName(patch.lastName, { lastName: true });
   if (changes.phone !== undefined && phoneDigits(changes.phone).length === 10) patch.phone = String(changes.phone).trim();
+  if (changes.tags !== undefined) patch.tags = require('./tags').cleanTags(changes.tags);
   // Adding an email turns them into a regular (email) customer.
   const email = auth.normalizeEmail(changes.email);
   if (email) {

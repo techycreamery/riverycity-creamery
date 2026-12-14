@@ -104,6 +104,7 @@ const orderSchema = new mongoose.Schema({
   // Back office: workflow history, staff notes, and one-time customer links.
   statusHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
   adminNotes: { type: String, trim: true, maxlength: 4000 },
+  tags: { type: [String], default: [] },
   paymentToken: { type: String, index: true, sparse: true },
   paymentLinkCreatedAt: { type: Date },
   checkoutSessionId: { type: String },

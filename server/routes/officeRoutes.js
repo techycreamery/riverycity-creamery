@@ -110,15 +110,38 @@ router.get('/orders', anyone, handle(async (req, res) => {
   res.json({ orders: list.map(withLabels), statuses: orders.STATUSES.map((value) => ({ value, label: orders.STATUS_LABELS[value] })) });
 }));
 
+const { cleanTags } = require('../lib/tags');
+
 router.patch('/orders/:id', anyone, handle(async (req, res) => {
-  const { status, adminNotes } = req.body || {};
+  const { status, adminNotes, tags } = req.body || {};
   let order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   if (status !== undefined) order = await orders.setStatus(order._id, status, actorName(req));
   if (adminNotes !== undefined) {
     order = await orders.updateWithHistory(order._id, { adminNotes: String(adminNotes).slice(0, 4000) }, { type: 'note', by: actorName(req), text: 'Updated staff notes' });
   }
+  if (tags !== undefined) {
+    const next = cleanTags(tags);
+    const text = next.length ? `Tags: ${next.join(', ')}` : 'Removed all tags';
+    order = await orders.updateWithHistory(order._id, { tags: next }, { type: 'tags', by: actorName(req), text });
+  }
   res.json({ order: withLabels(order) });
+}));
+
+// Every tag in use on orders and customers, most used first, for suggestions.
+router.get('/tags', anyone, handle(async (req, res) => {
+  const [allOrders, records] = await Promise.all([orders.list(), customers.customers.list()]);
+  const counts = new Map();
+  const count = (tag, kind) => {
+    const key = tag.toLowerCase();
+    const entry = counts.get(key) || { tag, orders: 0, customers: 0 };
+    entry[kind] += 1;
+    counts.set(key, entry);
+  };
+  allOrders.forEach((order) => (order.tags || []).forEach((tag) => count(tag, 'orders')));
+  records.forEach((record) => (record.tags || []).forEach((tag) => count(tag, 'customers')));
+  const tags = [...counts.values()].sort((a, b) => b.orders + b.customers - (a.orders + a.customers) || a.tag.localeCompare(b.tag));
+  res.json({ tags });
 }));
 
 // ---- Taking an order by phone or in person ----
@@ -402,7 +425,7 @@ router.get('/customers', managers, handle(async (req, res) => {
   const entry = (key) => {
     if (!key) return null;
     if (!byKey.has(key)) {
-      byKey.set(key, { key, email: key.startsWith('phone:') ? '' : key, firstName: '', lastName: '', phone: '', orderCount: 0, totalSpend: 0, lastOrderAt: null, hasAccount: false, active: true, notes: '', subscribed: false });
+      byKey.set(key, { key, email: key.startsWith('phone:') ? '' : key, firstName: '', lastName: '', phone: '', orderCount: 0, totalSpend: 0, lastOrderAt: null, hasAccount: false, active: true, notes: '', subscribed: false, tags: [] });
     }
     return byKey.get(key);
   };
@@ -691,6 +714,7 @@ router.patch('/customers/:email', managers, handle(async (req, res) => {
       lastName: body.lastName ?? fromOrder?.customer?.lastName,
       phone: body.phone ?? fromOrder?.customer?.phone ?? digits,
       notes: body.notes,
+      tags: body.tags,
       email: body.email
     });
     return res.json({ customer: { ...customer, key: customer.email || `phone:${digits}` } });

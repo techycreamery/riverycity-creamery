@@ -3,6 +3,7 @@ import TeamThread from './TeamThread';
 import NewOrderForm from './NewOrderForm';
 import MessageHistory from './MessageHistory';
 import ListControls from './ListControls';
+import TagEditor, { TagChips } from './TagEditor';
 import { emailShortcut } from '../../lib/manualEmail';
 import { orderSorts, visibleOrders } from './listOptions';
 import { currency, customerName, itemLine, shortDate, whenLabel } from './adminApi';
@@ -144,6 +145,23 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
       const payload = await request(`/orders/${selected._id}`, { method: 'PATCH', body: { status } });
       replace(payload.order);
     });
+
+  const saveTags = async (tags) => {
+    setError('');
+    try {
+      const payload = await request(`/orders/${selected._id}`, { method: 'PATCH', body: { tags } });
+      replace(payload.order);
+    } catch (tagError) {
+      setError(tagError.message);
+    }
+  };
+
+  const tagFilter = useMemo(() => {
+    const seen = new Map();
+    orders.forEach((order) => (order.tags || []).forEach((tag) => seen.set(tag.toLowerCase(), tag)));
+    const options = [...seen.values()].sort((a, b) => a.localeCompare(b));
+    return { key: 'tag', label: 'Tag', options: [['', 'Any tag'], ...options.map((tag) => [tag, tag])] };
+  }, [orders]);
 
   const saveNotes = () =>
     run(async () => {
@@ -304,7 +322,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
           />
         ) : null}
         <ListControls name="orders" placeholder="Search orders or customers"
-          sorts={orderSorts} filters={filters} value={{ ...view, status: filter }} onChange={changeView}
+          sorts={orderSorts} filters={[...filters, tagFilter]} value={{ ...view, status: filter }} onChange={changeView}
           count={visible.length} total={orders.length} loading={loading} />
         {!loading && !visible.length ? <p className="admin-muted">{orders.length ? 'No matching orders.' : 'No orders yet.'}</p> : null}
         <div className="admin-rows">
@@ -319,6 +337,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
                   {order.source === 'phone' ? ' · Phone' : order.source === 'in-person' ? ' · In person' : order.source === 'party-night' ? ' · Party night' : ''}
                 </span>
                 {(view.from || view.through || view.sort === 'oldest') && <span>Placed {shortDate(order.createdAt)}</span>}
+                <TagChips tags={order.tags} />
               </span>
               <span className="admin-row-side">
                 <span className={statusClass(order.status)}>{order.statusLabel}</span>
@@ -483,6 +502,11 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
                 commands={orderCommands}
                 onCompose={onCompose}
               />
+            </section>
+
+            <section className="admin-detail-section">
+              <h3>Tags</h3>
+              <TagEditor key={selected._id} request={request} tags={selected.tags || []} onSave={saveTags} />
             </section>
 
             <section className="admin-detail-section">

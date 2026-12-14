@@ -38,7 +38,9 @@ function balance(order) {
   return order.status === 'Cancelled' ? 0 : Number(order.amountDue || 0);
 }
 
-export function visibleOrders(orders, { status = 'open', search = '', method, payment, source, from, through, sort } = {}) {
+const hasTag = (record, tag) => (record.tags || []).some((entry) => entry.toLowerCase() === tag.toLowerCase());
+
+export function visibleOrders(orders, { status = 'open', search = '', method, payment, source, tag, from, through, sort } = {}) {
   const query = search.trim().toLowerCase();
   return orders.filter((order) => {
     const state = order.status || 'Pending';
@@ -46,6 +48,7 @@ export function visibleOrders(orders, { status = 'open', search = '', method, pa
     if (status !== 'open' && status !== 'all' && state !== status) return false;
     if (method && (order.fulfillmentMethod || 'pickup') !== method) return false;
     if (source && (order.source || 'web') !== source) return false;
+    if (tag && !hasTag(order, tag)) return false;
     if (payment === 'due' && balance(order) <= 0) return false;
     if (payment === 'paid' && Number(order.amountDue) !== 0) return false;
     if (from || through) {
@@ -55,12 +58,12 @@ export function visibleOrders(orders, { status = 'open', search = '', method, pa
       if ((from && day < from) || (through && day > through)) return false;
     }
     if (!query) return true;
-    return ['#' + order.reference, customerName(order), order.customer?.email, order.customer?.phone, ...(order.items || []).map(itemLine)]
+    return ['#' + order.reference, customerName(order), order.customer?.email, order.customer?.phone, ...(order.tags || []), ...(order.items || []).map(itemLine)]
       .join(' ').toLowerCase().includes(query);
   }).sort(comparator(orderSorts, sort));
 }
 
-export function visibleCustomers(customers, { search = '', account, mailing, history, sort } = {}) {
+export function visibleCustomers(customers, { search = '', account, mailing, history, tag, sort } = {}) {
   const query = search.trim().toLowerCase();
   return customers.filter((customer) => {
     const state = !customer.hasAccount ? 'guest' : customer.active ? 'active' : 'deactivated';
@@ -69,6 +72,7 @@ export function visibleCustomers(customers, { search = '', account, mailing, his
     if (history === 'none' && customer.orderCount !== 0) return false;
     if (history === 'once' && customer.orderCount !== 1) return false;
     if (history === 'repeat' && customer.orderCount < 2) return false;
-    return !query || [fullName(customer), customer.email, customer.phone].join(' ').toLowerCase().includes(query);
+    if (tag && !hasTag(customer, tag)) return false;
+    return !query || [fullName(customer), customer.email, customer.phone, ...(customer.tags || [])].join(' ').toLowerCase().includes(query);
   }).sort(comparator(customerSorts, sort));
 }

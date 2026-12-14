@@ -807,10 +807,39 @@ test('customers: phone-only orders show up as customers, keyed by phone', async 
   assert.equal(merged[0].key, 'percy@example.invalid');
   assert.equal(merged[0].orderCount, 1); // the phone-only order follows them
 
+  // Their team discussion works with the phone key too.
+  const phoneThread = 'customer:phone:4065550133';
+  assert.equal((await call('POST', '/api/admin/team/messages', { thread: phoneThread, text: 'Called about a cake' }, ownerToken)).status, 201);
+  assert.equal((await call('GET', `/api/admin/team/messages?thread=${encodeURIComponent(phoneThread)}`, null, ownerToken)).status, 200);
+
   // A customer can be added by hand with just a phone number.
   const added = await call('POST', '/api/admin/customers', { firstName: 'Walk', lastName: 'In', phone: '406-555-0133' }, ownerToken);
   assert.equal(added.status, 201);
   assert.equal(added.body.customer.key, 'phone:4065550133');
   assert.equal((await call('POST', '/api/admin/customers', { firstName: 'Walk', phone: '406-555-0133' }, ownerToken)).status, 400);
   assert.equal((await call('POST', '/api/admin/customers', { firstName: 'Nobody' }, ownerToken)).status, 400);
+});
+
+test('tags on orders and customers', async () => {
+  const placed = await call('POST', '/api/admin/orders', { source: 'phone', customer: { firstName: 'Tina', lastName: 'Tagged', email: 'tina@example.invalid' }, items: [{ productId: 'take-home', flavor: 'Chocolate', size: 'Pint', quantity: 1 }], fulfillmentMethod: 'pickup', pickupTime: '2026-12-18T12:00', payment: { when: 'later' } }, ownerToken);
+  assert.equal(placed.status, 201);
+  const id = placed.body.order._id;
+  const tagged = await call('PATCH', `/api/admin/orders/${id}`, { tags: [' VIP ', 'vip', 'Birthday', '', 'x'.repeat(40)] }, ownerToken);
+  assert.equal(tagged.status, 200);
+  assert.deepEqual(tagged.body.order.tags, ['VIP', 'Birthday', 'x'.repeat(30)]);
+  assert.equal(tagged.body.order.statusHistory.at(-1).type, 'tags');
+
+  const customer = await call('PATCH', '/api/admin/customers/tina%40example.invalid', { tags: ['VIP', 'Wholesale'] }, ownerToken);
+  assert.equal(customer.status, 200);
+  const listed = (await call('GET', '/api/admin/customers', null, ownerToken)).body.customers.find((c) => c.email === 'tina@example.invalid');
+  assert.deepEqual(listed.tags, ['VIP', 'Wholesale']);
+
+  const all = (await call('GET', '/api/admin/tags', null, ownerToken)).body.tags;
+  const vip = all.find((t) => t.tag === 'VIP');
+  assert.equal(vip.orders, 1);
+  assert.equal(vip.customers, 1);
+  assert.equal(all[0].tag, 'VIP');
+
+  assert.deepEqual((await call('PATCH', `/api/admin/orders/${id}`, { tags: [] }, ownerToken)).body.order.tags, []);
+  assert.equal((await call('GET', '/api/admin/tags', null, null)).status, 401);
 });

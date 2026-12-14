@@ -5635,3 +5635,60 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
   .take-home-image-frame .size-name-long { display: none; }
   .take-home-image-frame .size-name-short { display: inline; }
 }
+
+/* ---- Back office tags ---- */
+.admin-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.admin-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e6eef5;
+  color: #0c2940;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.admin-tag button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 0 0 2px;
+  cursor: pointer;
+  opacity: 0.65;
+}
+.admin-tag button:hover {
+  opacity: 1;
+}
+.admin-tag-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid rgba(12, 41, 64, 0.18);
+  border-radius: 10px;
+  background: #fff;
+}
+.admin-tag-editor input {
+  flex: 1;
+  min-width: 160px;
+  border: 0;
+  outline: none;
+  padding: 4px 2px;
+  font: inherit;
+  background: transparent;
+}
+.admin-tag-editor:focus-within {
+  border-color: #0f6893;
+  box-shadow: 0 0 0 3px rgba(15, 104, 147, 0.15);
+}
