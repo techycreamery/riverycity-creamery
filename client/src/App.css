@@ -5209,3 +5209,48 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
 .recipe-version-tabs .recipe-version-new { border-style: dashed; color: #073a50; }
 .recipe-version-controls { align-items: end; }
 .recipe-version-bar .admin-muted { margin: 6px 0 0; font-size: 0.85rem; }
+
+/* Password boxes with a Show/Hide button inside the field */
+.password-field {
+  position: relative;
+  display: block;
+}
+.password-field input {
+  width: 100%;
+  padding-right: 72px;
+  box-sizing: border-box;
+}
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  padding: 5px 10px;
+  border: 1px solid rgba(7, 58, 80, 0.25);
+  border-radius: 999px;
+  background: #fff;
+  color: #073a50;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.password-toggle:hover,
+.password-toggle:focus-visible {
+  background: #073a50;
+  color: #fff;
+}
+
+/* Sign in with Google */
+.google-signin {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.google-signin-button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+}

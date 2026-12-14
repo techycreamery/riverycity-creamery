@@ -50,6 +50,18 @@ async function login(email, password) {
   return sessionFor(user);
 }
 
+// Sign in with Google (single sign-on): only for people who already have a
+// back-office login with that email. It never creates users.
+async function googleLogin(profile) {
+  const owner = envOwner();
+  if (profile.email === owner.email) return sessionFor(owner);
+  const user = await users.findOne({ email: profile.email });
+  if (!user || !user.active) return null;
+  if (user.googleId && user.googleId !== profile.googleId) return null;
+  await users.update(user._id, { googleId: profile.googleId, lastLoginAt: new Date().toISOString() });
+  return sessionFor(user);
+}
+
 async function fromToken(token) {
   const payload = auth.verify(token, TOKEN_SECRET());
   if (!payload || payload.kind !== 'staff') return null;
@@ -133,4 +145,4 @@ async function updateUser(id, changes, actingUser) {
   return publicUser(await users.update(id, patch));
 }
 
-module.exports = { ROLES, login, fromToken, list, invite, newSetupLink, findByInvite, finishSetup, updateUser, owners, publicUser, ENV_OWNER_ID, users };
+module.exports = { ROLES, login, googleLogin, fromToken, list, invite, newSetupLink, findByInvite, finishSetup, updateUser, owners, publicUser, ENV_OWNER_ID, users };

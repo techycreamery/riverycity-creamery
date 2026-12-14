@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import Footer from './Footer';
 import SiteHeader from './SiteHeader';
 import { accountRequest, migrateBrowserAccount, saveCustomerSession } from './customerSession';
+import PasswordInput from './PasswordInput';
+import GoogleSignInButton from './GoogleSignInButton';
 
 function LoginPage({ openCart, cartCount = 0 }) {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
-  const [socialMessage, setSocialMessage] = useState('');
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -37,11 +38,6 @@ function LoginPage({ openCart, cartCount = 0 }) {
     }
   };
 
-  const handleSocialLogin = (provider) => {
-    setSocialMessage(
-      `${provider} sign-in is ready for integration, but still needs live OAuth credentials and redirect setup.`
-    );
-  };
 
   return (
     <>
@@ -59,28 +55,14 @@ function LoginPage({ openCart, cartCount = 0 }) {
             </div>
             <form className="account-card" onSubmit={handleSubmit}>
               <h2>Login</h2>
-              <div className="social-auth-group">
-                <button type="button" className="social-auth-button" onClick={() => handleSocialLogin('Google')}>
-                  Continue with Google
-                </button>
-                <button type="button" className="social-auth-button" onClick={() => handleSocialLogin('Facebook')}>
-                  Continue with Facebook
-                </button>
-                <button type="button" className="social-auth-button" onClick={() => handleSocialLogin('Apple')}>
-                  Continue with Apple
-                </button>
-              </div>
-              {socialMessage ? <p className="account-helper">{socialMessage}</p> : null}
-              <div className="account-divider">
-                <span>or sign in with email</span>
-              </div>
+              <GoogleSignInButton endpoint="/api/account/google" text="signin_with" divider="or sign in with email" onSession={(session) => { saveCustomerSession(session); window.location.assign('/account'); }} />
               <label>
                 Email
                 <input type="email" name="email" value={form.email} onChange={handleChange} required />
               </label>
               <label>
                 Password
-                <input type="password" name="password" value={form.password} onChange={handleChange} required />
+                <PasswordInput name="password" value={form.password} onChange={handleChange} required />
               </label>
               <button type="submit" className="button button-primary" disabled={loading}>
                 {loading ? 'Signing In...' : 'Sign In'}

@@ -3,6 +3,7 @@ const auth = require('../lib/auth');
 const orders = require('../lib/orders');
 const payments = require('../lib/orderPayments');
 const customers = require('../lib/customers');
+const google = require('../lib/googleSignIn');
 const communications = require('../lib/communications');
 const launch = require('../lib/launch');
 const { buildWindows, buildPickupTimes, resolveDeliveryWindow } = require('./deliveryWindowsRoutes');
@@ -111,6 +112,24 @@ router.post('/account/login', handle(async (req, res) => {
   const session = await customers.login(req.body?.email, req.body?.password);
   if (!session) throw fail('We could not match that email and password.', 401);
   res.json(session);
+}));
+
+router.get('/auth/google-config', (req, res) => {
+  res.json(google.publicConfig());
+});
+
+router.post('/account/google', handle(async (req, res) => {
+  let profile;
+  try {
+    profile = await google.verify(req.body?.credential);
+  } catch (error) {
+    throw fail(error.message, error.status || 401);
+  }
+  try {
+    res.json(await customers.googleLogin(profile));
+  } catch (error) {
+    throw fail(error.message, 403);
+  }
 }));
 
 router.get('/account/me', handle(async (req, res) => {

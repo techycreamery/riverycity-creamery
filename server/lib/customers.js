@@ -13,7 +13,7 @@ const RESET_HOURS = 48;
 function publicCustomer(customer) {
   if (!customer) return null;
   const { passwordHash, resetTokenHash, ...rest } = customer;
-  return { ...rest, hasAccount: Boolean(passwordHash), active: customer.active !== false };
+  return { ...rest, hasAccount: Boolean(passwordHash || customer.googleId), signsInWithGoogle: Boolean(customer.googleId), active: customer.active !== false };
 }
 
 function sessionFor(customer) {
@@ -53,6 +53,33 @@ async function login(email, password) {
   if (!customer || customer.active === false || !auth.checkPassword(password, customer.passwordHash)) return null;
   const updated = await customers.update(customer._id, { lastLoginAt: new Date().toISOString() });
   return sessionFor(updated);
+}
+
+// Sign in with Google: finds the customer by their confirmed Google email, or
+// makes their account. An account turned off by staff stays off.
+async function googleLogin(profile) {
+  const existing = await findByEmail(profile.email);
+  if (existing && existing.active === false) throw new Error('This account is turned off. Please contact the creamery.');
+  if (existing && existing.googleId && existing.googleId !== profile.googleId) {
+    throw new Error('That email is linked to a different Google account.');
+  }
+  const now = new Date().toISOString();
+  const fields = { googleId: profile.googleId, lastLoginAt: now, active: true };
+  if (existing) {
+    if (!existing.firstName && profile.firstName) fields.firstName = formatName(profile.firstName);
+    if (!existing.lastName && profile.lastName) fields.lastName = formatName(profile.lastName, { lastName: true });
+    if (!existing.accountCreatedAt) fields.accountCreatedAt = now;
+    return sessionFor(await customers.update(existing._id, fields));
+  }
+  return sessionFor(await customers.insert({
+    ...fields,
+    email: profile.email,
+    firstName: formatName(profile.firstName || ''),
+    lastName: formatName(profile.lastName || '', { lastName: true }),
+    phone: '',
+    accountCreatedAt: now,
+    source: 'Google sign-in'
+  }));
 }
 
 async function fromToken(token) {
@@ -111,4 +138,4 @@ async function upsertByEmail(email, changes) {
   return publicCustomer(saved);
 }
 
-module.exports = { customers, publicCustomer, findByEmail, signup, login, fromToken, updateProfile, newResetLink, resetPassword, upsertByEmail };
+module.exports = { customers, publicCustomer, findByEmail, signup, login, googleLogin, fromToken, updateProfile, newResetLink, resetPassword, upsertByEmail };

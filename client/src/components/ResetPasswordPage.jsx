@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Footer from './Footer';
 import SiteHeader from './SiteHeader';
 import { accountRequest, saveCustomerSession } from './customerSession';
+import PasswordInput from './PasswordInput';
 
 // Without a link: ask for a reset link by email. With ?token=... (a link from the
 // creamery): choose a new password.
@@ -73,12 +74,12 @@ function ResetPasswordPage({ openCart, cartCount = 0 }) {
                 <h2>New Password</h2>
                 <label>
                   New Password
-                  <input type="password" name="newPassword" value={form.newPassword} onChange={handleChange} minLength={10} autoComplete="new-password" required />
+                  <PasswordInput name="newPassword" value={form.newPassword} onChange={handleChange} minLength={10} autoComplete="new-password" required />
                   <span className="account-helper">At least 10 characters.</span>
                 </label>
                 <label>
                   Confirm Password
-                  <input type="password" name="confirmPassword" value={form.confirmPassword} onChange={handleChange} minLength={10} autoComplete="new-password" required />
+                  <PasswordInput name="confirmPassword" value={form.confirmPassword} onChange={handleChange} minLength={10} autoComplete="new-password" required />
                 </label>
                 <button type="submit" className="button button-primary" disabled={loading}>
                   {loading ? 'Saving...' : 'Save Password'}

@@ -730,3 +730,54 @@ test('notifications: team and personal rules, required, silence and built-in cho
   assert.equal(notificationRules.silencedReason(quiet, new Date('2026-12-15T22:00:00-07:00')), '', 'Tuesday night is not on the schedule');
   assert.match(notificationRules.silencedReason(quiet, new Date('2026-12-25T12:00:00-07:00')), /Christmas/);
 });
+
+test('sign in with Google: customers get an account, staff need an existing login', async () => {
+  const google = require('../lib/googleSignIn');
+  // Off until a client ID is set.
+  process.env.GOOGLE_CLIENT_ID = '';
+  assert.deepEqual((await call('GET', '/api/auth/google-config')).body, { clientId: null });
+  assert.equal((await call('POST', '/api/account/google', { credential: 'x' })).status, 503);
+
+  process.env.GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com';
+  process.env.GOOGLE_STAFF_DOMAIN = '';
+  // Stands in for Google's signature check: "good:<email>:<sub>" passes, anything else fails.
+  google._setVerifier(async (credential) => {
+    const [kind, email, sub, verified = 'yes', hd = ''] = credential.split(':');
+    if (kind !== 'good') throw new Error('bad signature');
+    return { email, sub, email_verified: verified === 'yes', given_name: 'sam', family_name: 'mcgee', hd };
+  });
+  assert.equal((await call('GET', '/api/auth/google-config')).body.clientId, 'test-client.apps.googleusercontent.com');
+
+  // Customer: a forged token is refused; a good one makes the account.
+  assert.equal((await call('POST', '/api/account/google', { credential: 'forged:sam@example.invalid:1' })).status, 401);
+  assert.equal((await call('POST', '/api/account/google', { credential: 'good:sam@example.invalid:1:no' })).status, 401);
+  const first = await call('POST', '/api/account/google', { credential: 'good:Sam@Example.invalid:g-111' });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.customer.email, 'sam@example.invalid');
+  assert.equal(first.body.customer.firstName, 'Sam');
+  assert.equal(first.body.customer.lastName, 'McGee');
+  assert.equal(first.body.customer.hasAccount, true);
+  const me = await call('GET', '/api/account/me', null, first.body.token);
+  assert.equal(me.status, 200);
+  // Signing in again finds the same account; another Google account with that email doesn't.
+  const again = await call('POST', '/api/account/google', { credential: 'good:sam@example.invalid:g-111' });
+  assert.equal(again.body.customer._id, first.body.customer._id);
+  assert.equal((await call('POST', '/api/account/google', { credential: 'good:sam@example.invalid:g-999' })).status, 403);
+
+  // Staff: no back-office login, no entry. Google never creates staff users.
+  const stranger = await call('POST', '/api/admin/google', { credential: 'good:stranger@example.invalid:g-2' });
+  assert.equal(stranger.status, 401);
+  assert.match(stranger.body.error, /doesn't have a back-office login/);
+  const invite = await call('POST', '/api/admin/users', { email: 'kitchen-google@example.invalid', name: 'Kitchen Google', role: 'staff' }, ownerToken);
+  assert.equal(invite.status, 201);
+  const staff = await call('POST', '/api/admin/google', { credential: 'good:kitchen-google@example.invalid:g-3' });
+  assert.equal(staff.status, 200);
+  assert.equal(staff.body.admin.role, 'staff');
+  assert.equal((await call('GET', '/api/admin/orders', null, staff.body.token)).status, 200);
+
+  // With a Workspace domain set, other Google accounts are turned away.
+  process.env.GOOGLE_STAFF_DOMAIN = 'steelbarrel.example';
+  assert.equal((await call('POST', '/api/admin/google', { credential: 'good:kitchen-google@example.invalid:g-3:yes:gmail.com' })).status, 403);
+  process.env.GOOGLE_STAFF_DOMAIN = '';
+  process.env.GOOGLE_CLIENT_ID = '';
+});

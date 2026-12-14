@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import textLogo from '../assets/steel-barrel-wordmark.svg';
+import PasswordInput from './PasswordInput';
 
 // Opened from a staff invite link: /admin/setup?token=...
 function AdminSetupPage() {
@@ -61,12 +62,12 @@ function AdminSetupPage() {
             <form className="account-card admin-login-form" onSubmit={submit}>
               <label>
                 Password
-                <input type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} minLength={10} autoComplete="new-password" required />
+                <PasswordInput value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} minLength={10} autoComplete="new-password" required />
                 <span className="account-helper">At least 10 characters.</span>
               </label>
               <label>
                 Confirm password
-                <input type="password" value={form.confirm} onChange={(event) => setForm({ ...form, confirm: event.target.value })} minLength={10} autoComplete="new-password" required />
+                <PasswordInput value={form.confirm} onChange={(event) => setForm({ ...form, confirm: event.target.value })} minLength={10} autoComplete="new-password" required />
               </label>
               <button type="submit" className="button button-primary" disabled={loading}>
                 {loading ? 'Saving...' : 'Save Password & Sign In'}

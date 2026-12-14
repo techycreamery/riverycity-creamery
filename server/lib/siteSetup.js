@@ -255,6 +255,21 @@ async function services() {
     todo: qb?.connected ? [] : qb?.configured ? ['Open Connections and click Connect to QuickBooks.'] : ['Create an app at developer.intuit.com, add QUICKBOOKS_CLIENT_ID and QUICKBOOKS_CLIENT_SECRET, then connect from Connections.'],
     links: [{ label: 'Intuit developer', url: 'https://developer.intuit.com/app/developer/dashboard' }]
   }));
+  const googleOn = Boolean(env('GOOGLE_CLIENT_ID'));
+  list.push(item({
+    id: 'google-signin', group: 'Sign-in', name: 'Sign in with Google',
+    status: googleOn ? 'ready' : 'todo',
+    details: [
+      googleOn ? 'On. Customers and back-office users see a "Sign in with Google" button.' : 'Off. The Google buttons stay hidden until it is set up.',
+      env('GOOGLE_STAFF_DOMAIN') ? `Back-office Google sign-in is limited to @${env('GOOGLE_STAFF_DOMAIN')} accounts.` : 'Any Google account whose email matches a back-office user can sign in to the back office.'
+    ],
+    todo: googleOn ? [] : [
+      'In Google Cloud Console, create an OAuth client ID of type "Web application".',
+      'Under Authorized JavaScript origins add https://steelbarrelcreamery.com (and http://localhost:3000 and http://127.0.0.1:3000 for testing).',
+      'Put the client ID in GOOGLE_CLIENT_ID (optional: GOOGLE_STAFF_DOMAIN=steelbarrelcreamery.com) and restart the server.'
+    ],
+    links: [{ label: 'Google Cloud credentials', url: 'https://console.cloud.google.com/apis/credentials' }]
+  }));
   return list;
 }
 

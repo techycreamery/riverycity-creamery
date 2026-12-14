@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import Footer from './Footer';
 import SiteHeader from './SiteHeader';
 import { accountRequest, saveCustomerSession } from './customerSession';
+import PasswordInput from './PasswordInput';
+import GoogleSignInButton from './GoogleSignInButton';
 
 function SignupPage({ openCart, cartCount = 0 }) {
   const [form, setForm] = useState({
@@ -11,7 +13,6 @@ function SignupPage({ openCart, cartCount = 0 }) {
     password: ''
   });
   const [error, setError] = useState('');
-  const [socialMessage, setSocialMessage] = useState('');
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -35,11 +36,6 @@ function SignupPage({ openCart, cartCount = 0 }) {
     }
   };
 
-  const handleSocialSignup = (provider) => {
-    setSocialMessage(
-      `${provider} sign-up is ready for integration, but still needs live OAuth credentials and redirect setup.`
-    );
-  };
 
   return (
     <>
@@ -61,21 +57,7 @@ function SignupPage({ openCart, cartCount = 0 }) {
             </div>
             <form className="account-card" onSubmit={handleSubmit}>
               <h2>Sign Up</h2>
-              <div className="social-auth-group">
-                <button type="button" className="social-auth-button" onClick={() => handleSocialSignup('Google')}>
-                  Continue with Google
-                </button>
-                <button type="button" className="social-auth-button" onClick={() => handleSocialSignup('Facebook')}>
-                  Continue with Facebook
-                </button>
-                <button type="button" className="social-auth-button" onClick={() => handleSocialSignup('Apple')}>
-                  Continue with Apple
-                </button>
-              </div>
-              {socialMessage ? <p className="account-helper">{socialMessage}</p> : null}
-              <div className="account-divider">
-                <span>or create an account with email</span>
-              </div>
+              <GoogleSignInButton endpoint="/api/account/google" text="signup_with" divider="or create an account with email" onSession={(session) => { saveCustomerSession(session); window.location.assign('/account'); }} />
               <label>
                 First Name
                 <input name="firstName" value={form.firstName} onChange={handleChange} required />
@@ -90,7 +72,7 @@ function SignupPage({ openCart, cartCount = 0 }) {
               </label>
               <label>
                 Password
-                <input type="password" name="password" value={form.password} onChange={handleChange} minLength={10} autoComplete="new-password" required />
+                <PasswordInput name="password" value={form.password} onChange={handleChange} minLength={10} autoComplete="new-password" required />
                 <span className="account-helper">At least 10 characters.</span>
               </label>
               <button type="submit" className="button button-primary" disabled={loading}>

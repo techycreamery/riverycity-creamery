@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import textLogo from '../assets/steel-barrel-wordmark.svg';
+import PasswordInput from './PasswordInput';
+import GoogleSignInButton from './GoogleSignInButton';
 
 function AdminLoginPage() {
   const [form, setForm] = useState({ email: '', password: '' });
@@ -49,13 +51,22 @@ function AdminLoginPage() {
             <p>Sign in with your Steel Barrel staff login. New users get a setup link from the owner.</p>
           </div>
           <form className="account-card admin-login-form" onSubmit={handleSubmit}>
+            <GoogleSignInButton
+              endpoint="/api/admin/google"
+              text="signin_with"
+              divider="or sign in with email"
+              onSession={(session) => {
+                localStorage.setItem('riverCityAdminSession', JSON.stringify(session));
+                window.location.assign('/admin');
+              }}
+            />
             <label>
               Email
               <input type="email" name="email" value={form.email} onChange={handleChange} required />
             </label>
             <label>
               Password
-              <input type="password" name="password" value={form.password} onChange={handleChange} required />
+              <PasswordInput name="password" value={form.password} onChange={handleChange} required />
             </label>
             <button type="submit" className="button button-primary" disabled={loading}>
               {loading ? 'Signing In...' : 'Sign In'}

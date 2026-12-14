@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const express = require('express');
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
+const google = require('../lib/googleSignIn');
 const Product = require('../models/Product');
 const CustomerMessage = require('../models/CustomerMessage');
 const Campaign = require('../models/Campaign');
@@ -139,6 +140,18 @@ router.post('/login', async (req, res) => {
     return res.json(session);
   } catch (error) {
     return res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/google', async (req, res) => {
+  try {
+    const profile = await google.verify(req.body?.credential);
+    google.checkStaffDomain(profile);
+    const session = await staffUsers.googleLogin(profile);
+    if (!session) return res.status(401).json({ error: `${profile.email} doesn't have a back-office login. Ask the owner to add you under Users.` });
+    return res.json(session);
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message });
   }
 });
 
