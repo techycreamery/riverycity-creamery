@@ -22,6 +22,66 @@ function when(order) {
 // Customers without an email are keyed by phone ("phone:4065550101").
 const keyOf = (customer) => customer.key || customer.email;
 
+// Store credit balance, what added or used it, and a form to give or take away credit.
+function StoreCredit({ request, customerKey, detail, onChanged, onError, onNote }) {
+  const [form, setForm] = useState({ amount: '', reason: '' });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setForm({ amount: '', reason: '' }), [customerKey]);
+  if (!detail) return <p className="admin-muted">Loading…</p>;
+  const { balance = 0, entries = [] } = detail.storeCredit || {};
+  const change = async (sign) => {
+    const amount = Number(String(form.amount).replace(/[$,\s]/g, ''));
+    if (!amount || amount <= 0) return onError('Enter an amount.');
+    setBusy(true);
+    onError('');
+    try {
+      await request(`/customers/${encodeURIComponent(customerKey)}/store-credit`, { method: 'POST', body: { amount: sign * amount, reason: form.reason } });
+      setForm({ amount: '', reason: '' });
+      onNote(`${sign > 0 ? 'Added' : 'Removed'} ${currency(amount)} of store credit.`);
+      await onChanged();
+    } catch (error) {
+      onError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <p>
+        <strong>{currency(balance)}</strong> available. {balance > 0 ? 'Use it from an order with money due: "Use store credit" under Payment.' : ''}
+      </p>
+      {entries.length ? (
+        <ul className="admin-refund-list">
+          {entries.map((entry, index) => (
+            <li key={index}>
+              <strong>{entry.amount > 0 ? '+' : '−'}{currency(Math.abs(entry.amount))}</strong> · {entry.reason}
+              <span className="admin-muted"> · {shortDate(entry.at)} · {entry.by}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="admin-field-row admin-credit-form">
+        <label>
+          Amount
+          <input inputMode="decimal" value={form.amount} placeholder="5.00" onChange={(event) => setForm({ ...form, amount: event.target.value })} />
+        </label>
+        <label>
+          Reason
+          <input value={form.reason} maxLength={200} placeholder="For example: Sorry about the wait" onChange={(event) => setForm({ ...form, reason: event.target.value })} />
+        </label>
+      </div>
+      <div className="admin-actions">
+        <button type="button" className="admin-button" onClick={() => change(1)} disabled={busy}>
+          Add credit
+        </button>
+        <button type="button" className="admin-button" onClick={() => change(-1)} disabled={busy || balance <= 0}>
+          Remove credit
+        </button>
+      </div>
+    </>
+  );
+}
+
 function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team = [], groups = [], me = '' }) {
   const [customers, setCustomers] = useState([]);
   const [view, setView] = useState({});
@@ -188,6 +248,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
                 <span>
                   {customer.hasAccount ? (customer.active ? 'Account' : 'Deactivated') : 'No account'}
                   {customer.subscribed ? ' · On list' : ''}
+                  {customer.storeCredit > 0 ? ` · ${currency(customer.storeCredit)} credit` : ''}
                 </span>
               </span>
             </button>
@@ -227,6 +288,10 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
                   }
                 }}
               />
+            </section>
+            <section className="admin-detail-section">
+              <h3>Store credit</h3>
+              <StoreCredit request={request} customerKey={selectedKey} detail={detail} onChanged={async () => { await load(); await loadDetail(selectedKey); }} onError={setError} onNote={setNote} />
             </section>
             <section className="admin-detail-section">
               <h3>Account</h3>
@@ -375,6 +440,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
                       <span className={`admin-pill admin-pill-${order.status.toLowerCase().replace(/\s+/g, '-')}`}>{order.statusLabel}</span>
                       <span>{currency(order.total)}</span>
                       {order.amountDue > 0 && order.status !== 'Cancelled' ? <span>{currency(order.amountDue)} due</span> : null}
+                      {order.refundedAmount > 0 ? <span>{currency(order.refundedAmount)} refunded</span> : null}
                     </span>
                   </button>
                 ))}

@@ -36,6 +36,9 @@ router.post('/party', async (req, res) => {
     if (!['pickup', 'delivery'].includes(req.body?.fulfillmentMethod)) {
       return res.status(400).json({ error: 'Choose pickup or delivery.' });
     }
+    if (req.body?.termsAccepted !== true) {
+      return res.status(400).json({ error: 'Please agree to the Terms of Service and Privacy Policy.' });
+    }
 
     const { orderData } = await normalizeOrderPayload(req.body);
     const record = {
@@ -43,6 +46,7 @@ router.post('/party', async (req, res) => {
       // The customer's email and text choices from checkout, kept for the mailing list.
       // Nothing is sent from party orders; the receipt shows on screen.
       communicationConsent: { ...choices(req.body.communicationPreferences), recordedAt: new Date().toISOString() },
+      termsAcceptedAt: new Date().toISOString(),
       source: 'party-night',
       paymentStatus: 'pay-at-pickup',
       amountPaid: 0

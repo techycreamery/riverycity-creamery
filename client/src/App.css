@@ -5692,3 +5692,93 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
   border-color: #0f6893;
   box-shadow: 0 0 0 3px rgba(15, 104, 147, 0.15);
 }
+
+/* ---- Refunds and store credit ---- */
+.admin-refund-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+.admin-refund-list li {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f6f3ee;
+}
+.admin-refund-form {
+  margin-top: 10px;
+}
+.admin-credit-form {
+  margin-top: 8px;
+}
+
+/* ---- Checkout: text-message consent, laid out the way Twilio recommends ---- */
+.sms-consent-cards {
+  display: grid;
+  gap: 12px;
+  margin: 1rem 0;
+}
+.sms-consent-card {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: 14px 16px;
+  border: 1px solid #d5e2e9;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.sms-consent-card:has(input:checked) {
+  border-color: var(--river);
+  background: #eff8fc;
+}
+.sms-consent-card input {
+  width: 1.2rem;
+  height: 1.2rem;
+  min-width: 1.2rem;
+  margin: .15rem 0 0;
+  padding: 0;
+  accent-color: var(--river);
+}
+.sms-consent-card > span {
+  display: grid;
+  gap: 4px;
+}
+.sms-consent-card strong {
+  font-size: 1rem;
+}
+.sms-consent-card > span > span {
+  font-size: .9rem;
+  font-weight: 400;
+  color: rgba(29, 45, 57, 0.78);
+  line-height: 1.45;
+}
+.sms-disclosure {
+  margin: 0 0 1rem;
+  padding: 14px 16px;
+  border: 1px solid #e3e8ec;
+  border-radius: 10px;
+  background: #f7f9fa;
+  font-size: .88rem;
+  line-height: 1.5;
+  color: rgba(29, 45, 57, 0.85);
+}
+.sms-disclosure p {
+  margin: 0 0 .5rem;
+}
+.sms-disclosure p:last-child {
+  margin-bottom: 0;
+}
+.terms-agreement {
+  margin: 0 0 1rem;
+  font-size: .95rem;
+}
+.terms-agreement a,
+.sms-disclosure a {
+  color: var(--river);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

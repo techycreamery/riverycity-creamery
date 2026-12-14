@@ -843,3 +843,67 @@ test('tags on orders and customers', async () => {
   assert.deepEqual((await call('PATCH', `/api/admin/orders/${id}`, { tags: [] }, ownerToken)).body.order.tags, []);
   assert.equal((await call('GET', '/api/admin/tags', null, null)).status, 401);
 });
+
+test('refunds: in person, to store credit, and back to the card through Stripe', async () => {
+  const place = async (payment, first) => (await call('POST', '/api/admin/orders', { source: 'in-person', customer: { firstName: first, lastName: 'Refund', email: `${first.toLowerCase()}@example.invalid` }, items: [{ productId: 'take-home', flavor: 'Chocolate', size: 'Quart', quantity: 1 }], fulfillmentMethod: 'pickup', pickupTime: '2026-12-18T12:00', payment }, ownerToken)).body.order;
+  const cashOrder = await place({ when: 'now', method: 'Cash' }, 'Rita');
+  assert.equal(cashOrder.refundable, 11.95);
+  assert.equal(cashOrder.canRefundToCard, false);
+
+  const refund = (order, body) => call('POST', `/api/admin/orders/${order._id}/refund`, body, ownerToken);
+  assert.equal((await refund(cashOrder, { amount: '5', method: 'cash' })).status, 400); // needs a reason
+  assert.equal((await refund(cashOrder, { amount: '50', method: 'cash', reason: 'Too much' })).status, 400);
+  assert.equal((await refund(cashOrder, { amount: '5', method: 'card', reason: 'Not card' })).status, 400);
+  const partial = await refund(cashOrder, { amount: '4.00', method: 'cash', reason: 'Wrong flavor' });
+  assert.equal(partial.status, 200, JSON.stringify(partial.body));
+  assert.equal(partial.body.order.refundStatus, 'partial');
+  assert.equal(partial.body.order.refundable, 7.95);
+  assert.match(partial.body.order.statusHistory.at(-1).text, /Partly refunded \$4\.00 \(Cash\): Wrong flavor/);
+
+  // The rest goes on as store credit, which they can spend on a later order.
+  const toCredit = await refund(cashOrder, { amount: '7.95', method: 'store-credit', reason: 'Melted' });
+  assert.equal(toCredit.body.order.refundStatus, 'refunded');
+  assert.equal(toCredit.body.order.refundable, 0);
+  const rita = (await call('GET', '/api/admin/customers', null, ownerToken)).body.customers.find((c) => c.email === 'rita@example.invalid');
+  assert.equal(rita.storeCredit, 7.95);
+  assert.equal(rita.totalSpend, 0);
+
+  const later = await place({ when: 'later' }, 'Rita');
+  assert.equal((await call('POST', `/api/admin/orders/${later._id}/store-credit`, { amount: '20' }, ownerToken)).status, 400);
+  const used = await call('POST', `/api/admin/orders/${later._id}/store-credit`, {}, ownerToken);
+  assert.equal(used.status, 200, JSON.stringify(used.body));
+  assert.equal(used.body.order.amountDue, 4);
+  assert.equal(used.body.order.storeCreditUsed, 7.95);
+  const detail = (await call('GET', '/api/admin/customers/rita%40example.invalid/detail', null, ownerToken)).body;
+  assert.equal(detail.storeCredit.balance, 0);
+  assert.equal(detail.storeCredit.entries.length, 2);
+
+  // Goodwill credit by hand; can't take away more than they have.
+  const credit = (body) => call('POST', '/api/admin/customers/rita%40example.invalid/store-credit', body, ownerToken);
+  assert.equal((await credit({ amount: '5' })).status, 400);
+  assert.equal((await credit({ amount: '5', reason: 'Sorry about the wait' })).body.balance, 5);
+  assert.equal((await credit({ amount: '-6', reason: 'Correction' })).status, 400);
+
+  // Card refunds go through Stripe, once per click.
+  const calls = [];
+  require('../lib/stripe').setStripeClientForTests({
+    checkout: { sessions: { retrieve: async () => ({ payment_intent: 'pi_test_123' }) } },
+    refunds: { create: async (params, options) => { calls.push({ params, options }); return { id: 're_test_1', status: 'succeeded' }; } }
+  });
+  try {
+    const cardOrder = await place({ when: 'later' }, 'Carl');
+    await require('../lib/orders').update(cardOrder._id, { checkoutSessionId: 'cs_test_1', paymentStatus: 'paid', amountPaid: 11.95 });
+    const byCard = await refund(cardOrder, { amount: '11.95', method: 'card', reason: 'Order cancelled' });
+    assert.equal(byCard.status, 200, JSON.stringify(byCard.body));
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].params.payment_intent, 'pi_test_123');
+    assert.equal(calls[0].params.amount, 1195);
+    assert.ok(calls[0].options.idempotencyKey);
+    assert.equal(byCard.body.order.refunds[0].stripeRefundId, 're_test_1');
+  } finally {
+    require('../lib/stripe').setStripeClientForTests(null);
+  }
+
+  // Staff can't refund; managers and owners can.
+  assert.equal((await call('POST', `/api/admin/orders/${cashOrder._id}/refund`, { amount: '1', method: 'cash', reason: 'x' }, null)).status, 401);
+});

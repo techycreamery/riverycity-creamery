@@ -68,6 +68,7 @@ function parseDateTimeLocal(value) {
 function buildOrderPayload(form, cart, pricing, discountCode) {
   return {
     communicationPreferences: { orderEmail: form.orderEmail, orderSms: form.orderSms, marketingEmail: form.marketingEmail, marketingSms: form.marketingSms },
+    termsAccepted: form.agreeTerms === true,
     fulfillmentMethod: form.fulfillmentMethod,
     deliveryZip: form.fulfillmentMethod === 'delivery' ? form.deliveryZip : '',
     discountCode,
@@ -145,10 +146,27 @@ function CheckoutForm({
       <section className="checkout-section">
         <h2>Stay in the loop</h2>
         <label className="communication-choice"><input type="checkbox" name="orderEmail" checked={form.orderEmail} onChange={handleChange} /><span>Email me order updates</span></label>
-        <label className="communication-choice"><input type="checkbox" name="orderSms" checked={form.orderSms} onChange={handleChange} /><span>Text me order updates</span></label>
-        <p className="account-helper">By selecting order texts, you agree to receive order confirmation and reminder texts from Steel Barrel Creamery at the number above. About 2 messages per order; message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of purchase. See our <a href="/terms#sms">SMS Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
-        <label className="communication-choice"><input type="checkbox" name="marketingSms" checked={form.marketingSms} onChange={handleChange} /><span>Text me new flavors and offers</span></label>
-        <p className="account-helper">Optional and separate from order texts. By selecting this, you agree to receive recurring automated marketing texts from Steel Barrel Creamery at the number above, up to 4 per month. Consent is not a condition of purchase. Message and data rates may apply. Reply STOP to cancel or HELP for help. Marketing texts are never sent between 9 PM and 8 AM. See our <a href="/terms#sms">SMS Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
+        <div className="sms-consent-cards">
+          <label className="sms-consent-card">
+            <input type="checkbox" name="orderSms" checked={form.orderSms} onChange={handleChange} />
+            <span>
+              <strong>Text me order updates</strong>
+              <span>Order confirmations and pickup or delivery reminders from Steel Barrel Creamery, sent to the phone number above. About 2 messages per order.</span>
+            </span>
+          </label>
+          <label className="sms-consent-card">
+            <input type="checkbox" name="marketingSms" checked={form.marketingSms} onChange={handleChange} />
+            <span>
+              <strong>Text me new flavors and offers</strong>
+              <span>Recurring automated marketing texts about new flavors, specials and events from Steel Barrel Creamery, sent to the phone number above. Up to 4 messages per month, never between 9 PM and 8 AM.</span>
+            </span>
+          </label>
+        </div>
+        <div className="sms-disclosure">
+          <p><strong>Msg &amp; data rates may apply.</strong> Message frequency varies by message type. You are not required to consent as a condition of purchase.</p>
+          <p>Reply <strong>STOP</strong> to opt out of any or all messages at any time. Reply <strong>HELP</strong> for help or contact us at <a href="mailto:info@steelbarrelcreamery.com">info@steelbarrelcreamery.com</a>.</p>
+          <p>For more information, see our <a href="/terms#sms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
+        </div>
         <label className="communication-choice"><input type="checkbox" name="marketingEmail" checked={form.marketingEmail} onChange={handleChange} /><span>Email me new flavors, offers, and creamery news</span></label>
         <p className="account-helper">Marketing is optional. We’ll send a verification link before subscribing you. Unsubscribe in any marketing email or manage preferences in your account. Existing opt-outs stay in effect until you change them through a secure link.</p>
       </section>
@@ -289,13 +307,22 @@ function CheckoutForm({
         ) : null}
       </section>
 
+      <label className="communication-choice terms-agreement">
+        <input type="checkbox" name="agreeTerms" checked={form.agreeTerms} onChange={handleChange} required />
+        <span>
+          I have read and agree to the <a href="/terms" target="_blank" rel="noreferrer">Terms of Service</a> and{' '}
+          <a href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.
+        </span>
+      </label>
+
       <button
         type="submit"
         className="button button-primary"
         disabled={
-          partyNight
+          !form.agreeTerms ||
+          (partyNight
             ? !cart.length || paymentIntentStatus === 'loading' || status.type === 'loading'
-            : !cart.length || !paymentClientSecret || !stripe || !elements || !paymentElementReady || paymentIntentStatus === 'loading' || status.type === 'loading'
+            : !cart.length || !paymentClientSecret || !stripe || !elements || !paymentElementReady || paymentIntentStatus === 'loading' || status.type === 'loading')
         }
       >
         {status.type === 'loading'
@@ -327,6 +354,7 @@ function CheckoutPage({ onOrderComplete }) {
     orderSms: false,
     marketingEmail: false,
     marketingSms: false,
+    agreeTerms: false,
   });
   const [status, setStatus] = useState({ type: 'idle', message: '' });
   const [paymentClientSecret, setPaymentClientSecret] = useState('');
@@ -690,6 +718,11 @@ function CheckoutPage({ onOrderComplete }) {
 
     if (!cart.length) {
       setStatus({ type: 'error', message: 'Your cart is empty.' });
+      return;
+    }
+
+    if (!form.agreeTerms) {
+      setStatus({ type: 'error', message: 'Please agree to the Terms of Service and Privacy Policy.' });
       return;
     }
 

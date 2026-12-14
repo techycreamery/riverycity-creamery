@@ -139,6 +139,7 @@ test('a party order is saved without a card, marked pay at pickup, and copied to
     communicationPreferences: { orderEmail: true, orderSms: false, marketingEmail: true, marketingSms: true },
     items: [quart],
     discountCode: 'XMAST',
+    termsAccepted: true,
     total: 17.92
   };
 
@@ -161,8 +162,13 @@ test('a party order is saved without a card, marked pay at pickup, and copied to
     assert.equal(delivery.body.deliveryFee, 7);
     assert.equal(delivery.body.total, 17.92);
 
+    const noTerms = await request(server, 'POST', '/api/orders/party', { ...order, termsAccepted: false });
+    assert.equal(noTerms.status, 400);
+    assert.match(noTerms.body.error, /Terms of Service/);
+
     const saved = await request(server, 'POST', '/api/orders/party', order);
     assert.equal(saved.status, 201, JSON.stringify(saved.body));
+    assert.ok(saved.body.termsAcceptedAt);
     assert.equal(saved.body.total, 17.92);
     assert.equal(saved.body.paymentStatus, 'pay-at-pickup');
     assert.equal(saved.body.source, 'party-night');

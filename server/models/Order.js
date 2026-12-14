@@ -62,6 +62,8 @@ const orderSchema = new mongoose.Schema({
   // lookups by reference don't scan every order. Set automatically on save.
   reference: { type: String, trim: true, index: true },
   communicationConsent: { type: mongoose.Schema.Types.Mixed },
+  // When the customer ticked "I have read and agree to the Terms of Service and Privacy Policy".
+  termsAcceptedAt: { type: Date },
   communicationsQueued: { type: Boolean, default: false },
   paymentTestMode: { type: Boolean, default: true },
   paymentProvider: {
@@ -105,6 +107,11 @@ const orderSchema = new mongoose.Schema({
   statusHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
   adminNotes: { type: String, trim: true, maxlength: 4000 },
   tags: { type: [String], default: [] },
+  // Refunds: each { at, amountCents, method, reason, by, stripeRefundId?, storeCreditId? }.
+  refunds: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  refundedAmount: { type: Number, default: 0 },
+  refundStatus: { type: String, trim: true },
+  storeCreditUsed: { type: Number, default: 0 },
   paymentToken: { type: String, index: true, sparse: true },
   paymentLinkCreatedAt: { type: Date },
   checkoutSessionId: { type: String },

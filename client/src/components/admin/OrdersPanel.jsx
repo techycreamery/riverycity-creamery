@@ -4,6 +4,7 @@ import NewOrderForm from './NewOrderForm';
 import MessageHistory from './MessageHistory';
 import ListControls from './ListControls';
 import TagEditor, { TagChips } from './TagEditor';
+import OrderRefunds from './OrderRefunds';
 import { emailShortcut } from '../../lib/manualEmail';
 import { orderSorts, visibleOrders } from './listOptions';
 import { currency, customerName, itemLine, shortDate, whenLabel } from './adminApi';
@@ -341,6 +342,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
               </span>
               <span className="admin-row-side">
                 <span className={statusClass(order.status)}>{order.statusLabel}</span>
+                {order.refundStatus ? <span className="admin-pill admin-pill-cancelled">{order.refundStatus === 'refunded' ? 'Refunded' : 'Part refunded'}</span> : null}
                 {['highest', 'lowest'].includes(view.sort) && order.amountDue > 0 && order.status !== 'Cancelled' && <span>{currency(order.total)} total</span>}
                 <span>{order.amountDue > 0 && order.status !== 'Cancelled' ? `${currency(order.amountDue)} due` : currency(order.total)}</span>
               </span>
@@ -450,11 +452,12 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
             <section className="admin-detail-section">
               <h3>Payment</h3>
               <p>
-                {selected.paymentStatus === 'paid'
+                {selected.paymentStatus === 'paid' || (selected.amountDue === 0 && selected.amountPaid > 0)
                   ? `Paid ${currency(selected.amountPaid || selected.total)}${selected.paidAt ? ` on ${shortDate(selected.paidAt)}` : ''}`
                   : `${currency(selected.amountDue)} due${selected.paymentToken ? ' · payment link created' : ''}`}
+                {selected.refundedAmount > 0 ? ` · ${currency(selected.refundedAmount)} refunded` : ''}
               </p>
-              {selected.paymentStatus !== 'paid' && selected.status !== 'Cancelled' ? (
+              {selected.paymentStatus !== 'paid' && selected.amountDue > 0 && selected.status !== 'Cancelled' ? (
                 <div className="admin-actions">
                   <button type="button" className="admin-button admin-button-primary" onClick={paymentLink}>
                     {selected.paymentToken ? 'Send payment link again' : 'Send payment link'}
@@ -469,6 +472,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
                   </button>
                 </div>
               ) : null}
+              <OrderRefunds request={request} order={selected} onChanged={replace} onError={setError} onNote={setNote} />
             </section>
 
             <section className="admin-detail-section">

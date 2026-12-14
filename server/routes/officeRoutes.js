@@ -77,7 +77,10 @@ function withLabels(order) {
     ...order,
     reference: order.reference || orders.reference(order),
     statusLabel: orders.STATUS_LABELS[order.status || 'Pending'] || order.status,
-    amountDue: order.paymentStatus === 'paid' ? 0 : Math.max(0, Number(order.total || 0) - Number(order.amountPaid || 0))
+    amountDue: order.paymentStatus === 'paid' ? 0 : Math.max(0, Math.round(Number(order.total || 0) * 100) - Math.round(Number(order.amountPaid || 0) * 100)) / 100,
+    refundable: refunds.refundableCents(order) / 100,
+    refundedAmount: refunds.refundedCents(order) / 100,
+    canRefundToCard: refunds.paidByCard(order)
   };
 }
 
@@ -111,6 +114,68 @@ router.get('/orders', anyone, handle(async (req, res) => {
 }));
 
 const { cleanTags } = require('../lib/tags');
+const refunds = require('../lib/refunds');
+const storeCredit = require('../lib/storeCredit');
+
+// "12.50" or 12.5 -> 1250. Returns NaN for anything that isn't a number.
+const toCents = (value) => {
+  const number = Number(String(value ?? '').replace(/[$,\s]/g, ''));
+  return Number.isFinite(number) ? Math.round(number * 100) : NaN;
+};
+
+async function customerKeyForOrder(order) {
+  const [records, allOrders] = await Promise.all([customers.customers.list(), orders.list()]);
+  return customerIndex(records, allOrders).orderKey(order);
+}
+
+// Refund a paid order: back to the card (Stripe), paid back by hand, or as store credit.
+router.post('/orders/:id/refund', managers, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  const body = req.body || {};
+  const customerKey = body.method === 'store-credit' ? await customerKeyForOrder(order) : '';
+  try {
+    const updated = await refunds.refund(order, { amountCents: toCents(body.amount), method: body.method, reason: body.reason, by: actorName(req), customerKey });
+    res.json({ order: withLabels(updated) });
+  } catch (error) {
+    if (error.type && String(error.type).startsWith('Stripe')) throw userError(`Stripe refused the refund: ${error.message}`, 502);
+    throw error;
+  }
+}));
+
+// The customer's store credit balance, shown on the order.
+router.get('/orders/:id/store-credit', anyone, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  const key = await customerKeyForOrder(order);
+  res.json({ balance: key ? (await storeCredit.balanceCents(key)) / 100 : 0 });
+}));
+
+// Pay all or part of an order with the customer's store credit.
+router.post('/orders/:id/store-credit', anyone, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  const due = order.paymentStatus === 'paid' ? 0 : Math.max(0, Math.round(Number(order.total || 0) * 100) - Math.round(Number(order.amountPaid || 0) * 100));
+  if (!due) throw userError('This order is already paid.');
+  const key = await customerKeyForOrder(order);
+  const balance = await storeCredit.balanceCents(key);
+  const amount = req.body?.amount === undefined || req.body?.amount === '' ? Math.min(due, balance) : toCents(req.body.amount);
+  if (!Number.isFinite(amount) || amount <= 0) throw userError('Enter the amount of store credit to use.');
+  if (amount > due) throw userError(`This order only has $${(due / 100).toFixed(2)} left to pay.`);
+  if (amount > balance) throw userError(`They only have $${(balance / 100).toFixed(2)} in store credit.`);
+  const reference = orders.reference(order);
+  await storeCredit.add(key, { amountCents: -amount, reason: `Used on order #${reference}`, by: actorName(req), orderId: order._id, reference });
+  const used = Math.round(Number(order.storeCreditUsed || 0) * 100) + amount;
+  let updated;
+  if (amount === due) {
+    await orders.update(order._id, { storeCreditUsed: used / 100 });
+    updated = await payments.markPaid({ ...order, storeCreditUsed: used / 100 }, { method: 'store credit', by: actorName(req), amountCents: amount });
+  } else {
+    const paid = Math.round(Number(order.amountPaid || 0) * 100) + amount;
+    updated = await orders.updateWithHistory(order._id, { amountPaid: paid / 100, storeCreditUsed: used / 100 }, { type: 'payment', by: actorName(req), text: `Paid $${(amount / 100).toFixed(2)} with store credit` });
+  }
+  res.json({ order: withLabels(updated) });
+}));
 
 router.patch('/orders/:id', anyone, handle(async (req, res) => {
   const { status, adminNotes, tags } = req.body || {};
@@ -419,7 +484,7 @@ function customerIndex(records, allOrders) {
 }
 
 router.get('/customers', managers, handle(async (req, res) => {
-  const [records, allOrders, list] = await Promise.all([customers.customers.list(), orders.list(), mailingList.list()]);
+  const [records, allOrders, list, credit] = await Promise.all([customers.customers.list(), orders.list(), mailingList.list(), storeCredit.balances()]);
   const index = customerIndex(records, allOrders);
   const byKey = new Map();
   const entry = (key) => {
@@ -441,14 +506,18 @@ router.get('/customers', managers, handle(async (req, res) => {
     item.lastName = item.lastName || order.customer?.lastName || '';
     item.phone = item.phone || order.customer?.phone || '';
     item.orderCount += 1;
-    if (order.status !== 'Cancelled') item.totalSpend += Number(order.total || 0);
+    if (order.status !== 'Cancelled') item.totalSpend += Number(order.total || 0) - Number(order.refundedAmount || 0);
     if (!item.lastOrderAt || String(order.createdAt) > String(item.lastOrderAt)) item.lastOrderAt = order.createdAt;
   }
   for (const subscriber of list) {
     const item = byKey.get(index.keyFor(subscriber.email, subscriber.phone));
     if (item && subscriber.status !== 'Unsubscribed') item.subscribed = true;
   }
-  const result = [...byKey.values()].map((item) => ({ ...item, totalSpend: Number(item.totalSpend.toFixed(2)) }));
+  for (const [key, amountCents] of credit) {
+    const item = byKey.get(key);
+    if (item) item.storeCredit = amountCents / 100;
+  }
+  const result = [...byKey.values()].map((item) => ({ ...item, totalSpend: Number(item.totalSpend.toFixed(2)), storeCredit: item.storeCredit || 0 }));
   result.sort((a, b) => String(b.lastOrderAt || b.createdAt || '').localeCompare(String(a.lastOrderAt || a.createdAt || '')));
   res.json({ customers: result });
 }));
@@ -642,10 +711,15 @@ router.get('/customers/:email/detail', managers, handle(async (req, res) => {
 
   const history = await messageHistory({ email, phoneKey, sent });
 
+  const creditEntries = await storeCredit.entriesFor(key);
   res.json({
     key,
     email,
     phone,
+    storeCredit: {
+      balance: creditEntries.reduce((sum, entry) => sum + Number(entry.amountCents || 0), 0) / 100,
+      entries: creditEntries.slice(0, 50).map((entry) => ({ at: entry.at, amount: entry.amountCents / 100, reason: entry.reason, by: entry.by, orderId: entry.orderId, reference: entry.reference }))
+    },
     account: record?.passwordHash
       ? { active: record.active !== false, createdAt: record.createdAt, lastLoginAt: record.lastLoginAt || null }
       : null,
@@ -669,6 +743,7 @@ router.get('/customers/:email/detail', managers, handle(async (req, res) => {
       statusLabel: order.statusLabel,
       total: order.total,
       amountDue: order.amountDue,
+      refundedAmount: order.refundedAmount,
       fulfillmentMethod: order.fulfillmentMethod,
       pickupTime: order.pickupTime || '',
       deliveryWindow: order.deliveryWindow || '',
@@ -721,6 +796,17 @@ router.patch('/customers/:email', managers, handle(async (req, res) => {
   }
   const customer = await customers.upsertByEmail(raw, req.body || {});
   res.json({ customer: { ...customer, key: customer.email } });
+}));
+
+// Give or take away store credit by hand (a goodwill credit, a correction).
+router.post('/customers/:email/store-credit', managers, handle(async (req, res) => {
+  const raw = String(req.params.email || '').trim();
+  const key = raw.toLowerCase().startsWith('phone:') ? `phone:${phoneKeyOf(raw.slice(6))}` : auth.normalizeEmail(raw);
+  if (!key || key === 'phone:') throw userError('Customer not found.', 404);
+  const reason = String(req.body?.reason || '').trim();
+  if (!reason) throw userError('Add a reason, like "Sorry about the melted pint".');
+  await storeCredit.add(key, { amountCents: toCents(req.body?.amount), reason, by: actorName(req) });
+  res.json({ balance: (await storeCredit.balanceCents(key)) / 100 });
 }));
 
 router.post('/customers/:email/reset-link', managers, handle(async (req, res) => {

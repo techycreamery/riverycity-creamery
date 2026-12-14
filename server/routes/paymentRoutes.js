@@ -148,6 +148,7 @@ router.post('/confirm-order', async (req, res) => {
       ? await new Order({
           ...orderData,
           communicationConsent: { ...choices(req.body.communicationPreferences), recordedAt: new Date().toISOString() },
+          termsAcceptedAt: req.body.termsAccepted === true ? new Date().toISOString() : undefined,
           paymentTestMode: !paymentIntent.livemode,
           paymentProvider: 'stripe',
           paymentIntentId,
@@ -159,6 +160,7 @@ router.post('/confirm-order', async (req, res) => {
       : inMemoryOrders.createOrder({
           ...orderData,
           communicationConsent: { ...choices(req.body.communicationPreferences), recordedAt: new Date().toISOString() },
+          termsAcceptedAt: req.body.termsAccepted === true ? new Date().toISOString() : undefined,
           paymentTestMode: !paymentIntent.livemode,
           paymentProvider: 'stripe',
           paymentIntentId,
