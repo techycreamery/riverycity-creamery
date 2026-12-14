@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "River City Staff Tablet",
+    "slug": "river-city-staff-tablet",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rivercitycreamery.stafftablet"
+    },
+    "android": {
+      "package": "com.rivercitycreamery.stafftablet"
+    }
+  }
+}

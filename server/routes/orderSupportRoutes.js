@@ -138,7 +138,7 @@ async function generateOpenAIReply({ messages, lookupState, order, notFound }) {
     body: JSON.stringify({
       model: process.env.OPENAI_ORDER_SUPPORT_MODEL || 'gpt-5-mini',
       instructions:
-        'You are River City Creamery order support. Only help customers find or understand an existing order. Never invent order details. If lookup data is missing, ask only for the missing identifier. If the order is found, summarize status, fulfillment timing, total, and items in 2 to 4 concise sentences.',
+        'You are Steel Barrel Creamery order support. Only help customers find or understand an existing order. Never invent order details. If lookup data is missing, ask only for the missing identifier. If the order is found, summarize status, fulfillment timing, total, and items in 2 to 4 concise sentences.',
       input: [
         {
           role: 'user',
@@ -168,6 +168,35 @@ async function generateOpenAIReply({ messages, lookupState, order, notFound }) {
   return extractOutputText(payload) || null;
 }
 
+// Keeps a copy of each support conversation so staff can read it in the back office.
+const chatStore = require('../lib/store').collection('support_chats');
+
+async function saveChat(chatId, messages, reply, lookupState, matchedOrder) {
+  const id = String(chatId || '');
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) return;
+  try {
+    const transcript = [...messages, { sender: 'assistant', text: reply }]
+      .slice(-60)
+      .map((message) => ({ sender: message.sender === 'customer' ? 'customer' : 'assistant', text: String(message.text || '').slice(0, 1000) }));
+    const details = {
+      messages: transcript,
+      email: lookupState.email || '',
+      phone: lookupState.phone || '',
+      reference: lookupState.reference || (matchedOrder ? String(matchedOrder._id).slice(-6).toUpperCase() : ''),
+      orderId: matchedOrder ? String(matchedOrder._id) : '',
+      lastCustomerMessage: [...transcript].reverse().find((message) => message.sender === 'customer')?.text || ''
+    };
+    const existing = await chatStore.get(id);
+    if (existing) await chatStore.update(id, { ...details, status: 'Open' });
+    else {
+      const chat = await chatStore.insert({ _id: id, status: 'Open', ...details });
+      await require('../lib/automation').fire('chat.created', { chat });
+    }
+  } catch (error) {
+    console.error('Could not save support chat:', error.message);
+  }
+}
+
 router.post('/chat', async (req, res) => {
   try {
     const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
@@ -189,8 +218,11 @@ router.post('/chat', async (req, res) => {
       console.warn('OpenAI order support fallback:', error.message);
     }
 
+    const finalReply = reply || buildDeterministicReply({ lookupState, order, notFound });
+    await saveChat(req.body?.chatId, messages, finalReply, lookupState, matchedOrder);
+
     return res.json({
-      reply: reply || buildDeterministicReply({ lookupState, order, notFound }),
+      reply: finalReply,
       lookupState,
       order,
       usedOpenAI: Boolean(reply)

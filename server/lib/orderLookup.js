@@ -53,11 +53,11 @@ async function lookupOrder({ orderId, reference, email, phone }) {
   }
 
   if (normalizedReference) {
-    const matches = mongoose.connection.readyState === 1
-      ? await Order.find().sort({ createdAt: -1 }).lean()
-      : inMemoryOrders.listOrders();
+    if (mongoose.connection.readyState === 1) {
+      return Order.findOne({ reference: normalizedReference }).sort({ createdAt: -1 }).lean();
+    }
 
-    return matches.find(
+    return inMemoryOrders.listOrders().find(
       (order) => String(order._id || '').slice(-6).toUpperCase() === normalizedReference
     ) || null;
   }
@@ -75,7 +75,26 @@ async function lookupOrder({ orderId, reference, email, phone }) {
   ) || null;
 }
 
+// Gives orders saved before the `reference` field existed their reference, so
+// lookups by reference find them. Runs once at startup; cheap when nothing is missing.
+async function backfillOrderReferences() {
+  const missing = await Order.find({ reference: { $exists: false } }, { _id: 1 }).lean();
+
+  if (!missing.length) {
+    return 0;
+  }
+
+  await Order.bulkWrite(missing.map(({ _id }) => ({
+    updateOne: {
+      filter: { _id },
+      update: { $set: { reference: String(_id).slice(-6).toUpperCase() } }
+    }
+  })));
+  return missing.length;
+}
+
 module.exports = {
+  backfillOrderReferences,
   normalizePhone,
   formatOrderForCustomer,
   lookupOrder

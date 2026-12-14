@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Steel Barrel Creamery Ice Cream Party Flavors</title>
+<style>
+  @page { size: letter; margin: 0.5in; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; }
+  body {
+    width: 7.5in; height: 10in;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: #073a50;
+  }
+  .page {
+    height: 100%;
+    border: 12px solid transparent;
+    border-image: repeating-linear-gradient(45deg, #c8102e 0 12px, #fff 12px 24px) 12;
+    padding: 26pt 34pt 22pt;
+    display: flex; flex-direction: column;
+  }
+  header { text-align: center; }
+  .brand { font-family: Georgia, serif; font-weight: 700; font-size: 30pt; letter-spacing: -1px; line-height: 1; }
+  .brand-sub { font-size: 9pt; font-weight: 700; letter-spacing: 0.42em; margin-top: 4pt; color: #3b6f86; }
+  .eyebrow { margin: 18pt 0 2pt; font-size: 10pt; font-weight: 700; letter-spacing: 0.3em; color: #c8102e; }
+  h1 { font-family: Georgia, serif; font-size: 34pt; margin: 0; line-height: 1.05; }
+  h2 {
+    display: flex; align-items: center; gap: 10pt;
+    font-size: 10.5pt; letter-spacing: 0.3em; text-transform: uppercase; margin: 18pt 0 8pt;
+  }
+  h2::before, h2::after { content: ""; flex: 1; height: 1.5px; background: #9fb8c4; }
+  .flavors { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 9pt 22pt; }
+  .flavors li {
+    font-family: Georgia, serif; font-size: 17pt; font-weight: 700;
+    padding: 9pt 12pt; border-left: 4px solid #c8102e; background: #f3f7f9;
+  }
+  .sandwiches { grid-template-columns: 1fr 1fr; }
+  .callouts { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; margin-top: 22pt; }
+  .callout { border-radius: 10pt; padding: 13pt 15pt; }
+  .launch { background: #073a50; color: #fff; }
+  .deal { background: #fdf1f2; border: 2px dashed #c8102e; }
+  .callout-label { margin: 0 0 4pt; font-size: 8.5pt; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; }
+  .launch .callout-label { color: #9fd3e8; }
+  .deal .callout-label { color: #c8102e; }
+  .callout-big { margin: 0 0 4pt; font-family: Georgia, serif; font-size: 18pt; font-weight: 700; line-height: 1.15; }
+  .callout-text { margin: 0; font-size: 10pt; line-height: 1.4; }
+  .launch .callout-text { color: #dbe9ef; }
+  .spacer { flex: 1; }
+  footer {
+    display: flex; align-items: center; justify-content: center; gap: 18pt;
+    padding-top: 12pt; border-top: 2px solid #073a50;
+  }
+  footer img { width: 1.15in; height: 1.15in; image-rendering: pixelated; }
+  .ig-title { font-size: 14pt; font-weight: 700; margin: 0 0 4pt; }
+  .ig-handle { font-size: 13pt; margin: 0 0 4pt; }
+  .ig-note { font-size: 9.5pt; color: #355a6b; margin: 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="brand">Steel Barrel</div>
+    <div class="brand-sub">CREAMERY</div>
+    <p class="eyebrow">TONIGHT'S ICE CREAM PARTY</p>
+    <h1>On the Menu</h1>
+  </header>
+
+  <h2>Flavors</h2>
+  <ul class="flavors">
+    <li>Raspberry Mocha</li>
+    <li>Chocolate Peppermint Bark</li>
+    <li>Oatmeal Raisin</li>
+    <li>Santa's Cookie</li>
+    <li>Cookies and Cream</li>
+    <li>Honeycomb</li>
+  </ul>
+
+  <h2>Ice Cream Sandwiches</h2>
+  <ul class="flavors sandwiches">
+    <li>Vanilla</li>
+    <li>Chocolate</li>
+  </ul>
+
+  <div class="callouts">
+    <div class="callout launch">
+      <p class="callout-label">Online ordering opens</p>
+      <p class="callout-big">December 18, 2026</p>
+      <p class="callout-text">Order pints, cakes, and party boxes for pickup or delivery at <strong>steelbarrelcreamery.com</strong></p>
+    </div>
+    <div class="callout deal">
+      <p class="callout-label">Sign up tonight</p>
+      <p class="callout-big">Free delivery for life + 10% off every order</p>
+      <p class="callout-text">Add your name to our list tonight and we'll send you a special discount code.</p>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+  <footer>
+    <img src="instagram-qr.png" alt="QR code for Instagram @rivercity_creamery">
+    <div>
+      <p class="ig-title">Follow us on Instagram</p>
+      <p class="ig-handle">@rivercity_creamery</p>
+      <p class="ig-note">Scan with your phone camera for new flavors and behind-the-scenes treats.</p>
+    </div>
+  </footer>
+</div>
+</body>
+</html>

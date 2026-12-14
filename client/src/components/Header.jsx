@@ -1,33 +1,41 @@
-import React, { useEffect, useRef, useState } from 'react';
-import heroMovie from '../assets/hero_movie_optimized.mp4';
-import cottonCandyMovie from '../assets/cotton_candy_movie_optimized.mp4';
-import textLogo from '../assets/Text Logo.png';
+import React from 'react';
+import scoopCollage from '../assets/scoop_collage.jpg';
+import holidayWreath from '../assets/holiday_wreath.jpg';
 import SiteHeader from './SiteHeader';
+import { isHolidaySeason } from './seasonal';
+
+// Homepage hero versions. "standard" is the everyday hero; "holiday" shows during
+// the holiday season (dates in seasonal.js). To force one, set HERO_OVERRIDE to
+// 'standard' or 'holiday'; leave it null to follow the dates.
+// (The old hero videos are kept in assets/ until a new one is made.)
+const HERO_OVERRIDE = null;
+
+const heroes = {
+  standard: {
+    image: scoopCollage,
+    imageAlt: 'A collage of Steel Barrel Creamery ice cream scoops',
+    eyebrow: 'Made in Missoula',
+    title: 'Ice cream made here, ready to take home',
+    copy: 'Pints, custom ice cream cakes, and party boxes, ordered online for pickup or local delivery.',
+    primary: { href: '/order', label: 'Start Order' },
+    secondary: { href: '/scoop-shops', label: 'Hours & Location' }
+  },
+  holiday: {
+    image: holidayWreath,
+    imageAlt: 'Steel Barrel Creamery ice cream scoops arranged in a holly wreath',
+    eyebrow: 'Holiday orders are open',
+    title: 'Make the holidays a little sweeter',
+    copy: 'Ice cream cakes, party boxes, and pints for family gatherings and holiday parties, ready for pickup or local delivery in Missoula.',
+    primary: { href: '/order?filter=Holiday', label: 'Order for the Holidays!' },
+    secondary: { href: '/order?filter=Cakes', label: 'Build a Holiday Cake' }
+  }
+};
 
 function Header({ openCart, cartCount = 0 }) {
-  const [activeVideoIndex, setActiveVideoIndex] = useState(0);
-  const heroVideoRef = useRef(null);
-  const heroVideos = [heroMovie, cottonCandyMovie];
-
-  useEffect(() => {
-    const videoElement = heroVideoRef.current;
-
-    if (!videoElement) {
-      return undefined;
-    }
-
-    videoElement.load();
-
-    const playPromise = videoElement.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {});
-    }
-
-    return undefined;
-  }, [activeVideoIndex]);
+  const hero = heroes[HERO_OVERRIDE || (isHolidaySeason() ? 'holiday' : 'standard')];
 
   return (
-    <header className="hero">
+    <header className="jh-hero-wrap">
       <div className="section">
         <SiteHeader
           openCart={openCart}
@@ -35,49 +43,24 @@ function Header({ openCart, cartCount = 0 }) {
           exploreHref="#explore-flavors"
           secondaryLink={{ href: '/login', label: 'Rewards' }}
         />
-        <div className="hero-grid">
-          <div className="hero-copy">
-            <h1>Take-home pints, custom cakes, and party boxes built for immediate checkout.</h1>
-            <p>
-              The homepage should drive one thing first: purchases. Start an order for
-              freezer stock, celebration cakes, and party-ready dessert kits, then learn
-              more about the creamery after that.
-            </p>
-            <div className="feature-pills">
-              <span>Take-home pints</span>
-              <span>Custom cakes</span>
-              <span>Party in a box</span>
-            </div>
-            <div className="hero-actions">
-              <a className="button button-primary" href="/order">
-                Start Order
-              </a>
-              <a className="button button-secondary" href="/order#delivery">
-                Delivery Partners
-              </a>
-              <a className="button button-secondary" href="/about">
-                Our Story
-              </a>
-            </div>
-          </div>
+      </div>
 
-          <div className="hero-card hero-media-card" aria-label="River City Creamery hero video">
-            <video
-              key={heroVideos[activeVideoIndex]}
-              ref={heroVideoRef}
-              className="hero-video"
-              autoPlay
-              muted
-              defaultMuted
-              playsInline
-              preload="metadata"
-              poster={textLogo}
-              onEnded={() => {
-                setActiveVideoIndex((currentIndex) => (currentIndex + 1) % heroVideos.length);
-              }}
-            >
-              <source src={heroVideos[activeVideoIndex]} type="video/mp4" />
-            </video>
+      <div className="jh-hero">
+        <div className="jh-hero-media">
+          <img className="jh-hero-video" src={hero.image} alt={hero.imageAlt} fetchpriority="high" decoding="async" />
+        </div>
+
+        <div className="jh-hero-card">
+          <span className="jh-eyebrow">{hero.eyebrow}</span>
+          <h1 className="jh-display">{hero.title}</h1>
+          <p>{hero.copy}</p>
+          <div className="jh-actions">
+            <a className="jh-button" href={hero.primary.href}>
+              {hero.primary.label}
+            </a>
+            <a className="jh-text-link" href={hero.secondary.href}>
+              {hero.secondary.label}
+            </a>
           </div>
         </div>
       </div>

@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
+    "@stripe/react-stripe-js": "^6.6.0",
+    "@stripe/stripe-js": "^9.8.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
@@ -13,6 +15,7 @@
   "scripts": {
     "start": "vite",
     "build": "vite build",
+    "test:checkout": "node --test scripts/checkout.test.mjs",
     "preview": "vite preview"
   }
 }

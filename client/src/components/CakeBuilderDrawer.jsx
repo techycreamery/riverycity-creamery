@@ -13,6 +13,9 @@ const cakeSizes = [
 
 const cakeLayerOptions = ['Vanilla', 'Chocolate', 'Strawberry', 'Cake Batter'];
 const cakeMiddleOptions = ['Crushed Oreos', 'Crushed Nilla Waffers', 'Crushed Graham Cracker'];
+const extraLayerCost = 7;
+const maxAdditionalMiddleLayers = 4;
+const sauceOptions = ['Fudge', 'Salted Caramel', 'Peanut Butter Sauce', 'Mango Lime Couli', 'Strawberry Compote', 'Blackberry Compote', 'Peach Compote', 'Huckleberry Compote'];
 const cakeShapeOptions = [
   { name: 'Round Cake', icon: roundCakeIcon },
   { name: 'Sheet Cake', icon: sheetCakeIcon }
@@ -31,7 +34,9 @@ function defaultConfig(initialShape = cakeShapeOptions[0].name) {
     size: cakeSizes[0].name,
     topLayer: cakeLayerOptions[0],
     middle: cakeMiddleOptions[0],
+    additionalMiddleLayers: [],
     bottomLayer: cakeLayerOptions[1],
+    sauces: [],
     message: ''
   };
 }
@@ -46,7 +51,11 @@ function configFromCartItem(cartItem, initialShape) {
     size: cartItem.size || cakeSizes[0].name,
     topLayer: cartItem.cakeBuild.topLayer || cakeLayerOptions[0],
     middle: cartItem.cakeBuild.middle || cakeMiddleOptions[0],
+    additionalMiddleLayers: Array.isArray(cartItem.cakeBuild.additionalMiddleLayers)
+      ? cartItem.cakeBuild.additionalMiddleLayers
+      : [],
     bottomLayer: cartItem.cakeBuild.bottomLayer || cakeLayerOptions[1],
+    sauces: Array.isArray(cartItem.cakeBuild.sauces) ? cartItem.cakeBuild.sauces : [],
     message: cartItem.cakeBuild.message || ''
   };
 }
@@ -64,19 +73,48 @@ function CakeBuilderDrawer({ open, withCart, onClose, onAddCake, initialShape, i
     () => cakeSizes.find((size) => size.name === config.size) || cakeSizes[0],
     [config.size]
   );
+  // Only one middle layer (the first one included) can be a cake layer.
+  const selectedCakeLayerCount = useMemo(
+    () => [config.middle, ...config.additionalMiddleLayers].filter((layer) => cakeLayerOptions.includes(layer)).length,
+    [config.middle, config.additionalMiddleLayers]
+  );
+  const middleLayerOptions = (currentLayer) => (
+    <>
+      <optgroup label="Crunchy Middles">
+        {cakeMiddleOptions.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Cake Layers">
+        {cakeLayerOptions.map((option) => (
+          <option key={option} value={option} disabled={option !== currentLayer && selectedCakeLayerCount >= 1 && !cakeLayerOptions.includes(currentLayer)}>
+            {option} Cake Layer
+          </option>
+        ))}
+      </optgroup>
+    </>
+  );
+  const totalPrice = useMemo(
+    () => selectedSize.price + config.additionalMiddleLayers.length * extraLayerCost,
+    [config.additionalMiddleLayers.length, selectedSize.price]
+  );
 
   const submitCake = () => {
     onAddCake({
       id: 'ice-cream-cake',
       name: 'Ice Cream Cake',
       description: 'Custom ice cream cake',
-      price: selectedSize.price,
+      price: totalPrice,
       size: config.size,
       cakeBuild: {
         shape: config.shape,
         topLayer: config.topLayer,
         middle: config.middle,
+        additionalMiddleLayers: config.additionalMiddleLayers,
         bottomLayer: config.bottomLayer,
+        sauces: config.sauces,
         message: config.message
       }
     });
@@ -134,7 +172,7 @@ function CakeBuilderDrawer({ open, withCart, onClose, onAddCake, initialShape, i
         <section className="checkout-section cake-builder">
           <h3>Layers</h3>
           <label>
-            Top
+            Top Ice Cream
             <select
               className="product-select"
               value={config.topLayer}
@@ -148,21 +186,105 @@ function CakeBuilderDrawer({ open, withCart, onClose, onAddCake, initialShape, i
             </select>
           </label>
           <label>
-            Middle
+            Middle Layer
             <select
               className="product-select"
               value={config.middle}
               onChange={(event) => setConfig((current) => ({ ...current, middle: event.target.value }))}
             >
-              {cakeMiddleOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
+              {middleLayerOptions(config.middle)}
             </select>
           </label>
+          <div className="cake-extra-layer-panel">
+            <div className="cake-extra-layer-head">
+              <div>
+                <strong>Additional Middle Layers</strong>
+                <span>+$7 each, 5 middle layers total max including the first. Only one middle layer can be a cake layer.</span>
+              </div>
+              <button
+                type="button"
+                className="cart-edit-button"
+                onClick={() =>
+                  setConfig((current) => ({
+                    ...current,
+                    additionalMiddleLayers: [...current.additionalMiddleLayers, cakeMiddleOptions[0]]
+                  }))
+                }
+                disabled={config.additionalMiddleLayers.length >= maxAdditionalMiddleLayers}
+              >
+                Add Layer
+              </button>
+            </div>
+
+            {config.additionalMiddleLayers.length ? (
+              <div className="cake-extra-layer-list">
+                {config.additionalMiddleLayers.map((layer, index) => (
+                  <div className="cake-extra-layer-row" key={`${layer}-${index}`}>
+                    <select
+                      className="product-select"
+                      value={layer}
+                      onChange={(event) =>
+                        setConfig((current) => {
+                          const nextLayers = [...current.additionalMiddleLayers];
+                          nextLayers[index] = event.target.value;
+                          return { ...current, additionalMiddleLayers: nextLayers };
+                        })
+                      }
+                    >
+                      {middleLayerOptions(layer)}
+                    </select>
+                    <button
+                      type="button"
+                      className="cart-remove-button cake-extra-layer-remove"
+                      onClick={() =>
+                        setConfig((current) => ({
+                          ...current,
+                          additionalMiddleLayers: current.additionalMiddleLayers.filter((_, layerIndex) => layerIndex !== index)
+                        }))
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="cake-extra-layer-empty">No extra middle layers added yet.</p>
+            )}
+          </div>
+          <div className="cake-extra-layer-panel">
+            <div className="cake-extra-layer-head">
+              <div>
+                <strong>Sauces</strong>
+                <span>Select any sauces you want added to the cake.</span>
+              </div>
+            </div>
+            <div className="cake-sauce-grid" role="group" aria-label="Choose cake sauces">
+              {sauceOptions.map((sauce) => {
+                const active = config.sauces.includes(sauce);
+
+                return (
+                  <button
+                    key={sauce}
+                    type="button"
+                    className={`cake-sauce-button${active ? ' cake-sauce-button-active' : ''}`}
+                    onClick={() =>
+                      setConfig((current) => ({
+                        ...current,
+                        sauces: active
+                          ? current.sauces.filter((item) => item !== sauce)
+                          : [...current.sauces, sauce]
+                      }))
+                    }
+                  >
+                    {sauce}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <label>
-            Bottom
+            Bottom Ice Cream
             <select
               className="product-select"
               value={config.bottomLayer}
@@ -190,7 +312,7 @@ function CakeBuilderDrawer({ open, withCart, onClose, onAddCake, initialShape, i
       <div className="cart-drawer-foot">
         <div className="cart-drawer-total">
           <span>Selected Cake</span>
-          <strong>{currency(selectedSize.price)}</strong>
+          <strong>{currency(totalPrice)}</strong>
         </div>
         <button type="button" className="button button-primary" onClick={submitCake}>
           {initialCake ? 'Save Cake' : 'Add Cake To Cart'}

@@ -16,7 +16,7 @@ function buildPrompt(details) {
   return '';
 }
 
-function OrderSupportChat() {
+function OrderSupportChat({ hidden = false }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
@@ -33,6 +33,18 @@ function OrderSupportChat() {
     reference: ''
   });
   const [isLoading, setIsLoading] = useState(false);
+  // Lets staff read this conversation in the back office (one id per browser tab).
+  const [chatId] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('steelBarrelSupportChatId');
+      if (saved) return saved;
+      const id = window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+      sessionStorage.setItem('steelBarrelSupportChatId', id);
+      return id;
+    } catch {
+      return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    }
+  });
 
   const suggestedPrompt = useMemo(() => buildPrompt(lookupState), [lookupState]);
 
@@ -67,6 +79,7 @@ function OrderSupportChat() {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
+          chatId,
           messages: nextMessages.map(({ sender, text }) => ({ sender, text })),
           lookupState
         })
@@ -91,6 +104,10 @@ function OrderSupportChat() {
       setIsLoading(false);
     }
   };
+
+  if (hidden) {
+    return null;
+  }
 
   return (
     <div className={`order-support-widget${open ? ' order-support-widget-open' : ''}`}>
@@ -117,14 +134,14 @@ function OrderSupportChat() {
                 key={message.id}
                 className={`chat-bubble ${message.sender === 'customer' ? 'chat-bubble-customer' : 'chat-bubble-assistant'}`}
               >
-                <span>{message.sender === 'customer' ? 'You' : 'River City Assistant'}</span>
+                <span>{message.sender === 'customer' ? 'You' : 'Steel Barrel Assistant'}</span>
                 <p>{message.text}</p>
               </article>
             ))}
 
             {isLoading ? (
               <article className="chat-bubble chat-bubble-assistant">
-                <span>River City Assistant</span>
+                <span>Steel Barrel Assistant</span>
                 <p>Looking up that order now...</p>
               </article>
             ) : null}
@@ -157,7 +174,7 @@ function OrderSupportChat() {
         onClick={() => setOpen((current) => !current)}
         aria-label={open ? 'Hide order support' : 'Open order support'}
       >
-        <span>RC</span>
+        <span>SB</span>
         <strong>Find an order</strong>
       </button>
     </div>

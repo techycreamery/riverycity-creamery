@@ -10,8 +10,13 @@ const orderItemSchema = new mongoose.Schema(
       shape: { type: String, trim: true },
       topLayer: { type: String, trim: true },
       middle: { type: String, trim: true },
+      additionalMiddleLayers: [{ type: String, trim: true }],
       bottomLayer: { type: String, trim: true },
+      sauces: [{ type: String, trim: true }],
       message: { type: String, trim: true }
+    },
+    customizations: {
+      type: mongoose.Schema.Types.Mixed
     },
     quantity: { type: Number, required: true, min: 1 },
     price: { type: Number, required: true, min: 0 }
@@ -22,10 +27,11 @@ const orderItemSchema = new mongoose.Schema(
 const customerSchema = new mongoose.Schema(
   {
     firstName: { type: String, required: true, trim: true },
-    lastName: { type: String, required: true, trim: true },
+    // Phone and in-person orders may not have every detail.
+    lastName: { type: String, trim: true },
     fullName: { type: String, required: true, trim: true },
-    email: { type: String, required: true, trim: true, lowercase: true },
-    phone: { type: String, required: true, trim: true },
+    email: { type: String, trim: true, lowercase: true },
+    phone: { type: String, trim: true },
     address: { type: String, trim: true }
   },
   { _id: false }
@@ -45,15 +51,86 @@ const orderSchema = new mongoose.Schema({
     type: [orderItemSchema],
     validate: [(items) => items.length > 0, 'Order must include at least one item.']
   },
+  subtotal: { type: Number, min: 0 },
+  deliveryZip: { type: String, trim: true },
+  deliveryFee: { type: Number, min: 0, default: 0 },
+  discountCode: { type: String, trim: true },
+  discounts: { type: [{ _id: false, label: String, amount: Number }], default: [] },
+  discountTotal: { type: Number, min: 0, default: 0 },
   total: { type: Number, required: true, min: 0 },
+  // Short customer-facing reference (last 6 characters of the id), indexed so
+  // lookups by reference don't scan every order. Set automatically on save.
+  reference: { type: String, trim: true, index: true },
+  communicationConsent: { type: mongoose.Schema.Types.Mixed },
+  communicationsQueued: { type: Boolean, default: false },
+  paymentTestMode: { type: Boolean, default: true },
+  paymentProvider: {
+    type: String,
+    trim: true
+  },
+  paymentIntentId: {
+    type: String,
+    trim: true,
+    sparse: true,
+    index: true
+  },
+  paymentStatus: {
+    type: String,
+    trim: true
+  },
+  // Where the order came from: 'party-night', 'phone' or 'in-person' (taken in the back
+  // office; takenBy is who entered it). Website orders leave it empty.
+  takenBy: { type: String, trim: true },
+  source: {
+    type: String,
+    trim: true
+  },
+  amountPaid: {
+    type: Number,
+    min: 0
+  },
+  paymentMethodBrand: {
+    type: String,
+    trim: true
+  },
+  paymentMethodLast4: {
+    type: String,
+    trim: true
+  },
   status: {
     type: String,
     default: 'Pending'
   },
+  // Back office: workflow history, staff notes, and one-time customer links.
+  statusHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  adminNotes: { type: String, trim: true, maxlength: 4000 },
+  paymentToken: { type: String, index: true, sparse: true },
+  paymentLinkCreatedAt: { type: Date },
+  checkoutSessionId: { type: String },
+  paidAt: { type: Date },
+  scheduleToken: { type: String, index: true, sparse: true },
+  // Set once the order has been sent to QuickBooks as a sales receipt.
+  quickbooks: { id: String, docNumber: String, syncedAt: String },
+  scheduleLinkCreatedAt: { type: Date },
   createdAt: {
     type: Date,
     default: Date.now
+  },
+  updatedAt: {
+    type: Date
   }
+});
+
+// Lookups by email (order lookup, support chat) and the staff queue (open orders,
+// oldest first) use these instead of scanning every order.
+orderSchema.index({ 'customer.email': 1, createdAt: -1 });
+orderSchema.index({ status: 1, createdAt: 1 });
+
+orderSchema.pre('save', function setReference(next) {
+  if (!this.reference) {
+    this.reference = String(this._id).slice(-6).toUpperCase();
+  }
+  next();
 });
 
 module.exports = mongoose.model('Order', orderSchema);

@@ -7,56 +7,41 @@ const CustomerMessage = require('../models/CustomerMessage');
 const Campaign = require('../models/Campaign');
 const inMemoryOrders = require('../lib/inMemoryOrders');
 const inMemoryAdminStore = require('../lib/inMemoryAdminStore');
+const communications = require('../lib/communications');
+const communicationStore = require('../lib/communicationStore');
+const smsSchedule = require('../lib/smsSchedule');
+const discounts = require('../lib/discounts');
 
 const router = express.Router();
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@rivercitycreamery.local';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
-const ADMIN_TOKEN_SECRET = process.env.ADMIN_TOKEN_SECRET || 'river-city-admin-secret';
+const { requireAdmin: requireRole } = require('../lib/adminAuth');
+const staffUsers = require('../lib/staffUsers');
 
-function signAdminToken(payload) {
-  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const signature = crypto
-    .createHmac('sha256', ADMIN_TOKEN_SECRET)
-    .update(encoded)
-    .digest('base64url');
-  return `${encoded}.${signature}`;
-}
+// Any signed-in back-office user. Owner/manager-only routes use requireRole('owner', 'manager').
+const requireAdmin = requireRole();
+const requireManager = requireRole('owner', 'manager');
 
-function verifyAdminToken(token) {
-  const [encoded, signature] = token.split('.');
-  if (!encoded || !signature) {
-    return null;
-  }
-
-  const expected = crypto
-    .createHmac('sha256', ADMIN_TOKEN_SECRET)
-    .update(encoded)
-    .digest('base64url');
-
-  if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
-  } catch {
-    return null;
-  }
-}
-
-function requireAdmin(req, res, next) {
-  const authHeader = req.headers.authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
-  const payload = verifyAdminToken(token);
-
-  if (!payload || payload.email !== ADMIN_EMAIL) {
-    return res.status(401).json({ error: 'Unauthorized.' });
-  }
-
-  req.admin = payload;
-  return next();
-}
+// GET /api/admin/party-orders: tonight's party orders from the log file (survives restarts).
+router.get('/party-orders', requireAdmin, (req, res) => {
+  const orders = require('../lib/partyOrderLog').readAll().map((order) => ({
+    _id: order._id,
+    reference: String(order._id || '').slice(-6).toUpperCase(),
+    createdAt: order.createdAt || order.savedAt,
+    customer: {
+      firstName: order.customer?.firstName,
+      lastName: order.customer?.lastName,
+      email: order.customer?.email,
+      phone: order.customer?.phone,
+      address: order.customer?.address
+    },
+    fulfillmentMethod: order.fulfillmentMethod,
+    pickupTime: order.pickupTime,
+    total: order.total,
+    paymentStatus: order.paymentStatus,
+    communication: order.communicationConsent || null
+  }));
+  res.json({ orders });
+});
 
 async function listOrders() {
   if (mongoose.connection.readyState === 1) {
@@ -146,58 +131,14 @@ function buildCustomers(orders) {
   return Array.from(byEmail.values()).sort((a, b) => b.orderCount - a.orderCount);
 }
 
-router.post('/login', (req, res) => {
-  const { email, password } = req.body;
-
-  if (email !== ADMIN_EMAIL || password !== ADMIN_PASSWORD) {
-    return res.status(401).json({ error: 'Invalid admin credentials.' });
-  }
-
-  const token = signAdminToken({
-    email: ADMIN_EMAIL,
-    role: 'admin',
-    issuedAt: Date.now()
-  });
-
-  return res.json({
-    token,
-    admin: {
-      email: ADMIN_EMAIL,
-      role: 'admin'
-    }
-  });
-});
-
-router.get('/overview', requireAdmin, async (req, res) => {
+router.post('/login', async (req, res) => {
   try {
-    const [orders, products, campaigns] = await Promise.all([
-      listOrders(),
-      listProducts(),
-      listCampaigns()
-    ]);
-    const customers = buildCustomers(orders);
-    const revenue = orders.reduce((sum, order) => sum + Number(order.total || 0), 0);
-
-    res.json({
-      totals: {
-        orders: orders.length,
-        customers: customers.length,
-        products: products.length,
-        campaigns: campaigns.length,
-        revenue: Number(revenue.toFixed(2))
-      }
-    });
+    const { email, password } = req.body || {};
+    const session = await staffUsers.login(email, password);
+    if (!session) return res.status(401).json({ error: 'That email and password do not match an active user.' });
+    return res.json(session);
   } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-router.get('/orders', requireAdmin, async (req, res) => {
-  try {
-    const orders = await listOrders();
-    res.json({ orders });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+    return res.status(500).json({ error: error.message });
   }
 });
 
@@ -210,7 +151,7 @@ router.get('/products', requireAdmin, async (req, res) => {
   }
 });
 
-router.post('/products', requireAdmin, async (req, res) => {
+router.post('/products', requireManager, async (req, res) => {
   try {
     const { name, category, price, status, description } = req.body;
 
@@ -232,48 +173,7 @@ router.post('/products', requireAdmin, async (req, res) => {
   }
 });
 
-router.get('/customers', requireAdmin, async (req, res) => {
-  try {
-    const orders = await listOrders();
-    res.json({ customers: buildCustomers(orders) });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-router.get('/messages', requireAdmin, async (req, res) => {
-  try {
-    const messages = await listMessages();
-    res.json({ messages });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-router.post('/messages', requireAdmin, async (req, res) => {
-  try {
-    const { customerName, customerEmail, channel, subject, body, status } = req.body;
-
-    if (!customerName || !customerEmail || !subject || !body) {
-      return res.status(400).json({ error: 'Customer, email, subject, and message body are required.' });
-    }
-
-    const message = await createMessage({
-      customerName,
-      customerEmail,
-      channel: channel || 'Email',
-      subject,
-      body,
-      status: status || 'Sent'
-    });
-
-    res.status(201).json(message);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-router.get('/campaigns', requireAdmin, async (req, res) => {
+router.get('/campaigns', requireManager, async (req, res) => {
   try {
     const campaigns = await listCampaigns();
     res.json({ campaigns });
@@ -282,7 +182,7 @@ router.get('/campaigns', requireAdmin, async (req, res) => {
   }
 });
 
-router.post('/campaigns', requireAdmin, async (req, res) => {
+router.post('/campaigns', requireManager, async (req, res) => {
   try {
     const { name, channel, audience, scheduledFor, content, status } = req.body;
 
@@ -302,6 +202,124 @@ router.post('/campaigns', requireAdmin, async (req, res) => {
     res.status(201).json(campaign);
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// ---- SMS: status, log and marketing campaigns ----
+const GSM = /^[A-Za-z0-9 \r\n@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\\[~\]|€]*$/;
+function segments(text) {
+  const gsm = GSM.test(text);
+  const single = gsm ? 160 : 70;
+  const multi = gsm ? 153 : 67;
+  return { encoding: gsm ? 'GSM-7' : 'UCS-2', count: text.length <= single ? 1 : Math.ceil(text.length / multi) };
+}
+function maskPhone(phone) { return phone ? `•••${String(phone).slice(-4)}` : ''; }
+
+router.get('/sms/status', requireManager, async (req, res) => {
+  try {
+    const audience = await communications.smsAudience();
+    res.json({
+      mode: communications.enabled() ? 'live' : 'dry-run',
+      storage: communicationStore.current().name,
+      notificationsEnabled: process.env.NOTIFICATIONS_ENABLED === 'true',
+      senderConfigured: !!(process.env.TWILIO_ACCOUNT_SID && (process.env.TWILIO_MESSAGING_SERVICE_SID || process.env.TWILIO_FROM_NUMBER)),
+      timeZone: smsSchedule.timeZone(),
+      quietHours: smsSchedule.quietHours(),
+      inQuietHours: smsSchedule.inQuietHours(),
+      marketingAudience: audience.size
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/sms/messages', requireManager, async (req, res) => {
+  try {
+    const messages = await communicationStore.current().messages.list({}, 300);
+    res.json({
+      messages: messages
+        .filter((message) => communications.SMS_KINDS.includes(message.kind))
+        .slice(0, 100)
+        .map((message) => ({
+          _id: message._id, kind: message.kind, category: message.category, status: message.status,
+          reason: message.reason, error: message.error, phone: maskPhone(message.phone), orderId: message.orderId,
+          campaignId: message.campaignId, body: message.body, sendAfter: message.sendAfter,
+          sentAt: message.sentAt, createdAt: message.createdAt
+        }))
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST without confirm: true returns a preview (audience size, exact text, send time).
+// With confirm: true it saves the campaign and queues one text per opted-in phone.
+router.post('/sms/campaigns', requireManager, async (req, res) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const text = String(req.body?.text || '').trim();
+
+    if (!name || name.length > 120 || !text || text.length > 300) {
+      return res.status(400).json({ error: 'Campaign name (up to 120 characters) and message (up to 300 characters) are required.' });
+    }
+
+    const audience = await communications.smsAudience();
+    const body = communications.smsBody({ kind: 'sms-marketing', text });
+    const preview = {
+      audience: audience.size,
+      body,
+      segments: segments(body),
+      sendAfter: smsSchedule.nextAllowedTime(new Date()),
+      mode: communications.enabled() ? 'live' : 'dry-run'
+    };
+
+    if (req.body?.confirm !== true) {
+      return res.json({ preview });
+    }
+
+    if (!audience.size) {
+      return res.status(400).json({ error: 'No customers have opted in to marketing texts yet.' });
+    }
+
+    const campaign = await createCampaign({
+      name,
+      channel: 'SMS',
+      audience: `Opted-in SMS subscribers (${audience.size})`,
+      scheduledFor: preview.sendAfter.toISOString(),
+      content: text,
+      status: preview.mode === 'live' ? 'Queued' : 'Queued (dry run)'
+    });
+    const result = await communications.queueSmsCampaign({ campaignId: campaign._id, text });
+
+    res.status(201).json({ campaign, queued: result.queued, preview });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Discount codes
+router.get('/discounts', requireManager, async (req, res) => {
+  try {
+    const codes = await discounts.listCodes();
+    return res.json({ codes, options: discounts.discountOptions() });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/discounts', requireManager, async (req, res) => {
+  try {
+    return res.status(201).json(await discounts.createCode(req.body || {}));
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({ error: error.message });
+  }
+});
+
+router.patch('/discounts/:code', requireManager, async (req, res) => {
+  try {
+    return res.json(await discounts.updateCode(req.params.code, req.body || {}));
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({ error: error.message });
   }
 });
 

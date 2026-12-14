@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" role="img" aria-label="Cartoon dog for Pup Trax">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffaf4"/>
+      <stop offset="1" stop-color="#f1dfc7"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <rect width="800" height="900" fill="url(#bg)"/>
+
+  <!-- paw prints -->
+  <g fill="#c49c68" opacity="0.35">
+    <g transform="translate(120 160) rotate(-20)"><ellipse cx="0" cy="18" rx="22" ry="18"/><circle cx="-20" cy="-10" r="8"/><circle cx="-6" cy="-20" r="8"/><circle cx="10" cy="-20" r="8"/><circle cx="24" cy="-8" r="8"/></g>
+    <g transform="translate(680 220) rotate(25)"><ellipse cx="0" cy="18" rx="22" ry="18"/><circle cx="-20" cy="-10" r="8"/><circle cx="-6" cy="-20" r="8"/><circle cx="10" cy="-20" r="8"/><circle cx="24" cy="-8" r="8"/></g>
+    <g transform="translate(110 760) rotate(15)"><ellipse cx="0" cy="18" rx="22" ry="18"/><circle cx="-20" cy="-10" r="8"/><circle cx="-6" cy="-20" r="8"/><circle cx="10" cy="-20" r="8"/><circle cx="24" cy="-8" r="8"/></g>
+  </g>
+
+  <ellipse cx="400" cy="780" rx="250" ry="34" fill="#102030" opacity="0.18" filter="url(#soft)"/>
+
+  <!-- body -->
+  <path d="M260 780 C250 640 300 560 400 560 C500 560 550 640 540 780 Z" fill="#d9a066"/>
+  <path d="M340 780 C335 690 360 640 400 640 C440 640 465 690 460 780 Z" fill="#f6e3c6"/>
+  <ellipse cx="320" cy="780" rx="46" ry="22" fill="#c98a4f"/>
+  <ellipse cx="480" cy="780" rx="46" ry="22" fill="#c98a4f"/>
+
+  <!-- collar -->
+  <path d="M300 575 Q400 620 500 575 L505 600 Q400 650 295 600 Z" fill="#17364f"/>
+  <circle cx="400" cy="640" r="22" fill="#f2b84b" stroke="#c49c68" stroke-width="3"/>
+  <path d="M392 636 h16 M400 628 v16" stroke="#c49c68" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- ears -->
+  <path d="M250 300 C190 300 170 430 205 500 C230 545 280 520 285 470 C292 400 300 320 250 300 Z" fill="#8a5a3c"/>
+  <path d="M550 300 C610 300 630 430 595 500 C570 545 520 520 515 470 C508 400 500 320 550 300 Z" fill="#8a5a3c"/>
+
+  <!-- head -->
+  <ellipse cx="400" cy="400" rx="160" ry="150" fill="#d9a066"/>
+  <path d="M470 290 C520 300 545 350 540 400 C510 380 480 340 470 290 Z" fill="#8a5a3c" opacity="0.9"/>
+  <ellipse cx="400" cy="470" rx="95" ry="70" fill="#f6e3c6"/>
+
+  <!-- eyes -->
+  <ellipse cx="340" cy="385" rx="22" ry="26" fill="#2e190f"/>
+  <ellipse cx="460" cy="385" rx="22" ry="26" fill="#2e190f"/>
+  <circle cx="347" cy="375" r="8" fill="#fff"/>
+  <circle cx="467" cy="375" r="8" fill="#fff"/>
+  <path d="M312 345 q28 -18 56 -4" stroke="#8a5a3c" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M432 341 q28 -14 56 4" stroke="#8a5a3c" stroke-width="7" fill="none" stroke-linecap="round"/>
+
+  <!-- nose and mouth -->
+  <ellipse cx="400" cy="440" rx="30" ry="21" fill="#2e190f"/>
+  <ellipse cx="392" cy="433" rx="9" ry="5" fill="#fff" opacity="0.5"/>
+  <path d="M400 460 v18 M400 478 q-30 26 -56 4 M400 478 q30 26 56 4" stroke="#2e190f" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path d="M382 488 q18 52 36 0 Z" fill="#FA6F6B" stroke="#d9475f" stroke-width="3"/>
+  <path d="M400 492 v22" stroke="#d9475f" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="300" cy="455" rx="22" ry="12" fill="#FA6F6B" opacity="0.3"/>
+  <ellipse cx="500" cy="455" rx="22" ry="12" fill="#FA6F6B" opacity="0.3"/>
+
+  <!-- ice cream cup -->
+  <g transform="translate(560 600)">
+    <path d="M0 40 L110 40 L96 170 L14 170 Z" fill="#ffffff" stroke="#d7edf6" stroke-width="4"/>
+    <rect x="6" y="80" width="98" height="26" fill="#0f6893" opacity="0.85"/>
+    <path d="M-4 44 C-10 -10 30 -40 55 -40 C82 -40 120 -10 114 44 C90 56 20 56 -4 44 Z" fill="#f3e3c6"/>
+    <circle cx="30" cy="5" r="7" fill="#8a5a3c"/><circle cx="70" cy="-12" r="6" fill="#8a5a3c"/><circle cx="82" cy="22" r="7" fill="#8a5a3c"/>
+    <path d="M20 -8 c10 -14 30 -20 46 -12" stroke="#fff" stroke-width="6" fill="none" opacity="0.6" stroke-linecap="round"/>
+  </g>
+</svg>

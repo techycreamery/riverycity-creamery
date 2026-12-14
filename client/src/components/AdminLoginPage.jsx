@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import textLogo from '../assets/Text Logo.png';
+import textLogo from '../assets/steel-barrel-wordmark.svg';
 
 function AdminLoginPage() {
   const [form, setForm] = useState({ email: '', password: '' });
@@ -22,7 +22,9 @@ function AdminLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form)
       });
-      const payload = await response.json();
+      const payload = await response.json().catch(() => {
+        throw new Error("Can't reach the server right now. Is the API running?");
+      });
 
       if (!response.ok) {
         throw new Error(payload.error || 'Unable to sign in.');
@@ -40,15 +42,15 @@ function AdminLoginPage() {
     <section className="admin-shell">
       <div className="section">
         <div className="admin-login-card">
-          <img className="brand-wordmark admin-login-logo" src={textLogo} alt="River City Creamery" />
+          <img className="brand-wordmark admin-login-logo" src={textLogo} alt="Steel Barrel Creamery" />
           <div className="admin-login-copy">
             <span className="eyebrow">Admin</span>
-            <h1>Manage orders, products, customers, and campaigns.</h1>
-            <p>Use your admin credentials to open the River City back office.</p>
+            <h1>Orders, customers, chats and tasks in one place.</h1>
+            <p>Sign in with your Steel Barrel staff login. New users get a setup link from the owner.</p>
           </div>
           <form className="account-card admin-login-form" onSubmit={handleSubmit}>
             <label>
-              Admin Email
+              Email
               <input type="email" name="email" value={form.email} onChange={handleChange} required />
             </label>
             <label>

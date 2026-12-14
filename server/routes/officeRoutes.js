@@ -1,0 +1,1133 @@
+const express = require('express');
+const { formatName, formatFullName } = require('../lib/names');
+const auth = require('../lib/auth');
+const store = require('../lib/store');
+const orders = require('../lib/orders');
+const customers = require('../lib/customers');
+const staffUsers = require('../lib/staffUsers');
+const communications = require('../lib/communications');
+const communicationStore = require('../lib/communicationStore');
+const { withFooter, unsubscribeUrl } = require('../lib/emailFooter');
+const { requireAdmin, actorName } = require('../lib/adminAuth');
+const payments = require('../lib/orderPayments');
+
+// Back office: orders and their workflow, messages, payment and scheduling links,
+// customers, mailing list, online chats, tasks and users. Mounted at /api/admin.
+const router = express.Router();
+
+const anyone = requireAdmin();
+const managers = requireAdmin('owner', 'manager');
+const owners = requireAdmin('owner');
+
+const messages = store.collection('messages');
+const tasks = store.collection('tasks');
+const automation = require('../lib/automation');
+const chats = store.collection('support_chats');
+const mailingList = store.collection('mailing_list');
+
+const handle = (fn) => async (req, res) => {
+  try {
+    await fn(req, res);
+  } catch (error) {
+    const status = error.status || (error.userFacing ? 400 : 500);
+    res.status(status).json({ error: error.message });
+  }
+};
+
+function userError(message, status = 400) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+const byNewest = (a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+const money = (value) => `$${Number(value || 0).toFixed(2)}`;
+
+function phoneDigits(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
+  return digits ? `+${digits}` : '';
+}
+
+// Opens a ready-written email or text in the staff member's own Mail or Messages app.
+function composeUrl(channel, to, subject, body, purpose) {
+  if (channel === 'Text') {
+    const phone = phoneDigits(to.phone);
+    return phone ? `sms:${phone}?&body=${encodeURIComponent(body)}` : '';
+  }
+  if (!to.email) return '';
+  const emailBody = withFooter(String(body), purpose, unsubscribeUrl(to.email, purpose));
+  return `mailto:${encodeURIComponent(to.email)}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(emailBody)}`;
+}
+
+function liveSendingOn(channel) {
+  if (process.env.NOTIFICATIONS_ENABLED !== 'true') return false;
+  if (channel === 'Text') return Boolean(process.env.TWILIO_ACCOUNT_SID && (process.env.TWILIO_MESSAGING_SERVICE_SID || process.env.TWILIO_FROM_NUMBER));
+  return communications.emailConfigured('support');
+}
+
+function orderSummary(order) {
+  const items = (order.items || []).map((item) => `${item.quantity} x ${[item.flavor, item.size].filter(Boolean).join(' ') || item.name}`);
+  return items.join(', ');
+}
+
+function withLabels(order) {
+  return {
+    ...order,
+    reference: order.reference || orders.reference(order),
+    statusLabel: orders.STATUS_LABELS[order.status || 'Pending'] || order.status,
+    amountDue: order.paymentStatus === 'paid' ? 0 : Math.max(0, Number(order.total || 0) - Number(order.amountPaid || 0))
+  };
+}
+
+// ---- Who am I ----
+router.get('/me', anyone, (req, res) => res.json({ admin: req.admin, roles: staffUsers.ROLES }));
+
+// ---- Overview ----
+router.get('/overview', anyone, handle(async (req, res) => {
+  await syncFromOrders();
+  const [allOrders, allTasks, allChats, list] = await Promise.all([orders.list(), tasks.list(), chats.list(), mailingList.list()]);
+  const open = allOrders.filter((order) => orders.OPEN_STATUSES.includes(order.status || 'Pending'));
+  const due = allOrders.map(withLabels).filter((order) => order.status !== 'Cancelled').reduce((sum, order) => sum + order.amountDue, 0);
+  const myGroupIds = (await automation.groupsFor(req.admin.id)).map((group) => group._id);
+  res.json({
+    totals: {
+      orders: allOrders.length,
+      openOrders: open.length,
+      amountDue: Number(due.toFixed(2)),
+      openTasks: allTasks.filter(automation.taskIsOpen).length,
+      myOpenTasks: allTasks.filter((task) => automation.taskIsOpen(task) && (task.assigneeId === req.admin.id || (!task.assigneeId && task.groupId && myGroupIds.includes(task.groupId)))).length,
+      openChats: allChats.filter((chat) => chat.status !== 'Resolved').length,
+      subscribers: list.filter((entry) => entry.status !== 'Unsubscribed').length
+    }
+  });
+}));
+
+// ---- Orders and workflow ----
+router.get('/orders', anyone, handle(async (req, res) => {
+  const list = await orders.list();
+  res.json({ orders: list.map(withLabels), statuses: orders.STATUSES.map((value) => ({ value, label: orders.STATUS_LABELS[value] })) });
+}));
+
+router.patch('/orders/:id', anyone, handle(async (req, res) => {
+  const { status, adminNotes } = req.body || {};
+  let order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  if (status !== undefined) order = await orders.setStatus(order._id, status, actorName(req));
+  if (adminNotes !== undefined) {
+    order = await orders.updateWithHistory(order._id, { adminNotes: String(adminNotes).slice(0, 4000) }, { type: 'note', by: actorName(req), text: 'Updated staff notes' });
+  }
+  res.json({ order: withLabels(order) });
+}));
+
+// ---- Taking an order by phone or in person ----
+// Priced by the same server price list as the website. Staff may add custom
+// lines, a discount with a reason, or waive the delivery fee.
+const { priceOrder } = require('../lib/orderPayload');
+const { choices: consentChoices } = require('../lib/communicationSecurity');
+const ORDER_SOURCES = { phone: 'Phone call', 'in-person': 'In person' };
+
+function staffPricingBody(body) {
+  return {
+    items: body.items,
+    fulfillmentMethod: body.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
+    deliveryZip: body.deliveryZip,
+    discountCode: body.discountCode,
+    staffDiscount: body.staffDiscount,
+    waiveDeliveryFee: body.waiveDeliveryFee === true,
+    customer: { email: body.customer?.email }
+  };
+}
+
+// Finding a returning customer while taking an order. Matches name, phone or email
+// across past orders, customer accounts and the mailing list. Open to all staff,
+// since anyone at the counter may take an order; returns contact details only.
+router.get('/orders/customer-search', anyone, handle(async (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase().slice(0, 80);
+  const digits = q.replace(/\D/g, '');
+  if (q.length < 2) return res.json({ customers: [] });
+  const [records, allOrders, list] = await Promise.all([customers.customers.list(), orders.list(), mailingList.list()]);
+  const people = new Map();
+  const keyOf = (email, phone, name) => auth.normalizeEmail(email) || (String(phone || '').replace(/\D/g, '').slice(-10) ? `phone:${String(phone).replace(/\D/g, '').slice(-10)}` : name ? `name:${name.toLowerCase()}` : '');
+  const add = (data, when) => {
+    const key = keyOf(data.email, data.phone, `${data.firstName || ''} ${data.lastName || ''}`.trim());
+    if (!key) return null;
+    const item = people.get(key) || { key, firstName: '', lastName: '', email: '', phone: '', address: '', deliveryZip: '', orderCount: 0, lastOrderAt: '', hasAccount: false };
+    for (const field of ['firstName', 'lastName', 'email', 'phone']) {
+      if (!item[field] && data[field]) item[field] = String(data[field]);
+    }
+    if (when && String(when) > String(item.lastOrderAt)) item.lastOrderAt = when;
+    people.set(key, item);
+    return item;
+  };
+  for (const record of records) {
+    const item = add(customers.publicCustomer(record));
+    if (item) item.hasAccount = true;
+  }
+  // Newest orders first, so the latest address wins.
+  const sorted = [...allOrders].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  for (const order of sorted) {
+    const item = add(order.customer || {}, order.createdAt);
+    if (!item) continue;
+    item.orderCount += 1;
+    if (!item.address && order.customer?.address) {
+      item.address = order.customer.address;
+      item.deliveryZip = order.deliveryZip || '';
+    }
+  }
+  for (const subscriber of list) {
+    const [firstName, ...rest] = String(subscriber.name || '').split(' ');
+    add({ firstName, lastName: rest.join(' '), email: subscriber.email, phone: subscriber.phone });
+  }
+  const matches = [...people.values()].filter((item) => {
+    const name = `${item.firstName} ${item.lastName}`.toLowerCase();
+    return name.includes(q) || item.email.toLowerCase().includes(q) || (digits.length >= 3 && item.phone.replace(/\D/g, '').includes(digits));
+  });
+  matches.sort((a, b) => b.orderCount - a.orderCount || String(b.lastOrderAt).localeCompare(String(a.lastOrderAt)));
+  res.json({ customers: matches.slice(0, 8) });
+}));
+
+router.post('/orders/quote', anyone, handle(async (req, res) => {
+  try {
+    const priced = await priceOrder(staffPricingBody(req.body || {}), { staff: true, requireDeliveryZip: false });
+    res.json(priced);
+  } catch (error) {
+    throw userError(error.message, error.statusCode || error.status || 400);
+  }
+}));
+
+router.post('/orders', anyone, handle(async (req, res) => {
+  const body = req.body || {};
+  const source = ORDER_SOURCES[body.source] ? body.source : '';
+  if (!source) throw userError('Say whether the order came by phone or in person.');
+  const clean = (value, max = 120) => String(value || '').trim().slice(0, max);
+  const customer = {
+    firstName: formatName(clean(body.customer?.firstName, 60)),
+    lastName: formatName(clean(body.customer?.lastName, 60), { lastName: true }),
+    email: clean(body.customer?.email, 160).toLowerCase(),
+    phone: clean(body.customer?.phone, 30),
+    address: clean(body.customer?.address, 200)
+  };
+  customer.fullName = `${customer.firstName} ${customer.lastName}`.trim();
+  if (!customer.firstName) throw userError("Enter the customer's first name.");
+  if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) throw userError('That email address looks wrong.');
+  const payNow = body.payment?.when === 'now';
+  if (!payNow && !customer.phone && !customer.email) throw userError('Add a phone number or email so you can send a payment link.');
+
+  const fulfillmentMethod = body.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup';
+  const pickupTime = clean(body.pickupTime, 16);
+  const deliveryWindow = clean(body.deliveryWindow, 80);
+  if (fulfillmentMethod === 'pickup' && pickupTime && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(pickupTime)) throw userError('Pick a pickup date and time.');
+  if (fulfillmentMethod === 'delivery') {
+    if (!customer.address) throw userError('Delivery orders need an address.');
+    if (!deliveryWindow) throw userError('Pick a delivery window.');
+  }
+
+  let priced;
+  try {
+    priced = await priceOrder(staffPricingBody(body), { staff: true, paid: payNow });
+  } catch (error) {
+    throw userError(error.message, error.statusCode || error.status || 400);
+  }
+
+  const method = clean(body.payment?.method, 40) || 'Cash';
+  const takenBy = actorName(req);
+  const saved = await orders.create({
+    customer,
+    fulfillmentMethod,
+    pickupTime: fulfillmentMethod === 'pickup' ? pickupTime : undefined,
+    deliveryWindow: fulfillmentMethod === 'delivery' ? deliveryWindow : undefined,
+    deliveryZip: priced.deliveryZip || undefined,
+    notes: clean(body.notes, 500),
+    items: priced.items,
+    subtotal: priced.subtotal,
+    deliveryFee: priced.deliveryFee,
+    discountCode: priced.discountCode || undefined,
+    discounts: priced.discounts,
+    discountTotal: priced.discountTotal,
+    total: priced.total,
+    source,
+    takenBy,
+    paymentStatus: 'unpaid',
+    amountPaid: 0,
+    communicationConsent: { ...consentChoices(body.communicationPreferences), recordedAt: new Date().toISOString(), recordedBy: takenBy },
+    status: 'Pending',
+    statusHistory: [{ at: new Date().toISOString(), type: 'created', by: takenBy, status: 'Pending', text: `Order taken ${source === 'phone' ? 'by phone' : 'in person'}` }]
+  });
+  let order = saved;
+  if (payNow && priced.total > 0) order = await payments.markPaid(saved, { method, by: takenBy });
+  if (body.discountCode && priced.discountCode) {
+    try {
+      await require('../lib/discounts').recordUse(priced.discountCode);
+    } catch {
+      // usage counts are best effort for staff orders
+    }
+  }
+  await automation.fire('order.created', { order });
+  res.status(201).json({ order: withLabels(order) });
+}));
+
+router.post('/orders/:id/payment-link', anyone, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  if (order.paymentStatus === 'paid') throw userError('This order is already paid.');
+  const updated = await payments.ensurePaymentLink(order, actorName(req));
+  const link = `${auth.siteBase(req)}/pay/${updated.paymentToken}`;
+  const due = withLabels(updated).amountDue;
+  res.json({
+    order: withLabels(updated),
+    link,
+    message: {
+      subject: `Payment for your Steel Barrel Creamery order #${withLabels(updated).reference}`,
+      body: `Hi ${order.customer?.firstName || 'there'}, thanks for your Steel Barrel Creamery order (#${withLabels(updated).reference}: ${orderSummary(order)}). The total is ${money(due)}. You can pay securely here: ${link}`
+    }
+  });
+}));
+
+router.post('/orders/:id/check-payment', anyone, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  const result = await payments.checkPayment(order);
+  res.json({ order: withLabels(result.order), paid: result.paid, note: result.note });
+}));
+
+router.post('/orders/:id/mark-paid', anyone, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  const method = String(req.body?.method || 'In person').slice(0, 60);
+  const updated = await payments.markPaid(order, { method, by: actorName(req) });
+  res.json({ order: withLabels(updated) });
+}));
+
+router.post('/orders/:id/schedule-link', anyone, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  const updated = await payments.ensureScheduleLink(order, actorName(req));
+  const link = `${auth.siteBase(req)}/schedule/${updated.scheduleToken}`;
+  const kind = order.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup';
+  res.json({
+    order: withLabels(updated),
+    link,
+    message: {
+      subject: `Choose a ${kind} time for order #${withLabels(updated).reference}`,
+      body: `Hi ${order.customer?.firstName || 'there'}, you can choose or change the ${kind} time for your Steel Barrel Creamery order #${withLabels(updated).reference} here: ${link}`
+    }
+  });
+}));
+
+// ---- Messages to customers ----
+router.get('/messages', anyone, handle(async (req, res) => {
+  res.json({ messages: (await messages.list()).sort(byNewest) });
+}));
+
+router.post('/messages', anyone, handle(async (req, res) => {
+  const { to = {}, channel = 'Email', subject = '', body = '', orderId = '', kind = 'message' } = req.body || {};
+  if (!['Email', 'Text'].includes(channel)) throw userError('Choose Email or Text.');
+  if (!String(body).trim()) throw userError('Write a message.');
+  const recipient = { name: String(to.name || '').trim(), email: auth.normalizeEmail(to.email), phone: String(to.phone || '').trim() };
+  if (channel === 'Email' && !auth.looksLikeEmail(recipient.email)) throw userError('This customer has no email address.');
+  if (channel === 'Text' && !phoneDigits(recipient.phone)) throw userError('This customer has no phone number.');
+  const purpose = kind === 'confirmation' ? 'orders' : 'support';
+  if (channel === 'Email') {
+    const profile = await communicationStore.current().prefs.get(recipient.email);
+    if (profile?.emailBlocked || (purpose === 'orders' && profile?.orderEmail === false)) {
+      throw userError('This customer has opted out of these emails.');
+    }
+  }
+
+  let status = 'Ready to send from your app';
+  let error = '';
+  if (liveSendingOn(channel)) {
+    try {
+      if (channel === 'Text') await communications.sendSms(phoneDigits(recipient.phone), String(body));
+      else await communications.sendEmail(recipient.email, String(subject || 'Steel Barrel Creamery'), String(body), purpose);
+      status = 'Sent';
+    } catch (sendError) {
+      error = sendError.message;
+      status = 'Ready to send from your app';
+    }
+  }
+
+  const saved = await messages.insert({
+    to: recipient,
+    channel,
+    subject: channel === 'Email' ? String(subject).slice(0, 200) : '',
+    body: String(body).slice(0, 2000),
+    orderId: String(orderId || ''),
+    kind,
+    status,
+    error,
+    sentBy: actorName(req)
+  });
+
+  if (orderId) {
+    const order = await orders.get(orderId);
+    if (order) {
+      const what = { 'payment-link': 'Payment link', 'schedule-link': 'Scheduling link' }[kind] || 'Message';
+      await orders.updateWithHistory(orderId, {}, { type: 'message', by: actorName(req), text: `${what} ${status === 'Sent' ? 'sent' : 'prepared'} by ${channel.toLowerCase()}` });
+    }
+  }
+
+  res.status(201).json({ message: saved, composeUrl: status === 'Sent' ? '' : composeUrl(channel, recipient, subject, body, purpose) });
+}));
+
+// ---- Customers ----
+router.get('/customers', managers, handle(async (req, res) => {
+  const [records, allOrders, list] = await Promise.all([customers.customers.list(), orders.list(), mailingList.list()]);
+  const byEmail = new Map();
+  const entry = (email) => {
+    const key = auth.normalizeEmail(email);
+    if (!key) return null;
+    if (!byEmail.has(key)) byEmail.set(key, { email: key, firstName: '', lastName: '', phone: '', orderCount: 0, totalSpend: 0, lastOrderAt: null, hasAccount: false, active: true, notes: '', subscribed: false });
+    return byEmail.get(key);
+  };
+  for (const record of records) {
+    const item = entry(record.email);
+    if (!item) continue;
+    Object.assign(item, customers.publicCustomer(record));
+  }
+  for (const order of allOrders) {
+    const item = entry(order.customer?.email);
+    if (!item) continue;
+    item.firstName = item.firstName || order.customer?.firstName || '';
+    item.lastName = item.lastName || order.customer?.lastName || '';
+    item.phone = item.phone || order.customer?.phone || '';
+    item.orderCount += 1;
+    if (order.status !== 'Cancelled') item.totalSpend += Number(order.total || 0);
+    if (!item.lastOrderAt || String(order.createdAt) > String(item.lastOrderAt)) item.lastOrderAt = order.createdAt;
+  }
+  for (const subscriber of list) {
+    const item = byEmail.get(auth.normalizeEmail(subscriber.email));
+    if (item && subscriber.status !== 'Unsubscribed') item.subscribed = true;
+  }
+  const result = [...byEmail.values()].map((item) => ({ ...item, totalSpend: Number(item.totalSpend.toFixed(2)) }));
+  result.sort((a, b) => String(b.lastOrderAt || b.createdAt || '').localeCompare(String(a.lastOrderAt || a.createdAt || '')));
+  res.json({ customers: result });
+}));
+
+const last10 = (phone) => String(phone || '').replace(/\D/g, '').slice(-10);
+
+const AUTOMATIC_STATUS = { sent: 'Sent', accepted: 'Sent', queued: 'Waiting to send', sending: 'Sending', 'dry-run': 'Not sent (sending is off)', suppressed: 'Not sent', failed: 'Failed' };
+const AUTOMATIC_KIND = { email: 'Order confirmation', sms: 'Order confirmation', 'sms-reminder': 'Pickup/delivery reminder', 'sms-welcome': 'Text signup welcome', access: 'Preferences link', marketing: 'Marketing email', 'sms-marketing': 'Marketing text' };
+
+// Everything sent to a customer (by email/phone) or about an order: messages staff
+// sent from the back office, and automatic emails and texts.
+async function messageHistory({ email = '', phoneKey = '', orderId = '', sent = null }) {
+  const commStore = require('../lib/communicationStore').current();
+  const history = [];
+  for (const message of sent || (await messages.list())) {
+    const toEmail = auth.normalizeEmail(message.to?.email);
+    const toPhone = last10(message.to?.phone);
+    const forOrder = orderId && message.orderId === orderId;
+    const forPerson = !orderId && ((email && toEmail === email) || (phoneKey && toPhone === phoneKey && message.channel === 'Text'));
+    if (!forOrder && !forPerson) continue;
+    history.push({
+      id: message._id,
+      source: 'office',
+      at: message.createdAt,
+      channel: message.channel,
+      kind: message.kind,
+      label: { 'payment-link': 'Payment link', 'schedule-link': 'Scheduling link', 'reset-link': 'Account link', 'subscription-link': 'Subscription link', confirmation: 'Order confirmation' }[message.kind] || 'Message',
+      to: message.channel === 'Text' ? message.to?.phone : message.to?.email,
+      subject: message.subject,
+      body: message.body,
+      status: message.status,
+      by: message.sentBy,
+      orderId: message.orderId || '',
+      resendable: true
+    });
+  }
+  const automatic = orderId
+    ? await commStore.messages.list({ orderId }, 200).catch(() => [])
+    : [
+        ...(email ? await commStore.messages.list({ email }, 200).catch(() => []) : []),
+        ...(phoneKey ? await commStore.messages.list({ phone: `+1${phoneKey}` }, 200).catch(() => []) : [])
+      ];
+  const seen = new Set();
+  for (const message of automatic) {
+    const id = String(message._id || message.key);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const isText = String(message.kind || '').startsWith('sms');
+    history.push({
+      id,
+      source: 'automatic',
+      at: message.sentAt || message.createdAt,
+      channel: isText ? 'Text' : 'Email',
+      kind: message.kind,
+      label: AUTOMATIC_KIND[message.kind] || 'Automatic message',
+      to: isText ? message.phone : message.email,
+      subject: message.subject || '',
+      body: message.body || message.text || '',
+      status: (AUTOMATIC_STATUS[message.status] || message.status) + (message.status === 'suppressed' && message.reason ? ` (${String(message.reason).replace(/-/g, ' ')})` : ''),
+      by: 'Automatic',
+      orderId: message.orderId || '',
+      resendable: ['email', 'sms', 'sms-reminder'].includes(message.kind) && Boolean(message.orderId)
+    });
+  }
+  history.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  return history;
+}
+
+// The order confirmation, written out for an email or a text.
+function confirmationDraft(order, channel) {
+  const ref = orders.reference(order);
+  const total = `Total $${Number(order.total || 0).toFixed(2)}`;
+  const due = payments.amountDueCents(order) / 100;
+  if (channel === 'Text') {
+    const when = order.fulfillmentMethod === 'delivery'
+      ? `Delivery: ${order.deliveryWindow || 'time to be arranged'}${order.customer?.address ? ` to ${order.customer.address}` : ''}`
+      : `Pickup: ${order.pickupTime ? new Date(order.pickupTime).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Denver' }) : 'time to be arranged'}`;
+    return { subject: '', body: `Steel Barrel Creamery: Order #${ref} is confirmed. ${total}. ${when}.${due > 0 ? ` $${due.toFixed(2)} still due.` : ''} Reply STOP to opt out.` };
+  }
+  // Pints and quarts read as "Honeycomb Quart"; everything else keeps its name, e.g. "Ice Cream Sandwiches (Vanilla), Pack of 6".
+  const lines = (order.items || []).map((item) =>
+    /^prepacked$/i.test(item.name || '') && item.flavor
+      ? `${item.quantity} × ${[item.flavor, item.size].filter(Boolean).join(' ')}`
+      : `${item.quantity} × ${item.name}${item.flavor ? ` (${item.flavor})` : ''}${item.size ? `, ${item.size}` : ''}`
+  );
+  return {
+    subject: `Your Steel Barrel Creamery order #${ref} is confirmed`,
+    body: [`Hi ${order.customer?.firstName || 'there'},`, '', `Thanks for your order! Order #${ref} is confirmed.`, '', ...lines, '',
+      total + (due > 0 ? ` ($${due.toFixed(2)} still due)` : ' (paid)'), '', communications.orderEmailDetailsText(order), '',
+      'Questions? Reply to this email or call (406) 218-6410.', 'Steel Barrel Creamery'].join('\n')
+  };
+}
+
+const customerTo = (order) => ({ name: order.customer?.fullName || [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' '), email: order.customer?.email || '', phone: order.customer?.phone || '' });
+
+router.get('/orders/:id/messages', anyone, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  res.json({ messages: await messageHistory({ orderId: String(order._id) }), sendingOn: communications.enabled() });
+}));
+
+// Resend the order confirmation. With email/text sending on, it goes out now;
+// otherwise you get it written out to send from your own Mail or Messages app.
+router.post('/orders/:id/confirmation', anyone, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  const channel = req.body?.channel === 'Text' ? 'Text' : 'Email';
+  const to = customerTo(order);
+  if (channel === 'Email' && !auth.looksLikeEmail(to.email)) throw userError('This order has no email address.');
+  if (channel === 'Text' && !last10(to.phone)) throw userError('This order has no phone number.');
+  if (communications.enabled()) {
+    const queued = await queueResend({ kind: channel === 'Text' ? 'sms' : 'email', orderId: String(order._id), email: to.email, phone: to.phone });
+    return res.json({ sent: true, status: queued.status });
+  }
+  res.json({ sent: false, draft: { to, channel, kind: 'confirmation', orderId: String(order._id), ...confirmationDraft(order, channel) } });
+}));
+
+async function queueResend({ kind, orderId, email, phone }) {
+  const commStore = require('../lib/communicationStore').current();
+  const { emailAddress, phoneNumber } = require('../lib/communicationSecurity');
+  const isText = kind.startsWith('sms');
+  const message = await communications.queue({
+    key: `resend:${orderId}:${kind}:${Date.now()}`,
+    orderId,
+    email: emailAddress(email),
+    phone: isText ? phoneNumber(phone) : undefined,
+    kind,
+    category: 'transactional'
+  });
+  await communications.tick();
+  const latest = (await commStore.messages.list({ orderId }, 50)).find((entry) => entry.key === message.key) || message;
+  return { status: AUTOMATIC_STATUS[latest.status] || latest.status };
+}
+
+// Resend something from a customer's or order's history.
+router.post('/messages/resend', anyone, handle(async (req, res) => {
+  const { source, id } = req.body || {};
+  if (source === 'office') {
+    const original = await messages.get(String(id || ''));
+    if (!original) throw userError('Message not found.', 404);
+    return res.json({ sent: false, draft: { to: original.to, channel: original.channel, kind: original.kind || 'message', orderId: original.orderId || '', subject: original.subject, body: original.body } });
+  }
+  if (source !== 'automatic') throw userError('Unknown message.');
+  const commStore = require('../lib/communicationStore').current();
+  const all = await commStore.messages.list({}, 2000).catch(() => []);
+  const original = all.find((entry) => String(entry._id || entry.key) === String(id));
+  if (!original || !original.orderId) throw userError('That message can no longer be resent.', 404);
+  const order = await orders.get(original.orderId);
+  if (!order) throw userError('Its order no longer exists.', 404);
+  const channel = String(original.kind).startsWith('sms') ? 'Text' : 'Email';
+  if (communications.enabled()) {
+    const queued = await queueResend({ kind: original.kind, orderId: original.orderId, email: original.email, phone: original.phone });
+    return res.json({ sent: true, status: queued.status });
+  }
+  const draft = original.body ? { subject: original.subject || '', body: original.body } : confirmationDraft(order, channel);
+  res.json({ sent: false, draft: { to: customerTo(order), channel, kind: 'confirmation', orderId: original.orderId, ...draft } });
+}));
+
+// One customer: account, orders, communication preferences and everything sent to them.
+router.get('/customers/:email/detail', managers, handle(async (req, res) => {
+  const email = auth.normalizeEmail(req.params.email);
+  if (!email) throw userError('Customer not found.', 404);
+  const commStore = require('../lib/communicationStore').current();
+  const [record, allOrders, list, sent] = await Promise.all([
+    customers.findByEmail(email),
+    orders.list(),
+    mailingList.list(),
+    messages.list()
+  ]);
+  const theirOrders = allOrders
+    .filter((order) => auth.normalizeEmail(order.customer?.email) === email)
+    .sort(byNewest)
+    .map(withLabels);
+  const latest = theirOrders[0];
+  const phone = record?.phone || latest?.customer?.phone || '';
+  const phoneKey = last10(phone);
+
+  // Saved choices from the preferences page win; otherwise the boxes ticked at their latest checkout.
+  const saved = await commStore.prefs.get(email).catch(() => null);
+  const fromCheckout = latest?.communicationConsent || null;
+  const source = saved ? 'Preferences page' : fromCheckout ? `Checkout, order #${latest.reference}` : '';
+  const choice = (key, fallback = false) => Boolean(saved ? saved[key] : fromCheckout ? fromCheckout[key] : fallback);
+  const subscriber = list.find((entry) => entry.email === email || (phoneKey && last10(entry.phone) === phoneKey));
+  const suppressed = phoneKey ? await commStore.suppressions.get(`+1${phoneKey}`).catch(() => null) : null;
+
+  const history = await messageHistory({ email, phoneKey, sent });
+
+  res.json({
+    email,
+    account: record?.passwordHash
+      ? { active: record.active !== false, createdAt: record.createdAt, lastLoginAt: record.lastLoginAt || null }
+      : null,
+    preferences: {
+      source,
+      orderEmail: choice('orderEmail', true),
+      orderSms: choice('orderSms'),
+      marketingEmail: choice('marketingEmail'),
+      marketingSms: choice('marketingSms'),
+      textsBlocked: Boolean(suppressed?.blocked),
+      mailingList: subscriber
+        ? { status: subscriber.status, email: Boolean(subscriber.emailOptIn), text: Boolean(subscriber.smsOptIn), source: subscriber.source }
+        : null,
+      changes: (saved?.history || []).slice(-10).reverse().map((entry) => ({ at: entry.at, source: entry.source, changes: entry.changes }))
+    },
+    orders: theirOrders.map((order) => ({
+      _id: order._id,
+      reference: order.reference,
+      createdAt: order.createdAt,
+      status: order.status || 'Pending',
+      statusLabel: order.statusLabel,
+      total: order.total,
+      amountDue: order.amountDue,
+      fulfillmentMethod: order.fulfillmentMethod,
+      pickupTime: order.pickupTime || '',
+      deliveryWindow: order.deliveryWindow || '',
+      items: (order.items || []).map((item) => ({ name: item.name, flavor: item.flavor, size: item.size, quantity: item.quantity }))
+    })),
+    history
+  });
+}));
+
+// Adding a customer by hand (someone who called, or a regular without an account yet).
+router.post('/customers', managers, handle(async (req, res) => {
+  const body = req.body || {};
+  const email = auth.normalizeEmail(body.email);
+  if (!auth.looksLikeEmail(email)) throw userError('Enter a valid email address.');
+  if (!String(body.firstName || '').trim()) throw userError("Enter the customer's first name.");
+  const known = (await customers.findByEmail(email)) || (await orders.list()).some((order) => auth.normalizeEmail(order.customer?.email) === email);
+  if (known) throw userError('There is already a customer with that email. Search for them in the list.');
+  const customer = await customers.upsertByEmail(email, { firstName: body.firstName, lastName: body.lastName, phone: body.phone, notes: body.notes });
+  res.status(201).json({ customer });
+}));
+
+router.patch('/customers/:email', managers, handle(async (req, res) => {
+  const customer = await customers.upsertByEmail(req.params.email, req.body || {});
+  res.json({ customer });
+}));
+
+router.post('/customers/:email/reset-link', managers, handle(async (req, res) => {
+  // Customers who have only ordered get a record first, so the link can create their login.
+  let record = await customers.findByEmail(req.params.email);
+  if (!record) {
+    const fromOrder = (await orders.list()).find((order) => auth.normalizeEmail(order.customer?.email) === auth.normalizeEmail(req.params.email));
+    if (!fromOrder) throw userError('Customer not found.', 404);
+    await customers.upsertByEmail(req.params.email, { firstName: fromOrder.customer.firstName, lastName: fromOrder.customer.lastName, phone: fromOrder.customer.phone });
+    record = await customers.findByEmail(req.params.email);
+  }
+  if (record.active === false) throw userError('This account is deactivated. Activate it first.');
+  const invite = !record.passwordHash;
+  const { customer, token } = await customers.newResetLink(record._id);
+  const link = `${auth.siteBase(req)}/reset-password?token=${token}`;
+  res.json({
+    customer,
+    link,
+    invite,
+    message: invite
+      ? {
+          subject: 'Set up your Steel Barrel Creamery account',
+          body: `Hi ${customer.firstName || 'there'}, we've set up a Steel Barrel Creamery account for you so you can order online and see your orders. Choose a password here (the link works once, for 48 hours): ${link}`
+        }
+      : {
+          subject: 'Reset your Steel Barrel Creamery password',
+          body: `Hi ${customer.firstName || 'there'}, here's a link to set a new password for your Steel Barrel Creamery account. It works once, for 48 hours: ${link}`
+        }
+  });
+}));
+
+// ---- Mailing list ----
+function subscriberFrom(data, source) {
+  return {
+    name: formatFullName(data.name),
+    email: auth.normalizeEmail(data.email),
+    phone: String(data.phone || '').trim(),
+    emailOptIn: data.emailOptIn !== false && Boolean(data.email),
+    smsOptIn: Boolean(data.smsOptIn) && Boolean(data.phone),
+    source: String(data.source || source || 'Added by staff').slice(0, 80),
+    status: 'Subscribed'
+  };
+}
+
+// Adds people who ticked a marketing box at checkout, once each (someone who
+// later unsubscribed is never added back).
+async function syncFromOrders() {
+  const [list, allOrders] = await Promise.all([mailingList.list(), orders.list()]);
+  const known = new Set(list.map((entry) => entry.email).filter(Boolean));
+  let added = 0;
+  for (const order of allOrders) {
+    const consent = order.communicationConsent || {};
+    const email = auth.normalizeEmail(order.customer?.email);
+    if (!(consent.marketingEmail || consent.marketingSms) || !email || known.has(email)) continue;
+    known.add(email);
+    const profile = await communicationStore.current().prefs.get(email);
+    const optedOut = profile?.emailBlocked || profile?.marketingBlocked ||
+      (!profile?.marketingEmail && profile?.history?.some(entry => entry.changes?.marketingEmail === false &&
+        /^(unsubscribe:|verified-account|sendgrid:)/.test(entry.source)));
+    if (optedOut && !consent.marketingSms) continue;
+    await mailingList.insert({
+      name: order.customer?.fullName || [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' '),
+      email,
+      phone: order.customer?.phone || '',
+      emailOptIn: Boolean(consent.marketingEmail) && !optedOut,
+      smsOptIn: Boolean(consent.marketingSms),
+      source: `Order #${orders.reference(order)}`,
+      status: 'Subscribed'
+    });
+    added += 1;
+  }
+  return added;
+}
+
+router.get('/mailing-list', managers, handle(async (req, res) => {
+  await syncFromOrders();
+  res.json({ subscribers: (await mailingList.list()).sort(byNewest) });
+}));
+
+router.post('/mailing-list', managers, handle(async (req, res) => {
+  const entry = subscriberFrom(req.body || {}, 'Added by staff');
+  if (!entry.email && !entry.phone) throw userError('Enter an email or phone number.');
+  if (entry.email && !auth.looksLikeEmail(entry.email)) throw userError('Enter a valid email address.');
+  if (entry.email && (await mailingList.findOne({ email: entry.email }))) throw userError('That email is already on the list.');
+  res.status(201).json({ subscriber: await mailingList.insert(entry) });
+}));
+
+// Paste rows like "Jane Smith, jane@example.com, 406-555-0100" (one per line).
+router.post('/mailing-list/import', managers, handle(async (req, res) => {
+  const text = String(req.body?.text || '');
+  const source = String(req.body?.source || 'Signup sheet').slice(0, 80);
+  const smsOptIn = Boolean(req.body?.smsOptIn);
+  const existing = new Set((await mailingList.list()).map((entry) => entry.email).filter(Boolean));
+  let added = 0;
+  let skipped = 0;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const parts = line.split(/[,\t]/).map((part) => part.trim());
+    const email = auth.normalizeEmail(parts.find((part) => auth.looksLikeEmail(part)));
+    const phone = parts.find((part) => /\d{3}.*\d{4}/.test(part) && !part.includes('@')) || '';
+    const name = parts.find((part) => part && !part.includes('@') && !/\d{3}.*\d{4}/.test(part)) || '';
+    if ((!email && !phone) || (email && existing.has(email)) || /^name$/i.test(name)) {
+      skipped += 1;
+      continue;
+    }
+    await mailingList.insert(subscriberFrom({ name, email, phone, smsOptIn, source }, source));
+    if (email) existing.add(email);
+    added += 1;
+  }
+  res.json({ added, skipped });
+}));
+
+router.patch('/mailing-list/:id', managers, handle(async (req, res) => {
+  const current = await mailingList.get(req.params.id);
+  if (!current) throw userError('Not found.', 404);
+  const patch = {};
+  ['name', 'phone'].forEach((key) => {
+    if (req.body[key] !== undefined) patch[key] = String(req.body[key]).trim();
+  });
+  if (patch.name !== undefined) patch.name = formatFullName(patch.name);
+  ['emailOptIn', 'smsOptIn'].forEach((key) => {
+    if (req.body[key] !== undefined) patch[key] = Boolean(req.body[key]);
+  });
+  if (req.body.status !== undefined) {
+    if (!['Subscribed', 'Unsubscribed'].includes(req.body.status)) throw userError('Choose Subscribed or Unsubscribed.');
+    patch.status = req.body.status;
+    patch.unsubscribedAt = req.body.status === 'Unsubscribed' ? new Date().toISOString() : null;
+  }
+  res.json({ subscriber: await mailingList.update(req.params.id, patch) });
+}));
+
+router.delete('/mailing-list/:id', managers, handle(async (req, res) => {
+  await mailingList.remove(req.params.id);
+  res.json({ ok: true });
+}));
+
+// ---- Online chats (order-support widget) ----
+router.get('/chats', anyone, handle(async (req, res) => {
+  const list = await chats.list();
+  list.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  res.json({ chats: list });
+}));
+
+router.patch('/chats/:id', anyone, handle(async (req, res) => {
+  const patch = {};
+  if (req.body.status !== undefined) {
+    if (!['Open', 'Resolved'].includes(req.body.status)) throw userError('Choose Open or Resolved.');
+    patch.status = req.body.status;
+  }
+  if (req.body.adminNotes !== undefined) patch.adminNotes = String(req.body.adminNotes).slice(0, 2000);
+  const chat = await chats.update(req.params.id, patch);
+  if (!chat) throw userError('Chat not found.', 404);
+  res.json({ chat });
+}));
+
+// ---- Tasks ----
+const withTaskStatus = (task) => ({ ...task, status: automation.normalizeTaskStatus(task.status) });
+const TASK_ORDER = { Open: 0, 'In Progress': 1, Complete: 2 };
+
+router.get('/tasks', anyone, handle(async (req, res) => {
+  const list = (await tasks.list()).map(withTaskStatus);
+  list.sort((a, b) => TASK_ORDER[a.status] - TASK_ORDER[b.status] || String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')) || byNewest(a, b));
+  res.json({ tasks: list, statuses: automation.TASK_STATUSES });
+}));
+
+async function taskFields(body) {
+  const patch = {};
+  if (body.title !== undefined) patch.title = String(body.title).trim().slice(0, 200);
+  if (body.notes !== undefined) patch.notes = String(body.notes).slice(0, 2000);
+  if (body.dueDate !== undefined) patch.dueDate = /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate) ? body.dueDate : '';
+  if (body.assigneeId !== undefined) {
+    // A person's id, "group:<id>" for a group, or "" for anyone.
+    const assignee = await automation.resolveAssignee(body.assigneeId);
+    if (!assignee) throw userError('That team member or group was not found.');
+    Object.assign(patch, assignee);
+  }
+  if (body.orderId !== undefined) patch.orderId = String(body.orderId || '');
+  if (body.orderRef !== undefined) patch.orderRef = String(body.orderRef || '').slice(0, 12);
+  if (body.customerEmail !== undefined) patch.customerEmail = String(body.customerEmail || '').toLowerCase().slice(0, 160);
+  if (body.status !== undefined) {
+    const status = body.status === 'Done' ? 'Complete' : body.status;
+    if (!automation.TASK_STATUSES.includes(status)) throw userError('Choose Open, In Progress or Complete.');
+    patch.status = status;
+  }
+  return patch;
+}
+
+async function tellAssignee(req, task, previous = {}) {
+  if (task.assigneeId && task.assigneeId !== previous.assigneeId && task.assigneeId !== req.admin.id) {
+    await automation.notify([task.assigneeId], {
+      type: 'task',
+      title: `${actorName(req)} assigned you a task`,
+      body: task.title,
+      link: { tab: 'Tasks', taskId: task._id },
+      fromId: req.admin.id,
+      fromName: actorName(req)
+    });
+  }
+  // A task handed to a group (and nobody in particular) goes to everyone in it.
+  if (task.groupId && !task.assigneeId && task.groupId !== previous.groupId) {
+    const group = await automation.getGroup(task.groupId);
+    if (group) {
+      await automation.notify(group.memberIds, {
+        type: 'task',
+        title: `New task for ${group.name}`,
+        body: `${task.title} (anyone in ${group.name} can take it)`,
+        link: { tab: 'Tasks', taskId: task._id },
+        fromId: req.admin.id,
+        fromName: actorName(req)
+      });
+    }
+  }
+}
+
+router.post('/tasks', anyone, handle(async (req, res) => {
+  const fields = await taskFields(req.body || {});
+  if (!fields.title) throw userError('Give the task a title.');
+  const task = await tasks.insert({ status: 'Open', ...fields, createdBy: actorName(req), createdById: req.admin.id });
+  await tellAssignee(req, task);
+  res.status(201).json({ task: withTaskStatus(task) });
+}));
+
+router.patch('/tasks/:id', anyone, handle(async (req, res) => {
+  const current = await tasks.get(req.params.id);
+  if (!current) throw userError('Task not found.', 404);
+  const fields = await taskFields(req.body || {});
+  if (fields.status === 'Complete' && automation.normalizeTaskStatus(current.status) !== 'Complete') {
+    fields.completedBy = actorName(req);
+    fields.completedAt = new Date().toISOString();
+  }
+  if (fields.status === 'In Progress' && !current.startedAt) fields.startedAt = new Date().toISOString();
+  const task = await tasks.update(req.params.id, fields);
+  await tellAssignee(req, task, current);
+  // Let whoever made the task know when someone else finishes it.
+  if (fields.completedBy && current.createdById && current.createdById !== req.admin.id) {
+    await automation.notify([current.createdById], {
+      type: 'task',
+      title: `${actorName(req)} completed a task`,
+      body: task.title,
+      link: { tab: 'Tasks', taskId: task._id },
+      fromId: req.admin.id,
+      fromName: actorName(req)
+    });
+  }
+  res.json({ task: withTaskStatus(task) });
+}));
+
+router.delete('/tasks/:id', anyone, handle(async (req, res) => {
+  await tasks.remove(req.params.id);
+  res.json({ ok: true });
+}));
+
+// ---- Products and ingredients ----
+const catalog = require('../lib/catalog');
+const catalogItems = store.collection('catalog_items');
+
+const suppliers = store.collection('suppliers');
+const { now: clockNow } = require('../lib/launch');
+
+function todayInMissoula() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(clockNow());
+}
+
+// When something runs out, the "item runs out" triggers decide what happens
+// (by default: one "Order more" task, notifying managers). Returns the task, or null.
+async function reorderTaskIfEmpty(item) {
+  if (item.onHand == null || item.onHand > 0) return null;
+  const supplier = item.supplierId ? await suppliers.get(item.supplierId) : null;
+  const created = await automation.fire('stock.out', { item, supplier });
+  return created[0] || null;
+}
+
+function catalogFail(error) {
+  if (error instanceof catalog.CatalogError) throw userError(error.message);
+  throw error;
+}
+
+router.get('/catalog', anyone, handle(async (req, res) => {
+  const items = await catalogItems.list();
+  items.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+  res.json({ items: catalog.describe(items), units: catalog.UNITS, dimensions: catalog.DIMENSION_LABELS });
+}));
+
+// Works out a draft's cost without saving it, for the live total in the form.
+router.post('/catalog/preview', anyone, handle(async (req, res) => {
+  const items = await catalogItems.list();
+  const id = String(req.body?.id || '__draft__');
+  let draft;
+  try {
+    draft = catalog.cleanItem({ ...req.body, name: req.body?.name || 'Draft' }, items.filter((item) => item._id !== id), id);
+  } catch (error) {
+    return res.json({ item: null, error: error.message });
+  }
+  const next = items.filter((item) => item._id !== id).concat({ ...draft, _id: id });
+  const described = catalog.describe(next).find((item) => item._id === id);
+  res.json({ item: described });
+}));
+
+async function saveCatalogItem(req, id) {
+  const items = await catalogItems.list();
+  let clean;
+  try {
+    clean = catalog.cleanItem(req.body || {}, items, id || '');
+  } catch (error) {
+    catalogFail(error);
+  }
+  if (clean.type !== 'product' && clean.supplierId) {
+    const supplier = await suppliers.get(clean.supplierId);
+    if (!supplier) throw userError('That supplier no longer exists. Choose another.');
+    clean.supplier = supplier.name;
+  }
+  if (id) {
+    const current = items.find((item) => item._id === id);
+    if (!current) throw userError('Item not found.', 404);
+    if (current.type !== clean.type && items.some((item) => catalog.allComponents(item).some((component) => component.itemId === id))) {
+      throw userError(`${current.name} is used in other products, so it can't switch between ingredient and product.`);
+    }
+    const looping = clean.type === 'product' && clean.versions.find((version) => catalog.createsLoop(items, id, { ...clean, components: version.components, yieldUnit: version.yieldUnit, yieldQuantity: version.yieldQuantity }));
+    if (looping) {
+      throw userError(`${clean.name} (${looping.label}) would end up being made from itself. Remove the line that loops back.`);
+    }
+    const updated = await catalogItems.update(id, { ...clean, updatedBy: actorName(req) });
+    await reorderTaskIfEmpty(updated);
+    return updated;
+  }
+  const created = await catalogItems.insert({ ...clean, createdBy: actorName(req) });
+  await reorderTaskIfEmpty(created);
+  return created;
+}
+
+// Anyone on staff can count stock. Body: { onHand } in the item's own unit.
+router.patch('/catalog/:id/stock', anyone, handle(async (req, res) => {
+  const current = await catalogItems.get(req.params.id);
+  if (!current) throw userError('Item not found.', 404);
+  let onHand;
+  try {
+    onHand = catalog.cleanOnHand(req.body?.onHand);
+  } catch (error) {
+    catalogFail(error);
+  }
+  const updated = await catalogItems.update(req.params.id, { onHand, stockCountedBy: actorName(req), stockCountedAt: new Date().toISOString() });
+  const task = await reorderTaskIfEmpty(updated);
+  const items = await catalogItems.list();
+  res.json({ item: catalog.describe(items).find((item) => item._id === updated._id), reorderTask: task });
+}));
+
+// ---- Suppliers ----
+function supplierFields(body) {
+  const text = (value, max) => String(value || '').trim().slice(0, max);
+  const fields = {
+    name: text(body.name, 120),
+    contact: text(body.contact, 120),
+    phone: text(body.phone, 40),
+    email: text(body.email, 160).toLowerCase(),
+    website: text(body.website, 300),
+    notes: String(body.notes || '').slice(0, 2000)
+  };
+  if (!fields.name) throw userError('Give the supplier a name.');
+  if (fields.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) throw userError('That email address does not look right.');
+  return fields;
+}
+
+router.get('/suppliers', anyone, handle(async (req, res) => {
+  const [list, items] = await Promise.all([suppliers.list(), catalogItems.list()]);
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  res.json({
+    suppliers: list.map((supplier) => ({
+      ...supplier,
+      items: items.filter((item) => item.supplierId === supplier._id).map((item) => ({ _id: item._id, name: item.name }))
+    }))
+  });
+}));
+
+router.post('/suppliers', managers, handle(async (req, res) => {
+  const fields = supplierFields(req.body || {});
+  const clash = (await suppliers.list()).find((supplier) => supplier.name.toLowerCase() === fields.name.toLowerCase());
+  if (clash) throw userError(`There's already a supplier called "${clash.name}".`);
+  res.status(201).json({ supplier: await suppliers.insert({ ...fields, createdBy: actorName(req) }) });
+}));
+
+router.patch('/suppliers/:id', managers, handle(async (req, res) => {
+  const fields = supplierFields(req.body || {});
+  const supplier = await suppliers.update(req.params.id, fields);
+  if (!supplier) throw userError('Supplier not found.', 404);
+  // Keep the supplier name shown on its ingredients in step.
+  for (const item of (await catalogItems.list()).filter((entry) => entry.supplierId === supplier._id)) {
+    await catalogItems.update(item._id, { supplier: supplier.name });
+  }
+  res.json({ supplier });
+}));
+
+router.delete('/suppliers/:id', managers, handle(async (req, res) => {
+  const using = (await catalogItems.list()).filter((item) => item.supplierId === req.params.id);
+  if (using.length) throw userError(`It's the supplier for ${using.map((item) => item.name).join(', ')}. Change those first.`);
+  await suppliers.remove(req.params.id);
+  res.json({ ok: true });
+}));
+
+router.post('/catalog', managers, handle(async (req, res) => {
+  const saved = await saveCatalogItem(req);
+  const items = await catalogItems.list();
+  res.status(201).json({ item: catalog.describe(items).find((item) => item._id === saved._id) });
+}));
+
+router.patch('/catalog/:id', managers, handle(async (req, res) => {
+  const saved = await saveCatalogItem(req, req.params.id);
+  const items = await catalogItems.list();
+  res.json({ item: catalog.describe(items).find((item) => item._id === saved._id) });
+}));
+
+router.delete('/catalog/:id', managers, handle(async (req, res) => {
+  const items = await catalogItems.list();
+  const users = items.filter((item) => catalog.allComponents(item).some((component) => component.itemId === req.params.id) || catalog.allEquipment(item).some((line) => line.itemId === req.params.id));
+  if (users.length) throw userError(`It's used in ${users.map((item) => item.name).join(', ')}. Remove it from those first.`);
+  await catalogItems.remove(req.params.id);
+  res.json({ ok: true });
+}));
+
+// ---- Photo and video uploads ----
+const media = require('../lib/media');
+
+// The file is the raw request body; its type comes from Content-Type and its
+// name from the X-File-Name header.
+router.post(
+  '/media',
+  managers,
+  express.raw({ type: ['image/*', 'video/*'], limit: `${media.MAX_BYTES.video}b` }),
+  handle(async (req, res) => {
+    try {
+      const saved = media.save(req.body, req.headers['content-type'], decodeURIComponent(String(req.headers['x-file-name'] || '')));
+      res.status(201).json({ media: saved });
+    } catch (error) {
+      if (error instanceof media.MediaError) throw userError(error.message);
+      throw error;
+    }
+  })
+);
+
+// ---- Users (owner only; everyone can see the list to assign tasks) ----
+router.get('/users', anyone, handle(async (req, res) => {
+  res.json({ users: await staffUsers.list(), roles: staffUsers.ROLES });
+}));
+
+function setupMessage(req, user, token) {
+  const link = `${auth.siteBase(req)}/admin/setup?token=${token}`;
+  return {
+    link,
+    message: {
+      subject: 'Your Steel Barrel Creamery back office login',
+      body: `Hi ${user.name || 'there'}, here's your link to set a password for the Steel Barrel Creamery back office. It works once, for 7 days: ${link}`
+    }
+  };
+}
+
+router.post('/users', owners, handle(async (req, res) => {
+  try {
+    const { user, token } = await staffUsers.invite(req.body || {});
+    res.status(201).json({ user, ...setupMessage(req, user, token) });
+  } catch (error) {
+    throw userError(error.message);
+  }
+}));
+
+router.post('/users/:id/setup-link', owners, handle(async (req, res) => {
+  const { user, token } = await staffUsers.newSetupLink(req.params.id);
+  res.json({ user, ...setupMessage(req, user, token) });
+}));
+
+router.patch('/users/:id', owners, handle(async (req, res) => {
+  try {
+    res.json({ user: await staffUsers.updateUser(req.params.id, req.body || {}, { _id: req.admin.id }) });
+  } catch (error) {
+    throw userError(error.message);
+  }
+}));
+
+// ---- Setting a password from an invite link (no login needed) ----
+router.get('/setup/:token', handle(async (req, res) => {
+  const user = await staffUsers.findByInvite(req.params.token);
+  if (!user) throw userError('This link has expired or was already used. Ask the owner for a new one.', 404);
+  res.json({ email: user.email, name: user.name, role: user.role });
+}));
+
+router.post('/setup/:token', handle(async (req, res) => {
+  try {
+    res.json(await staffUsers.finishSetup(req.params.token, req.body?.password));
+  } catch (error) {
+    throw userError(error.message);
+  }
+}));
+
+module.exports = router;
+module.exports.syncFromOrders = syncFromOrders;

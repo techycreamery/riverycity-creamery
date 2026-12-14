@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" role="img" aria-label="Steel Barrel Creamery ice cream party in a box">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4fafd"/>
+      <stop offset="1" stop-color="#d7edf6"/>
+    </linearGradient>
+    <linearGradient id="boxFront" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e9eef2"/>
+      <stop offset="0.45" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dfe6eb"/>
+    </linearGradient>
+    <linearGradient id="tub" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e3e9ee"/>
+      <stop offset="0.5" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d9e1e7"/>
+    </linearGradient>
+    <linearGradient id="bottle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3a2014"/>
+      <stop offset="0.45" stop-color="#6b4029"/>
+      <stop offset="1" stop-color="#2e190f"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-50%" width="140%" height="200%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="900" fill="url(#bg)"/>
+
+  <!-- confetti -->
+  <g opacity="0.6">
+    <circle cx="120" cy="140" r="9" fill="#FA6F6B"/>
+    <circle cx="680" cy="110" r="7" fill="#f2b84b"/>
+    <circle cx="610" cy="230" r="5" fill="#0f6893"/>
+    <circle cx="160" cy="270" r="6" fill="#7cc6b8"/>
+    <circle cx="710" cy="800" r="8" fill="#0f6893"/>
+    <circle cx="80" cy="820" r="7" fill="#FA6F6B"/>
+    <rect x="250" y="100" width="22" height="8" rx="4" fill="#f2b84b" transform="rotate(-25 261 104)"/>
+    <rect x="530" y="150" width="24" height="8" rx="4" fill="#FA6F6B" transform="rotate(30 542 154)"/>
+    <rect x="700" y="300" width="22" height="8" rx="4" fill="#7cc6b8" transform="rotate(-40 711 304)"/>
+  </g>
+
+  <!-- ground shadow -->
+  <ellipse cx="400" cy="745" rx="320" ry="40" fill="#102030" opacity="0.2" filter="url(#soft)"/>
+
+  <!-- box back wall and flaps -->
+  <polygon points="200,420 600,420 630,470 170,470" fill="#b9c8d3"/>
+  <polygon points="170,470 200,420 128,352 96,414" fill="#e6edf2" stroke="#c9d5de" stroke-width="3"/>
+  <polygon points="630,470 600,420 672,352 704,414" fill="#e6edf2" stroke="#c9d5de" stroke-width="3"/>
+
+  <!-- tubs inside the box -->
+  <g>
+    <!-- left: strawberry -->
+    <path d="M232 380 L348 380 L340 520 L240 520 Z" fill="url(#tub)"/>
+    <ellipse cx="290" cy="380" rx="60" ry="14" fill="#cfd9e0"/>
+    <path d="M236 382 C232 340 260 316 290 316 C324 316 350 340 344 382 C330 392 250 392 236 382 Z" fill="#f6b3bf"/>
+    <path d="M250 352 c10 -18 34 -26 50 -16" stroke="#fff" stroke-width="6" fill="none" opacity="0.5" stroke-linecap="round"/>
+    <circle cx="268" cy="360" r="5" fill="#d9475f"/><circle cx="310" cy="348" r="5" fill="#d9475f"/><circle cx="322" cy="370" r="4" fill="#d9475f"/>
+
+    <!-- right: mint chip -->
+    <path d="M452 380 L568 380 L560 520 L460 520 Z" fill="url(#tub)"/>
+    <ellipse cx="510" cy="380" rx="60" ry="14" fill="#cfd9e0"/>
+    <path d="M456 382 C452 340 480 316 510 316 C544 316 570 340 564 382 C550 392 470 392 456 382 Z" fill="#a9e2cf"/>
+    <path d="M470 352 c10 -18 34 -26 50 -16" stroke="#fff" stroke-width="6" fill="none" opacity="0.5" stroke-linecap="round"/>
+    <rect x="482" y="356" width="9" height="6" rx="2" fill="#3a2014"/><rect x="520" y="344" width="9" height="6" rx="2" fill="#3a2014"/><rect x="536" y="368" width="9" height="6" rx="2" fill="#3a2014"/><rect x="500" y="372" width="8" height="5" rx="2" fill="#3a2014"/>
+
+    <!-- middle: vanilla with chocolate sauce, taller -->
+    <path d="M336 350 L464 350 L455 520 L345 520 Z" fill="url(#tub)"/>
+    <ellipse cx="400" cy="350" rx="66" ry="15" fill="#cfd9e0"/>
+    <path d="M340 352 C334 304 366 276 400 276 C438 276 468 304 460 352 C444 364 356 364 340 352 Z" fill="#fbf1dc"/>
+    <path d="M352 318 C360 296 382 286 404 286 C426 286 444 298 450 318 C444 330 438 314 430 330 C424 342 416 326 410 336 C402 350 396 330 388 340 C380 350 374 330 366 338 C358 344 352 330 352 318 Z" fill="#4a2a1a"/>
+    <path d="M372 300 c8 -8 22 -12 34 -8" stroke="#fff" stroke-width="5" fill="none" opacity="0.45" stroke-linecap="round"/>
+    <circle cx="400" cy="272" r="13" fill="#c8102e"/>
+    <path d="M400 260 c2 -14 10 -22 20 -26" stroke="#3f6b2a" stroke-width="3" fill="none"/>
+    <circle cx="396" cy="268" r="4" fill="#fff" opacity="0.6"/>
+  </g>
+
+  <!-- box front -->
+  <polygon points="170,470 630,470 618,720 182,720" fill="url(#boxFront)" stroke="#c9d5de" stroke-width="3"/>
+  <polygon points="175,540 625,540 622,620 178,620" fill="#17364f"/>
+  <rect x="178" y="620" width="444" height="10" fill="#FA6F6B"/>
+  <text x="400" y="578" text-anchor="middle" fill="#ffffff" font-family="'Libre Franklin', 'Helvetica Neue', Arial, sans-serif" font-weight="800" font-size="34" letter-spacing="4">PARTY IN A BOX</text>
+  <text x="400" y="606" text-anchor="middle" fill="#d7edf6" font-family="'Libre Franklin', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" letter-spacing="6">STEEL BARREL CREAMERY</text>
+  <g stroke-linecap="round" stroke-width="7">
+    <line x1="230" y1="500" x2="244" y2="492" stroke="#FA6F6B"/>
+    <line x1="300" y1="505" x2="312" y2="514" stroke="#0f6893"/>
+    <line x1="380" y1="496" x2="396" y2="500" stroke="#f2b84b"/>
+    <line x1="470" y1="508" x2="480" y2="496" stroke="#7cc6b8"/>
+    <line x1="550" y1="498" x2="564" y2="504" stroke="#FA6F6B"/>
+    <line x1="260" y1="668" x2="274" y2="676" stroke="#f2b84b"/>
+    <line x1="350" y1="680" x2="362" y2="670" stroke="#7cc6b8"/>
+    <line x1="440" y1="672" x2="456" y2="676" stroke="#0f6893"/>
+    <line x1="530" y1="682" x2="540" y2="670" stroke="#FA6F6B"/>
+  </g>
+
+  <!-- stack of cups, front left -->
+  <g>
+    <path d="M96 600 L196 600 L184 750 L108 750 Z" fill="#ffffff" stroke="#e3c9c7" stroke-width="3"/>
+    <path d="M100 640 L192 640 L189 664 L103 664 Z" fill="#FA6F6B"/>
+    <path d="M104 690 L188 690 L186 712 L106 712 Z" fill="#FA6F6B"/>
+    <ellipse cx="146" cy="600" rx="52" ry="11" fill="#f5e3e1"/>
+    <ellipse cx="146" cy="586" rx="54" ry="11" fill="none" stroke="#e3c9c7" stroke-width="3"/>
+    <ellipse cx="146" cy="572" rx="56" ry="11" fill="none" stroke="#e3c9c7" stroke-width="3"/>
+  </g>
+
+  <!-- chocolate sauce bottle, front right -->
+  <g>
+    <rect x="622" y="560" width="76" height="190" rx="22" fill="url(#bottle)"/>
+    <rect x="646" y="524" width="28" height="44" rx="6" fill="#c8102e"/>
+    <path d="M652 524 L660 494 L668 524 Z" fill="#c8102e"/>
+    <rect x="630" y="620" width="60" height="74" rx="8" fill="#fffaf4"/>
+    <text x="660" y="663" text-anchor="middle" fill="#4a2a1a" font-family="'Libre Franklin', 'Helvetica Neue', Arial, sans-serif" font-weight="800" font-size="14">FUDGE</text>
+  </g>
+</svg>

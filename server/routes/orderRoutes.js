@@ -4,81 +4,58 @@ const router = express.Router();
 const Order = require('../models/Order');
 const inMemoryOrders = require('../lib/inMemoryOrders');
 const { formatOrderForCustomer, lookupOrder } = require('../lib/orderLookup');
+const { normalizeOrderPayload } = require('../lib/orderPayload');
+const launch = require('../lib/launch');
+const partyOrderLog = require('../lib/partyOrderLog');
+const { choices } = require('../lib/communicationSecurity');
 
 // POST /api/orders
 router.post('/', async (req, res) => {
   try {
-    const {
-      customer,
-      fulfillmentMethod,
-      pickupTime,
-      deliveryWindow,
-      notes,
-      items,
-      total
-    } = req.body;
-
-    const normalizedCustomer = {
-      firstName: customer?.firstName || req.body.firstName,
-      lastName: customer?.lastName || req.body.lastName,
-      fullName: customer?.fullName || req.body.customerName || `${customer?.firstName || req.body.firstName || ''} ${customer?.lastName || req.body.lastName || ''}`.trim(),
-      email: customer?.email || req.body.email,
-      phone: customer?.phone || req.body.phone,
-      address: customer?.address || req.body.address
-    };
-
-    if (!normalizedCustomer.firstName || !normalizedCustomer.lastName || !normalizedCustomer.email || !normalizedCustomer.phone) {
-      return res.status(400).json({ error: 'First name, last name, email, and phone are required.' });
-    }
-
-    if (!Array.isArray(items) || !items.length) {
-      return res.status(400).json({ error: 'Order must include at least one item.' });
-    }
-
-    if (fulfillmentMethod === 'delivery' && !normalizedCustomer.address) {
-      return res.status(400).json({ error: 'Delivery orders require an address.' });
-    }
-
-    if (fulfillmentMethod === 'delivery' && !deliveryWindow) {
-      return res.status(400).json({ error: 'Delivery orders require a delivery window.' });
-    }
-
-    const normalizedItems = items.map((item) => ({
-      productId: item.productId,
-      name: item.name,
-      flavor: item.flavor,
-      size: item.size,
-      cakeBuild: item.cakeBuild,
-      quantity: Number(item.quantity),
-      price: Number(item.price)
-    }));
-
-    const computedTotal = normalizedItems.reduce(
-      (sum, item) => sum + item.price * item.quantity,
-      0
-    );
-
-    if (Math.abs(computedTotal - Number(total)) > 0.01) {
-      return res.status(400).json({ error: 'Order total does not match items.' });
-    }
-
-    const orderData = {
-      customer: normalizedCustomer,
-      fulfillmentMethod,
-      pickupTime,
-      deliveryWindow,
-      notes,
-      items: normalizedItems,
-      total: computedTotal
-    };
+    const { orderData } = await normalizeOrderPayload(req.body);
 
     const saved = mongoose.connection.readyState === 1
       ? await new Order(orderData).save()
       : inMemoryOrders.createOrder(orderData);
 
+    await require('../lib/automation').fire('order.created', { order: saved.toObject ? saved.toObject() : saved });
     res.status(201).json(saved);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.statusCode || 500).json({ error: err.message });
+  }
+});
+
+// POST /api/orders/party
+// Ice cream party night: the order is saved with the party discount and no card payment.
+// It is paid later by a payment link. Each order is also written to server/data/party-orders.jsonl.
+router.post('/party', async (req, res) => {
+  try {
+    if (!launch.partyNightActive()) {
+      return res.status(400).json({ error: 'Party orders are closed. Thanks for coming!' });
+    }
+    if (!['pickup', 'delivery'].includes(req.body?.fulfillmentMethod)) {
+      return res.status(400).json({ error: 'Choose pickup or delivery.' });
+    }
+
+    const { orderData } = await normalizeOrderPayload(req.body);
+    const record = {
+      ...orderData,
+      // The customer's email and text choices from checkout, kept for the mailing list.
+      // Nothing is sent from party orders; the receipt shows on screen.
+      communicationConsent: { ...choices(req.body.communicationPreferences), recordedAt: new Date().toISOString() },
+      source: 'party-night',
+      paymentStatus: 'pay-at-pickup',
+      amountPaid: 0
+    };
+    const saved = mongoose.connection.readyState === 1
+      ? (await new Order(record).save()).toObject()
+      : inMemoryOrders.createOrder(record);
+
+    partyOrderLog.append(saved);
+    await require('../lib/automation').fire('order.created', { order: saved });
+    return res.status(201).json(saved);
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ error: err.message, code: err.code });
   }
 });
 

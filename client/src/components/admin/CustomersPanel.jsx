@@ -1,0 +1,394 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import TeamThread from './TeamThread';
+import MessageHistory from './MessageHistory';
+import ListControls from './ListControls';
+import { customerSorts, fullName, visibleCustomers } from './listOptions';
+import { currency, itemLine, pickupLabel, shortDate } from './adminApi';
+
+const filters = [
+  { key: 'account', label: 'Account', options: [['', 'All customers'], ['active', 'Active'], ['deactivated', 'Deactivated'], ['guest', 'No account']] },
+  { key: 'mailing', label: 'Mailing list', options: [['', 'Any status'], ['on', 'On list'], ['off', 'Off list']] },
+  { key: 'history', label: 'Order history', options: [['', 'Any history'], ['none', 'No orders'], ['once', 'One order'], ['repeat', 'Repeat orders']] }
+];
+
+const yesNo = (value) => (value ? 'Yes' : 'No');
+
+function when(order) {
+  if (order.fulfillmentMethod === 'delivery') return order.deliveryWindow ? `Delivery ${order.deliveryWindow}` : 'Delivery';
+  return order.pickupTime ? `Pickup ${pickupLabel(order.pickupTime)}` : 'Pickup';
+}
+
+function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team = [], groups = [], me = '' }) {
+  const [customers, setCustomers] = useState([]);
+  const [view, setView] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [selectedEmail, setSelectedEmail] = useState(focusEmail);
+
+  useEffect(() => {
+    if (focusEmail) {
+      setView({});
+      setSelectedEmail(focusEmail);
+    }
+  }, [focusEmail]);
+  const [form, setForm] = useState({ firstName: '', lastName: '', phone: '', notes: '' });
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [newCustomer, setNewCustomer] = useState({ firstName: '', lastName: '', email: '', phone: '', notes: '', invite: false });
+
+  const load = useCallback(async () => {
+    try {
+      setCustomers((await request('/customers')).customers || []);
+    } catch (loadError) {
+      setError(loadError.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [request]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const visible = useMemo(() => visibleCustomers(customers, view), [customers, view]);
+  const accounts = visible.filter((customer) => customer.hasAccount).length;
+
+  const selected = customers.find((customer) => customer.email === selectedEmail);
+  const [detail, setDetail] = useState(null);
+
+  const loadDetail = useCallback(async (email) => {
+    setDetail(null);
+    if (!email) return;
+    try {
+      setDetail(await request(`/customers/${encodeURIComponent(email)}/detail`));
+    } catch (detailError) {
+      setError(detailError.message);
+    }
+  }, [request]);
+
+  useEffect(() => {
+    loadDetail(selectedEmail);
+  }, [selectedEmail, loadDetail]);
+
+  useEffect(() => {
+    if (selected) setForm({ firstName: selected.firstName || '', lastName: selected.lastName || '', phone: selected.phone || '', notes: selected.notes || '' });
+    setNote('');
+  }, [selectedEmail]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = async (changes, message) => {
+    setError('');
+    try {
+      await request(`/customers/${encodeURIComponent(selected.email)}`, { method: 'PATCH', body: changes });
+      await load();
+      await loadDetail(selected.email);
+      setNote(message);
+    } catch (saveError) {
+      setError(saveError.message);
+    }
+  };
+
+  const resetLink = async (target = selected) => {
+    setError('');
+    try {
+      const payload = await request(`/customers/${encodeURIComponent(target.email)}/reset-link`, { method: 'POST' });
+      onCompose({ onSent: () => loadDetail(target.email), title: payload.invite ? 'Send account setup link' : 'Send password reset link', to: { name: fullName(target), email: target.email, phone: target.phone }, subject: payload.message.subject, body: payload.message.body, link: payload.link, kind: 'reset-link' });
+    } catch (linkError) {
+      setError(linkError.message);
+    }
+  };
+
+  const addCustomer = async (event) => {
+    event.preventDefault();
+    setError('');
+    try {
+      const { customer } = await request('/customers', { method: 'POST', body: newCustomer });
+      await load();
+      setView({});
+      setSelectedEmail(customer.email);
+      setAdding(false);
+      setNote(`${fullName(customer)} added.`);
+      if (newCustomer.invite) await resetLink(customer);
+      setNewCustomer({ firstName: '', lastName: '', email: '', phone: '', notes: '', invite: false });
+    } catch (addError) {
+      setError(addError.message);
+    }
+  };
+
+  return (
+    <div className="admin-split admin-records">
+      <div className="admin-card admin-split-list">
+        <div className="admin-panel-head">
+          <h2>Customers</h2>
+          <button type="button" className="admin-button admin-button-primary" onClick={() => setAdding((value) => !value)}>
+            {adding ? 'Cancel' : '+ Add customer'}
+          </button>
+        </div>
+        {adding ? (
+          <form className="admin-form-card customer-add" onSubmit={addCustomer}>
+            <div className="admin-field-row">
+              <label>
+                First name
+                <input value={newCustomer.firstName} onChange={(event) => setNewCustomer({ ...newCustomer, firstName: event.target.value })} required autoFocus />
+              </label>
+              <label>
+                Last name
+                <input value={newCustomer.lastName} onChange={(event) => setNewCustomer({ ...newCustomer, lastName: event.target.value })} />
+              </label>
+            </div>
+            <label>
+              Email
+              <input type="email" value={newCustomer.email} onChange={(event) => setNewCustomer({ ...newCustomer, email: event.target.value })} required />
+            </label>
+            <label>
+              Phone
+              <input type="tel" value={newCustomer.phone} onChange={(event) => setNewCustomer({ ...newCustomer, phone: event.target.value })} />
+            </label>
+            <label>
+              Notes
+              <textarea rows={2} value={newCustomer.notes} onChange={(event) => setNewCustomer({ ...newCustomer, notes: event.target.value })} />
+            </label>
+            <label className="admin-inline-check">
+              <input type="checkbox" checked={newCustomer.invite} onChange={(event) => setNewCustomer({ ...newCustomer, invite: event.target.checked })} /> Send them a link to set up a login
+            </label>
+            <button type="submit" className="button button-primary">
+              Add customer
+            </button>
+          </form>
+        ) : null}
+        <ListControls name="customers" placeholder="Search name, email or phone"
+          sorts={customerSorts} filters={filters} value={view} onChange={setView}
+          count={visible.length} total={customers.length} loading={loading}
+          summary={`${accounts} ${accounts === 1 ? 'account' : 'accounts'}`} />
+        {!loading && !visible.length ? <p className="admin-muted">{customers.length ? 'No matching customers.' : 'No customers yet.'}</p> : null}
+        <div className="admin-rows">
+          {visible.map((customer) => (
+            <button key={customer.email} type="button" className={`admin-row${customer.email === selectedEmail ? ' is-selected' : ''}`} onClick={() => setSelectedEmail(customer.email)}>
+              <span className="admin-row-main">
+                <strong>{fullName(customer)}</strong>
+                <span className="admin-record-email" title={customer.email}>{customer.email}</span>
+                {view.sort === 'latest' && <span>{customer.lastOrderAt ? `Last order ${shortDate(customer.lastOrderAt)}` : 'No orders yet'}</span>}
+              </span>
+              <span className="admin-row-side">
+                <span>
+                  {customer.orderCount} {customer.orderCount === 1 ? 'order' : 'orders'} · {currency(customer.totalSpend)}
+                </span>
+                <span>
+                  {customer.hasAccount ? (customer.active ? 'Account' : 'Deactivated') : 'No account'}
+                  {customer.subscribed ? ' · On list' : ''}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="admin-card admin-split-detail">
+        {!selected || !visible.includes(selected) ? (
+          <p className="admin-muted">Choose a customer to see and edit their details.</p>
+        ) : (
+          <>
+            <div className="admin-panel-head">
+              <div>
+                <h2>{fullName(selected)}</h2>
+                <p className="admin-muted">
+                  {selected.orderCount} {selected.orderCount === 1 ? 'order' : 'orders'} · {currency(selected.totalSpend)} total
+                  {selected.lastOrderAt ? ` · last order ${shortDate(selected.lastOrderAt)}` : ''}
+                </p>
+              </div>
+              <span className={`admin-pill ${selected.hasAccount ? (selected.active ? 'admin-pill-ready' : 'admin-pill-cancelled') : ''}`}>
+                {selected.hasAccount ? (selected.active ? 'Has account' : 'Deactivated') : 'No account'}
+              </span>
+            </div>
+            <section className="admin-detail-section">
+              <h3>Account</h3>
+              {detail?.account ? (
+                <p>
+                  Rewards account since {shortDate(detail.account.createdAt)}
+                  {detail.account.lastLoginAt ? ` · last login ${shortDate(detail.account.lastLoginAt)}` : ' · never logged in'}
+                  {detail.account.active ? '' : ' · deactivated (cannot log in)'}
+                </p>
+              ) : (
+                <p>{selected.orderCount ? 'No login yet. They ordered as a guest.' : 'No login yet.'} Use "Invite to create a login" to send them a setup link, or they can sign up on the website with this email.</p>
+              )}
+            </section>
+            <section className="admin-detail-section">
+              <h3>Details</h3>
+            <form
+              className="admin-form-card"
+              onSubmit={(event) => {
+                event.preventDefault();
+                save(form, 'Saved.');
+              }}
+            >
+              <div className="admin-field-row">
+                <label>
+                  First name
+                  <input value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} />
+                </label>
+                <label>
+                  Last name
+                  <input value={form.lastName} onChange={(event) => setForm({ ...form, lastName: event.target.value })} />
+                </label>
+              </div>
+              <label>
+                Email
+                <input value={selected.email} disabled />
+              </label>
+              <label>
+                Phone
+                <input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+              </label>
+              <label>
+                Staff notes
+                <textarea rows={3} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} placeholder="Allergies, favorite flavors, anything useful." />
+              </label>
+              <div className="admin-actions">
+                <button type="submit" className="admin-button admin-button-primary">
+                  Save
+                </button>
+                <button type="button" className="admin-button" onClick={() => onCompose({ onSent: () => loadDetail(selected.email), title: 'Message customer', to: { name: fullName(selected), email: selected.email, phone: form.phone }, subject: 'From Steel Barrel Creamery', body: `Hi ${selected.firstName || 'there'}, ` })}>
+                  Message
+                </button>
+                {selected.hasAccount ? (
+                  <>
+                    <button type="button" className="admin-button" onClick={() => resetLink()} disabled={!selected.active}>
+                      Send password reset link
+                    </button>
+                    <button
+                      type="button"
+                      className={`admin-button${selected.active ? ' admin-button-danger' : ''}`}
+                      onClick={() => {
+                        if (selected.active && !window.confirm(`Deactivate ${fullName(selected)}'s account? They won't be able to log in until you activate it again. Their orders stay.`)) return;
+                        save({ active: !selected.active }, selected.active ? 'Account deactivated. They can no longer log in.' : 'Account activated. They can log in again.');
+                      }}
+                    >
+                      {selected.active ? 'Deactivate account' : 'Activate account'}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="admin-button" onClick={() => resetLink()}>
+                    Invite to create a login
+                  </button>
+                )}
+              </div>
+            </form>
+            {note ? <p className="admin-success">{note}</p> : null}
+            </section>
+
+            <section className="admin-detail-section">
+              <h3>Communication preferences</h3>
+              {detail ? (
+                <>
+                  <table className="admin-pref-table">
+                    <thead>
+                      <tr>
+                        <th />
+                        <th>Email</th>
+                        <th>Text</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Order updates</td>
+                        <td>{yesNo(detail.preferences.orderEmail)}</td>
+                        <td>{yesNo(detail.preferences.orderSms)}</td>
+                      </tr>
+                      <tr>
+                        <td>Marketing</td>
+                        <td>{yesNo(detail.preferences.marketingEmail)}</td>
+                        <td>{yesNo(detail.preferences.marketingSms)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p className="admin-muted">
+                    {detail.preferences.source ? `From: ${detail.preferences.source}` : "They haven't chosen yet, so these are the defaults."}
+                    {detail.preferences.textsBlocked ? ' · They replied STOP, so no texts can be sent.' : ''}
+                  </p>
+                  <p className="admin-muted">
+                    Mailing list:{' '}
+                    {detail.preferences.mailingList
+                      ? `${detail.preferences.mailingList.status}${detail.preferences.mailingList.status === 'Subscribed' ? ` (${[detail.preferences.mailingList.email && 'email', detail.preferences.mailingList.text && 'texts'].filter(Boolean).join(' and ') || 'no channels'})` : ''} · added from ${detail.preferences.mailingList.source}`
+                      : 'Not on the list'}
+                  </p>
+                  {detail.preferences.changes.length ? (
+                    <ul className="admin-history">
+                      {detail.preferences.changes.map((entry, index) => (
+                        <li key={index}>
+                          <span>{shortDate(entry.at)}</span> Changed on {entry.source}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </>
+              ) : (
+                <p className="admin-muted">Loading...</p>
+              )}
+            </section>
+
+            <section className="admin-detail-section">
+              <h3>Order history</h3>
+              {detail && !detail.orders.length ? <p className="admin-muted">No orders yet.</p> : null}
+              <div className="admin-rows">
+                {(detail?.orders || []).map((order) => (
+                  <button key={order._id} type="button" className="admin-row" onClick={() => onOpenOrder && onOpenOrder(order._id)}>
+                    <span className="admin-row-main">
+                      <strong>
+                        #{order.reference} · {shortDate(order.createdAt)}
+                      </strong>
+                      <span>{order.items.map(itemLine).join(', ')}</span>
+                      <span>{when(order)}</span>
+                    </span>
+                    <span className="admin-row-side">
+                      <span className={`admin-pill admin-pill-${order.status.toLowerCase().replace(/\s+/g, '-')}`}>{order.statusLabel}</span>
+                      <span>{currency(order.total)}</span>
+                      {order.amountDue > 0 && order.status !== 'Cancelled' ? <span>{currency(order.amountDue)} due</span> : null}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="admin-detail-section">
+              <h3>Team discussion</h3>
+              <TeamThread
+                request={request}
+                thread={`customer:${selected.email}`}
+                team={team}
+                groups={groups}
+                me={me}
+                compact
+                placeholder="Talk about this customer. Type @ to tag someone, or ! for shortcuts like !message or !task."
+                taskContext={{ customerEmail: selected.email, label: fullName(selected) }}
+                commands={[
+                  {
+                    id: 'message',
+                    aliases: ['msg', 'email', 'text', 'tell'],
+                    hint: 'Write to the customer. Words after it start the message.',
+                    run: async (rest, word) => ({
+                      draft: {
+                        title: 'Message customer',
+                        to: { name: fullName(selected), email: selected.email, phone: form.phone },
+                        channel: word === 'text' ? 'Text' : word === 'email' ? 'Email' : undefined,
+                        subject: 'From Steel Barrel Creamery',
+                        body: `Hi ${selected.firstName || 'there'}, ${rest}`.trim(),
+                        onSent: () => loadDetail(selected.email)
+                      }
+                    })
+                  }
+                ]}
+                onCompose={onCompose}
+              />
+            </section>
+
+            <section className="admin-detail-section">
+              <h3>Communication history</h3>
+              <MessageHistory request={request} onCompose={onCompose} entries={detail ? detail.history : null} onChanged={() => loadDetail(selected.email)} />
+            </section>
+          </>
+        )}
+        {error ? <p className="account-error">{error}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+export default CustomersPanel;

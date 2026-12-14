@@ -1,241 +1,391 @@
-import React from 'react';
-import chocolateTop from '../assets/chocolate_top_home.jpg';
-import coconutTop from '../assets/coconut_top_home.jpg';
-import lemonTop from '../assets/lemon_top_home.jpg';
-import strawberryTop from '../assets/strawberry_top.jpg';
-import mintTop from '../assets/mint_chocolate_top_home.jpg';
-import cottonCandyTop from '../assets/cotton_candy_top_home.jpg';
-import bubblegumTop from '../assets/bubblegum.png';
-import oatmealRaisinTop from '../assets/oatmeal_raisin.png';
-import sweetCreamVanillaTop from '../assets/sweet_cream_vanilla.png';
-import whiteChocolateMacadamiaTop from '../assets/white_chocolate_macadamia.png';
+import waffleConesPhoto from '../assets/waffle_cones.jpg';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import pintPhoto from '../assets/chocolate_container_steel_barrel_v2.jpg';
+import cakePhoto from '../assets/illustrations/ice_cream_cake.svg';
+import partyPhoto from '../assets/illustrations/party_in_a_box.svg';
+import sandwichPhoto from '../assets/ice_cream_sandwiches.jpg';
+import conePhoto from '../assets/salted_caramel.jpg';
+import flavorsPhoto from '../assets/strawberry_top.jpg';
+import bundlesPhoto from '../assets/coconut_top_home.jpg';
+import newArrivalsPhoto from '../assets/ricotta_fig.jpg';
+import glutenFreePhoto from '../assets/cookes_cream_top_order.jpg';
+import veganPhoto from '../assets/chocolate_top_home.jpg';
+import exclusivesPhoto from '../assets/honeycomb.jpg';
+import sweetCreamScoop from '../assets/scoops/sweet_cream_vanilla_scoop.png';
+import saltedCaramelScoop from '../assets/scoops/salted_caramel_scoop.png';
+import cookiesCreamScoop from '../assets/scoops/cookies_and_cream_scoop.png';
+import mintChipScoop from '../assets/scoops/mint_chocolate_chip_scoop.png';
+import strawberryScoop from '../assets/scoops/strawberry_scoop.png';
+import cottonCandyScoop from '../assets/scoops/cotton_candy_scoop.png';
+import pistachioScoop from '../assets/scoops/pistachio_scoop.png';
+import mooseTracksScoop from '../assets/scoops/moose_tracks_scoop.png';
 
-const featuredProducts = [
+const prepackagedHref = '/order?filter=Prepackaged';
+
+const occasionProducts = [
   {
-    title: 'Take Home Favorites',
-    copy: 'Stock the freezer with pints, quarts, and half gallons in crowd favorites and rotating seasonal flavors.',
-    image: strawberryTop,
-    cta: '/order'
+    title: 'Take-Home Pints',
+    copy: 'Packed by the pint, quart, or half gallon.',
+    price: 'From $7.95',
+    image: pintPhoto,
+    photo: true,
+    href: prepackagedHref
   },
   {
-    title: 'Custom Ice Cream Cakes',
-    copy: 'Build round cakes with layered flavors, crunchy middles, and a message on top for birthdays and celebrations.',
-    image: chocolateTop,
-    cta: '/order'
+    title: 'Ice Cream Cakes',
+    copy: 'Layered, decorated, and written on.',
+    price: 'From $28.95',
+    image: cakePhoto,
+    href: '/order?filter=Cakes'
   },
   {
     title: 'Party in a Box',
-    copy: 'Bring home a full dessert setup with cups, toppings, and enough scoop energy for the whole group.',
-    image: coconutTop,
-    cta: '/order'
+    copy: 'Gallons, sauces, and toppings for a crowd.',
+    price: 'From $45.00',
+    image: partyPhoto,
+    href: '/order?filter=Party%20Boxes'
+  },
+  {
+    title: 'Ice Cream Sandwiches',
+    copy: 'A six-pack of handhelds for the freezer.',
+    price: '$12.95',
+    image: sandwichPhoto,
+    photo: true,
+    href: '/order?filter=Ice%20Cream%20Sandwiches'
+  },
+  {
+    title: 'Homemade Waffle Cones',
+    copy: 'Baked in-house in packs of 6, plain or chocolate-dipped.',
+    price: 'From $12',
+    image: waffleConesPhoto,
+    photo: true,
+    href: '/order?filter=Cones%20and%20Toppings'
   }
 ];
 
 const flavorHighlights = [
-  { name: 'Sweet Cream Vanilla', image: sweetCreamVanillaTop },
-  { name: 'Bubblegum', image: bubblegumTop },
-  { name: 'Oatmeal Raisin', image: oatmealRaisinTop },
-  { name: 'White Chocolate Macadamia', image: whiteChocolateMacadamiaTop }
+  { name: 'Sweet Cream Vanilla', copy: 'The one everything else is measured against.', image: sweetCreamScoop, tone: 'paper' },
+  { name: 'Salted Caramel', copy: 'Buttery caramel with a pinch of salt.', image: saltedCaramelScoop, tone: 'sand' },
+  { name: 'Cookies and Cream', copy: 'Loaded with cookie pieces. Also gluten-free or vegan.', image: cookiesCreamScoop, tone: 'mist' },
+  { name: 'Mint Chocolate Chip', copy: 'Cool mint and chocolate chips.', image: mintChipScoop, tone: 'mint' },
+  { name: 'Strawberry', copy: 'Sweet, bright, and full of berries.', image: strawberryScoop, tone: 'blush' },
+  { name: 'Cotton Candy', copy: 'The fair-day favorite, in a pint.', image: cottonCandyScoop, tone: 'mist' },
+  { name: 'Pistachio', copy: 'Nutty, toasty, and smooth.', image: pistachioScoop, tone: 'mint' },
+  { name: 'Moose Tracks', copy: 'Fudge ribbons and peanut butter cups.', image: mooseTracksScoop, tone: 'sand' }
 ];
 
 const exploreSections = [
   {
     id: 'explore-flavors',
     label: 'Flavors',
-    title: 'Signature scoops and take-home flavors.',
-    copy: 'Point customers to the classics, seasonal rotations, and freezer-ready favorites that move fastest online.',
-    image: strawberryTop,
-    ctaHref: '/order',
+    title: 'Classics, bakery favorites, and a few surprises',
+    copy: 'From sweet cream vanilla to maple candied bacon, every flavor is available by the pint, quart, or half gallon.',
+    image: flavorsPhoto,
+    ctaHref: prepackagedHref,
     ctaLabel: 'Shop Flavors',
-    secondaryHref: '/order?filter=Prepackaged',
-    secondaryLabel: 'Take Home Menu',
-    highlights: ['Seasonal favorites', 'Classic scoops', 'Take-home pints']
+    secondaryHref: '/scoop-shops',
+    secondaryLabel: 'Visit the Shop'
   },
   {
     id: 'explore-bundles',
     label: 'Bundles',
-    title: 'Bundled dessert drops for faster checkout.',
-    copy: 'Show customers the easiest way to order for a family night, office treat, or freezer restock in one click.',
-    image: coconutTop,
+    title: 'Dessert for a crowd in one order',
+    copy: 'Party boxes, sandwich packs, and cakes make family nights, office treats, and birthdays easy.',
+    image: bundlesPhoto,
     ctaHref: '/order?filter=Bundles',
     ctaLabel: 'Browse Bundles',
-    secondaryHref: '/order?filter=Party Boxes',
-    secondaryLabel: 'Party Boxes',
-    highlights: ['Family night kits', 'Group orders', 'Party-ready extras']
+    secondaryHref: '/order?filter=Party%20Boxes',
+    secondaryLabel: 'Party Boxes'
   },
   {
     id: 'explore-new-arrivals',
     label: 'New Arrivals',
-    title: 'Spotlight what just hit the menu.',
-    copy: 'Use the homepage to surface fresh flavor drops, limited-run builds, and anything customers should grab before it rotates out.',
-    image: cottonCandyTop,
-    ctaHref: '/order',
-    ctaLabel: 'See New Arrivals',
-    secondaryHref: '/order?filter=Subscription',
-    secondaryLabel: 'Keep Me Updated',
-    highlights: ['Limited runs', 'Seasonal builds', 'Fresh drops']
+    title: 'Something new in the dipping case',
+    copy: 'We rotate flavors with the seasons. Grab the latest before they rotate out, or tick "Text me new flavors" at checkout to hear when new ones land.',
+    image: newArrivalsPhoto,
+    ctaHref: prepackagedHref,
+    ctaLabel: 'See New Flavors',
+    secondaryHref: '/scoop-shops',
+    secondaryLabel: 'Visit the Shop'
   },
   {
     id: 'explore-gluten-free',
     label: 'Gluten Free',
-    title: 'Make gluten-free options easy to find.',
-    copy: 'Give shoppers a direct section to start from when they need a simpler ingredient path and quick confidence.',
-    image: lemonTop,
-    ctaHref: '/order',
-    ctaLabel: 'Explore Gluten Free',
-    secondaryHref: '/about',
-    secondaryLabel: 'Ingredient Questions',
-    highlights: ['Simpler ingredient path', 'Quick filter destination', 'Confidence-first shopping']
-  },
-  {
-    id: 'explore-fat-free',
-    label: 'Fat Free',
-    title: 'Feature lighter picks without burying them.',
-    copy: 'This section can call out leaner menu options, rotating sorbet-style offerings, and faster paths for preference-led shoppers.',
-    image: mintTop,
-    ctaHref: '/order',
-    ctaLabel: 'See Fat Free Options',
+    title: 'Gluten-free options, made to order',
+    copy: 'Cookies and Cream is available gluten-free: tick the gluten-free box when you add it to your cart. Ask us about other gluten-free choices.',
+    image: glutenFreePhoto,
+    ctaHref: prepackagedHref,
+    ctaLabel: 'Shop Gluten Free',
     secondaryHref: '/scoop-shops',
-    secondaryLabel: 'Ask In Shop',
-    highlights: ['Lighter choices', 'Sorbet-style options', 'Preference-led browsing']
+    secondaryLabel: 'Ask the Shop'
   },
   {
-    id: 'explore-dairy-free',
-    label: 'Dairy Free',
-    title: 'Give dairy-free guests their own starting point.',
-    copy: 'Make it obvious where non-dairy shoppers should begin, with a section that promotes alternative bases and current availability.',
-    image: chocolateTop,
-    ctaHref: '/order',
-    ctaLabel: 'Shop Dairy Free',
-    secondaryHref: '/about',
-    secondaryLabel: 'Learn More',
-    highlights: ['Non-dairy bases', 'Current availability', 'Alternative treats']
+    id: 'explore-vegan',
+    label: 'Vegan',
+    title: 'Vegan ice cream, right alongside the classics',
+    copy: 'Sweet Cream Vanilla, Chocolate, and Cookies and Cream can all be made vegan: tick "Make it vegan" when you add one to your cart.',
+    image: veganPhoto,
+    ctaHref: prepackagedHref,
+    ctaLabel: 'Shop Vegan',
+    secondaryHref: 'tel:+14062186410',
+    secondaryLabel: 'Call (406) 218-6410'
   },
   {
     id: 'explore-online-exclusives',
     label: 'Online Exclusives',
-    title: 'Reserve digital-only offers for homepage discovery.',
-    copy: 'Use this section for preorder drops, web-only bundles, and special checkout incentives that reward customers for ordering direct.',
-    image: cottonCandyTop,
+    title: 'Order ahead and skip the line',
+    copy: 'Order online for pickup or local delivery in Missoula, and get your order confirmation and pickup reminder by text.',
+    image: exclusivesPhoto,
     ctaHref: '/order',
-    ctaLabel: 'See Exclusives',
-    secondaryHref: '/checkout',
-    secondaryLabel: 'Start Checkout',
-    highlights: ['Web-only drops', 'Preorder exclusives', 'Direct-order perks']
+    ctaLabel: 'Start an Order',
+    secondaryHref: '/scoop-shops',
+    secondaryLabel: 'Hours & Location'
   }
 ];
+
+const perks = [
+  {
+    title: 'Made in Missoula',
+    copy: 'Every pint, cake, and party box comes out of our own creamery.',
+    icon: (
+      <path d="M6 30 L18 12 L24 21 L28 16 L36 30 Z M14 30 L18 24 L22 30" />
+    )
+  },
+  {
+    title: 'Pickup or local delivery',
+    copy: 'Pick a time at checkout, then grab it at the shop or have it brought to you.',
+    icon: (
+      <path d="M4 12 H24 V26 H4 Z M24 17 H31 L36 22 V26 H24 M10 30 a3 3 0 1 0 0.1 0 M29 30 a3 3 0 1 0 0.1 0" />
+    )
+  },
+  {
+    title: 'Texts when it is ready',
+    copy: 'Get your order confirmation and a reminder before pickup or delivery.',
+    icon: (
+      <path d="M8 8 H32 a3 3 0 0 1 3 3 V24 a3 3 0 0 1 -3 3 H18 L11 33 V27 H8 a3 3 0 0 1 -3 -3 V11 a3 3 0 0 1 3 -3 Z M12 15 H28 M12 20 H23" />
+    )
+  }
+];
+
+// A sideways-scrolling row. With autoPlay it moves one card at a time, loops back
+// to the start after the last card, and pauses while the visitor hovers, focuses or
+// touches it (and entirely for visitors who prefer reduced motion). Without
+// autoPlay, each arrow hides once there is nothing further in its direction.
+function Carousel({ label, autoPlay = false, interval = 3500, children }) {
+  const trackRef = useRef(null);
+  const pausedRef = useRef(false);
+  const [edges, setEdges] = useState({ atStart: true, atEnd: false });
+
+  const updateEdges = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) {
+      return;
+    }
+    const maxScroll = track.scrollWidth - track.clientWidth;
+    setEdges({ atStart: track.scrollLeft <= 4, atEnd: track.scrollLeft >= maxScroll - 4 });
+  }, []);
+
+  const step = useCallback(() => {
+    const track = trackRef.current;
+    const card = track?.firstElementChild;
+    if (!track || !card) {
+      return 0;
+    }
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    return card.getBoundingClientRect().width + gap;
+  }, []);
+
+  const scroll = useCallback(
+    (direction, { loop = autoPlay } = {}) => {
+      const track = trackRef.current;
+      if (!track) {
+        return;
+      }
+      const maxScroll = track.scrollWidth - track.clientWidth;
+      if (loop && direction > 0 && track.scrollLeft >= maxScroll - 4) {
+        track.scrollTo({ left: 0, behavior: 'smooth' });
+      } else if (loop && direction < 0 && track.scrollLeft <= 4) {
+        track.scrollTo({ left: maxScroll, behavior: 'smooth' });
+      } else {
+        const distance = autoPlay ? step() : track.clientWidth * 0.8;
+        track.scrollBy({ left: direction * distance, behavior: 'smooth' });
+      }
+    },
+    [autoPlay, step]
+  );
+
+  useEffect(() => {
+    updateEdges();
+    const track = trackRef.current;
+    if (!track) {
+      return undefined;
+    }
+    track.addEventListener('scroll', updateEdges, { passive: true });
+    window.addEventListener('resize', updateEdges);
+    return () => {
+      track.removeEventListener('scroll', updateEdges);
+      window.removeEventListener('resize', updateEdges);
+    };
+  }, [updateEdges]);
+
+  useEffect(() => {
+    if (!autoPlay || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      if (!pausedRef.current && !document.hidden) {
+        scroll(1, { loop: true });
+      }
+    }, interval);
+    return () => window.clearInterval(timer);
+  }, [autoPlay, interval, scroll]);
+
+  const pause = () => {
+    pausedRef.current = true;
+  };
+  const resume = () => {
+    pausedRef.current = false;
+  };
+
+  const showPrev = autoPlay || !edges.atStart;
+  const showNext = autoPlay || !edges.atEnd;
+
+  return (
+    <div
+      className="jh-carousel"
+      onMouseEnter={pause}
+      onMouseLeave={resume}
+      onFocus={pause}
+      onBlur={resume}
+      onTouchStart={pause}
+      onTouchEnd={() => window.setTimeout(resume, 4000)}
+    >
+      {showPrev ? (
+        <button type="button" className="jh-carousel-arrow jh-carousel-prev" aria-label={`Scroll ${label} left`} onClick={() => scroll(-1)}>
+          ‹
+        </button>
+      ) : null}
+      <div className="jh-carousel-track" ref={trackRef} role="list" aria-label={label}>
+        {children}
+      </div>
+      {showNext ? (
+        <button type="button" className="jh-carousel-arrow jh-carousel-next" aria-label={`Scroll ${label} right`} onClick={() => scroll(1)}>
+          ›
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 function HomeSalesSections() {
   return (
     <>
-      <section className="content-block" id="featured">
+      <section className="jh-statement">
         <div className="section">
-          <div className="section-title">
-            <h2>Order-first favorites built to sell.</h2>
-            <p>
-              The fastest path on this site should be simple: pick what you want, choose
-              a size or build, and place the order.
-            </p>
-          </div>
-
-          <div className="sales-grid">
-            {featuredProducts.map((product) => (
-              <article className="sales-card" key={product.title}>
-                <img className="sales-image" src={product.image} alt={product.title} />
-                <div className="sales-copy">
-                  <h3>{product.title}</h3>
-                  <p>{product.copy}</p>
-                  <a className="button button-primary" href={product.cta}>
-                    Buy Now
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
+          <h2 className="jh-display">60+ flavors, all made here</h2>
+          <p>Classics, bakery favorites, and seasonal surprises, packed by the pint, quart, or half gallon.</p>
+          <a className="jh-button" href={prepackagedHref}>
+            Explore the Flavors
+          </a>
         </div>
       </section>
 
-      <section className="content-block">
+      <section className="jh-row" id="featured">
         <div className="section">
-          <div className="section-title">
-            <h2>Featured flavors customers can take home today.</h2>
-            <p>
-              Build urgency with recognizable, craveable flavors and quick paths into the
-              order flow.
-            </p>
+          <div className="jh-row-head">
+            <h2 className="jh-display">Ice cream for every occasion</h2>
+            <a className="jh-button" href="/order">
+              Shop Now
+            </a>
           </div>
-
-          <div className="flavor-highlight-grid">
-            {flavorHighlights.map((item) => (
-              <article className="flavor-highlight-card" key={item.name}>
-                <img className="flavor-highlight-image" src={item.image} alt={item.name} />
-                <div className="flavor-highlight-copy">
-                  <h3>{item.name}</h3>
-                  <a className="button button-secondary" href="/order">
-                    Order This Flavor
-                  </a>
-                </div>
+          <Carousel label="Products">
+            {occasionProducts.map((product) => (
+              <article className="jh-product" role="listitem" key={product.title}>
+                <a className={`jh-product-tile${product.photo ? ' jh-product-tile-photo' : ''}`} href={product.href}>
+                  <img loading="lazy" decoding="async" src={product.image} alt="" />
+                  <span className="jh-plus" aria-hidden="true">+</span>
+                </a>
+                <h3>
+                  <a href={product.href}>{product.title}</a>
+                </h3>
+                <p>{product.copy}</p>
+                <span className="jh-price">{product.price}</span>
               </article>
             ))}
+          </Carousel>
+        </div>
+      </section>
+
+      <section className="jh-row jh-row-tinted">
+        <div className="section">
+          <div className="jh-row-head">
+            <h2 className="jh-display">Crowd favorites</h2>
+            <a className="jh-button" href={prepackagedHref}>
+              Shop All Flavors
+            </a>
           </div>
+          <Carousel label="Flavors" autoPlay>
+            {flavorHighlights.map((flavor) => (
+              <article className="jh-product jh-flavor" role="listitem" key={flavor.name}>
+                <a className={`jh-product-tile jh-tone-${flavor.tone}`} href={prepackagedHref}>
+                  <img loading="lazy" decoding="async" src={flavor.image} alt="" />
+                  <span className="jh-plus" aria-hidden="true">+</span>
+                </a>
+                <h3>
+                  <a href={prepackagedHref}>{flavor.name}</a>
+                </h3>
+                <p>{flavor.copy}</p>
+              </article>
+            ))}
+          </Carousel>
         </div>
       </section>
 
       {exploreSections.map((section, index) => (
         <section
           key={section.id}
-          className={`content-block home-explore-block${index % 2 === 1 ? ' home-explore-block-alt' : ''}`}
+          className={`jh-split${index % 2 === 1 ? ' jh-split-reverse' : ''}`}
           id={section.id}
         >
-          <div className="section">
-            <div className="home-explore-layout">
-              <div className="home-explore-copy">
-                <span className="eyebrow">{section.label}</span>
-                <h2>{section.title}</h2>
-                <p>{section.copy}</p>
-                <div className="feature-pills">
-                  {section.highlights.map((highlight) => (
-                    <span key={highlight}>{highlight}</span>
-                  ))}
-                </div>
-                <div className="hero-actions">
-                  <a className="button button-primary" href={section.ctaHref}>
-                    {section.ctaLabel}
-                  </a>
-                  <a className="button button-secondary" href={section.secondaryHref}>
-                    {section.secondaryLabel}
-                  </a>
-                </div>
-              </div>
-
-              <article className="sales-card home-explore-card">
-                <img className="sales-image" src={section.image} alt={section.label} />
-                <div className="sales-copy">
-                  <h3>{section.label}</h3>
-                  <p>{section.copy}</p>
-                  <a className="button button-secondary" href={section.ctaHref}>
-                    Jump In
-                  </a>
-                </div>
-              </article>
+          <a className="jh-split-media" href={section.ctaHref} tabIndex={-1} aria-hidden="true">
+            <img loading="lazy" decoding="async" src={section.image} alt="" />
+          </a>
+          <div className="jh-split-copy">
+            <span className="jh-eyebrow">{section.label}</span>
+            <h2 className="jh-display">{section.title}</h2>
+            <p>{section.copy}</p>
+            <div className="jh-actions">
+              <a className="jh-button" href={section.ctaHref}>
+                {section.ctaLabel}
+              </a>
+              <a className="jh-text-link" href={section.secondaryHref}>
+                {section.secondaryLabel}
+              </a>
             </div>
           </div>
         </section>
       ))}
 
-      <section className="content-block">
-        <div className="section promo-band">
-          <div>
-            <span className="promo-label">Fastest Conversion Path</span>
-            <h2>Ready to order?</h2>
-            <p>Go straight to take-home pints, custom cakes, and party packs.</p>
+      <section className="jh-perks">
+        <div className="section">
+          <h2 className="jh-display">Fresh from the creamery to your freezer</h2>
+          <div className="jh-perk-grid">
+            {perks.map((perk) => (
+              <div className="jh-perk" key={perk.title}>
+                <svg viewBox="0 0 40 40" aria-hidden="true">
+                  {perk.icon}
+                </svg>
+                <h3>{perk.title}</h3>
+                <p>{perk.copy}</p>
+              </div>
+            ))}
           </div>
-          <div className="promo-actions">
-            <a className="button button-primary" href="/order">
+          <div className="jh-actions jh-actions-center">
+            <a className="jh-button" href="/order">
               Start Order
             </a>
-            <a className="button button-secondary" href="/order#delivery">
-              Delivery Partners
+            <a className="jh-text-link" href={prepackagedHref}>
+              Explore All Flavors
             </a>
           </div>
         </div>

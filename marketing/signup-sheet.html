@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Steel Barrel Creamery Signup Sheet</title>
+<style>
+  @page { size: letter; margin: 0.5in; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; }
+  body {
+    width: 7.5in; height: 10in;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: #073a50;
+    display: flex; flex-direction: column;
+  }
+  header { text-align: center; }
+  .brand { font-family: Georgia, serif; font-weight: 700; font-size: 34pt; letter-spacing: -1px; line-height: 1; }
+  .brand-sub { font-size: 10pt; font-weight: 700; letter-spacing: 0.42em; margin-top: 4pt; color: #3b6f86; }
+  h1 { font-size: 20pt; margin: 16pt 0 4pt; letter-spacing: 0.02em; }
+  .lede { margin: 0 0 10pt; font-size: 10.5pt; color: #355a6b; }
+  .deal {
+    margin: 0 0 12pt; padding: 8pt 12pt; border: 2px dashed #e0614a; border-radius: 8pt;
+    background: #fff4f1; text-align: center;
+  }
+  .deal-title { font-size: 14pt; font-weight: 800; color: #b8402b; margin: 0 0 2pt; }
+  .deal-note { font-size: 9.5pt; margin: 0; color: #355a6b; }
+  table { width: 100%; border-collapse: collapse; flex: 1; }
+  th {
+    text-align: left; font-size: 9.5pt; letter-spacing: 0.14em; text-transform: uppercase;
+    background: #073a50; color: #fff; padding: 7pt 8pt;
+  }
+  td { border-bottom: 1px solid #9fb8c4; height: 25pt; }
+  td + td, th + th { border-left: 1px solid #c9d9e0; }
+  th + th { border-left-color: #2c5d72; }
+  .consent { font-size: 7.5pt; color: #4d6b78; margin: 8pt 0 0; line-height: 1.35; }
+  footer {
+    display: flex; align-items: center; justify-content: center; gap: 18pt;
+    margin-top: 12pt; padding-top: 12pt; border-top: 2px solid #073a50;
+  }
+  footer img { width: 1.25in; height: 1.25in; image-rendering: pixelated; }
+  .ig-title { font-size: 14pt; font-weight: 700; margin: 0 0 4pt; }
+  .ig-handle { font-size: 13pt; margin: 0 0 4pt; }
+  .ig-note { font-size: 9.5pt; color: #355a6b; margin: 0; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">Steel Barrel</div>
+    <div class="brand-sub">CREAMERY</div>
+    <h1>Join Our Ice Cream List</h1>
+    <p class="lede">Be the first to hear about new flavors, holiday specials, and events.</p>
+    <div class="deal">
+      <p class="deal-title">Sign up today: free delivery for life + 10% off every order</p>
+      <p class="deal-note">Everyone who joins tonight gets a special discount code by email. Online ordering opens December 18 at steelbarrelcreamery.com.</p>
+    </div>
+  </header>
+  <table>
+    <colgroup><col style="width:32%"><col style="width:42%"><col style="width:26%"></colgroup>
+    <thead><tr><th>Name</th><th>Email</th><th>Phone Number</th></tr></thead>
+    <tbody>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+    </tbody>
+  </table>
+  <p class="consent">By writing down your email or phone number, you agree to receive emails and text messages from Steel Barrel Creamery about flavors, specials, and events. Message frequency varies. Message and data rates may apply. Reply STOP to opt out of texts or HELP for help. Unsubscribe from emails at any time.</p>
+  <footer>
+    <img src="instagram-qr.png" alt="QR code for Instagram @rivercity_creamery">
+    <div>
+      <p class="ig-title">Follow us on Instagram</p>
+      <p class="ig-handle">@rivercity_creamery</p>
+      <p class="ig-note">Scan with your phone camera for new flavors and behind-the-scenes treats.</p>
+    </div>
+  </footer>
+</body>
+</html>

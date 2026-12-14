@@ -1,19 +1,38 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import './App.css';
 import HomePage from './components/HomePage';
 import OrderPage from './components/OrderPage';
-import AboutPage from './components/AboutPage';
-import ScoopShopsPage from './components/ScoopShopsPage';
-import CheckoutPage from './components/CheckoutPage';
-import LoginPage from './components/LoginPage';
-import SignupPage from './components/SignupPage';
-import AccountPage from './components/AccountPage';
 import CartDrawer from './components/CartDrawer';
-import ResetPasswordPage from './components/ResetPasswordPage';
-import AdminLoginPage from './components/AdminLoginPage';
-import AdminDashboardPage from './components/AdminDashboardPage';
+import CartTotalBar from './components/CartTotalBar';
 import CakeBuilderDrawer from './components/CakeBuilderDrawer';
+import TakeHomeScoopsDrawer from './components/TakeHomeScoopsDrawer';
+import IceCreamBoxDrawer from './components/IceCreamBoxDrawer';
+import IceCreamSandwichesDrawer from './components/IceCreamSandwichesDrawer';
+import DrinksFloatsDrawer from './components/DrinksFloatsDrawer';
+import PartyBoxDrawer from './components/PartyBoxDrawer';
 import OrderSupportChat from './components/OrderSupportChat';
+
+// Pages other than home and order load on first visit; this also keeps Stripe
+// (imported by checkout) off the other pages.
+const AboutPage = lazy(() => import('./components/AboutPage'));
+const PrivacyPolicyPage = lazy(() => import('./components/LegalPages').then((module) => ({ default: module.PrivacyPolicyPage })));
+const TermsPage = lazy(() => import('./components/LegalPages').then((module) => ({ default: module.TermsPage })));
+const ScoopShopsPage = lazy(() => import('./components/ScoopShopsPage'));
+const CheckoutPage = lazy(() => import('./components/CheckoutPage'));
+const OrderCompletePage = lazy(() => import('./components/OrderCompletePage'));
+const CommunicationPreferences = lazy(() => import('./components/CommunicationPreferences'));
+const LoginPage = lazy(() => import('./components/LoginPage'));
+const SignupPage = lazy(() => import('./components/SignupPage'));
+const AccountPage = lazy(() => import('./components/AccountPage'));
+const ResetPasswordPage = lazy(() => import('./components/ResetPasswordPage'));
+const AdminLoginPage = lazy(() => import('./components/AdminLoginPage'));
+const AdminDashboardPage = lazy(() => import('./components/AdminDashboardPage'));
+const PartyOrdersPage = lazy(() => import('./components/PartyOrdersPage'));
+const LiveOrdersPage = lazy(() => import('./components/LiveOrdersPage'));
+const AdminSetupPage = lazy(() => import('./components/AdminSetupPage'));
+const PayPage = lazy(() => import('./components/PayPage'));
+const SchedulePage = lazy(() => import('./components/SchedulePage'));
+const SubscribePage = lazy(() => import('./components/SubscribePage'));
 
 function readCartCount() {
   try {
@@ -32,13 +51,88 @@ function readCart() {
   }
 }
 
+// Adds a product to the stored cart, or replaces the item being edited. An item
+// with the same cartId (same options) is merged by adding quantities.
+function addToStoredCart(product, cartId, editingItem) {
+  const cart = readCart();
+  const base = editingItem ? cart.filter((item) => item.cartId !== editingItem.cartId) : cart;
+  const quantity = editingItem ? editingItem.quantity : 1;
+  const existing = base.find((item) => item.cartId === cartId);
+  const nextCart = existing
+    ? base.map((item) => (item.cartId === cartId ? { ...item, quantity: item.quantity + quantity } : item))
+    : [...base, { ...product, cartId, quantity }];
+
+  localStorage.setItem('riverCityCart', JSON.stringify(nextCart));
+  window.dispatchEvent(new Event('river-city-cart-updated'));
+}
+
+function cakeCartId(cakeProduct) {
+  return `${cakeProduct.id}:${cakeProduct.cakeBuild.shape}:${cakeProduct.size}:${cakeProduct.cakeBuild.topLayer}:${cakeProduct.cakeBuild.middle}:${(cakeProduct.cakeBuild.additionalMiddleLayers || []).join('|')}:${cakeProduct.cakeBuild.bottomLayer}:${(cakeProduct.cakeBuild.sauces || []).join('|')}:${cakeProduct.cakeBuild.message}`;
+}
+
+function scoopsCartId(scoopsProduct) {
+  const scoopConfig = scoopsProduct.customizations?.takeHomeScoops || {};
+  return `${scoopsProduct.id}:${scoopConfig.scoopSize}:${scoopConfig.vessel}:${(scoopConfig.flavors || []).join('|')}:${(scoopConfig.sauces || []).join('|')}:${(scoopConfig.toppings || []).join('|')}:${scoopConfig.espressoShots || 0}:${scoopConfig.glutenFreeCookiesAndCream ? 'gluten-free' : 'standard'}`;
+}
+
+function boxCartId(boxProduct) {
+  const boxConfig = boxProduct.customizations?.iceCreamBox || {};
+  return `${boxProduct.id}:${boxConfig.boxType}:${boxConfig.flavor}:${boxConfig.topping}:${boxConfig.note || ''}`;
+}
+
+function sandwichesCartId(sandwichesProduct) {
+  const sandwichConfig = sandwichesProduct.customizations?.iceCreamSandwiches || {};
+  return `${sandwichesProduct.id}:${sandwichConfig.flavor}`;
+}
+
+function drinksFloatsCartId(drinksFloatsProduct) {
+  const config = drinksFloatsProduct.customizations?.drinksFloats || {};
+  return `${drinksFloatsProduct.id}:${config.category}:${config.option}`;
+}
+
+function partyBoxCartId(partyBoxProduct) {
+  const config = partyBoxProduct.customizations?.partyBox || {};
+  return `${partyBoxProduct.id}:${config.size}:${(config.flavors || []).join('|')}:${(config.sauces || []).join('|')}:${(config.toppings || []).join('|')}:${config.note || ''}`;
+}
+
 function App() {
-  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  const [pathname, setPathname] = useState(() => window.location.pathname.replace(/\/+$/, '') || '/');
+  const [completedOrder, setCompletedOrder] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [cakeBuilderOpen, setCakeBuilderOpen] = useState(false);
+  const [scoopsDrawerOpen, setScoopsDrawerOpen] = useState(false);
+  const [boxDrawerOpen, setBoxDrawerOpen] = useState(false);
+  const [sandwichesDrawerOpen, setSandwichesDrawerOpen] = useState(false);
+  const [drinksFloatsDrawerOpen, setDrinksFloatsDrawerOpen] = useState(false);
+  const [partyBoxDrawerOpen, setPartyBoxDrawerOpen] = useState(false);
   const [initialCakeShape, setInitialCakeShape] = useState('Round Cake');
   const [editingCake, setEditingCake] = useState(null);
+  const [editingScoops, setEditingScoops] = useState(null);
+  const [prefilledScoops, setPrefilledScoops] = useState(null);
+  const [editingBox, setEditingBox] = useState(null);
+  const [editingSandwiches, setEditingSandwiches] = useState(null);
+  const [editingDrinksFloats, setEditingDrinksFloats] = useState(null);
+  const [editingPartyBox, setEditingPartyBox] = useState(null);
   const [cartCount, setCartCount] = useState(() => readCartCount());
+
+  useEffect(() => {
+    const syncPath = () => {
+      setCompletedOrder(null);
+      setPathname(window.location.pathname.replace(/\/+$/, '') || '/');
+    };
+    window.addEventListener('popstate', syncPath);
+    return () => window.removeEventListener('popstate', syncPath);
+  }, []);
+
+  const showOrderComplete = (order) => {
+    setCompletedOrder(order);
+    setCartOpen(false);
+    setCartCount(0);
+    // Replace the paid checkout entry so Back does not reopen its payment form.
+    window.history.replaceState(null, '', `/order-complete?order=${encodeURIComponent(order._id)}`);
+    setPathname('/order-complete');
+    window.scrollTo(0, 0);
+  };
 
   useEffect(() => {
     const syncCartCount = () => setCartCount(readCartCount());
@@ -53,7 +147,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const drawerOpen = cartOpen || cakeBuilderOpen;
+    const drawerOpen = cartOpen || cakeBuilderOpen || scoopsDrawerOpen || boxDrawerOpen || sandwichesDrawerOpen || drinksFloatsDrawerOpen || partyBoxDrawerOpen;
     const previousOverflow = document.body.style.overflow;
 
     if (drawerOpen) {
@@ -63,50 +157,120 @@ function App() {
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [cakeBuilderOpen, cartOpen]);
+  }, [boxDrawerOpen, cakeBuilderOpen, cartOpen, drinksFloatsDrawerOpen, partyBoxDrawerOpen, scoopsDrawerOpen, sandwichesDrawerOpen]);
+
+  // Closes every drawer and the cart, and forgets any item being edited.
+  const closeAll = () => {
+    setCartOpen(false);
+    setCakeBuilderOpen(false);
+    setScoopsDrawerOpen(false);
+    setBoxDrawerOpen(false);
+    setSandwichesDrawerOpen(false);
+    setDrinksFloatsDrawerOpen(false);
+    setPartyBoxDrawerOpen(false);
+    setEditingCake(null);
+    setEditingScoops(null);
+    setPrefilledScoops(null);
+    setEditingBox(null);
+    setEditingSandwiches(null);
+    setEditingDrinksFloats(null);
+    setEditingPartyBox(null);
+  };
+
+  // Adding an item no longer pops the cart open (it got in the way when adding
+  // several things). The cart total bar flashes instead. Edits started from the
+  // cart go back to the cart.
+  const [addedFlash, setAddedFlash] = useState(0);
+  const flashAdded = () => {
+    setCartCount(readCartCount());
+    setAddedFlash(Date.now());
+  };
+  const showCartAfterAdd = (wasEditing = false) => {
+    if (wasEditing) {
+      setCartOpen(true);
+      setCartCount(readCartCount());
+      return;
+    }
+    flashAdded();
+  };
 
   const addCakeToCart = (cakeProduct) => {
-    const cart = readCart();
-    const cartId = `${cakeProduct.id}:${cakeProduct.cakeBuild.shape}:${cakeProduct.size}:${cakeProduct.cakeBuild.topLayer}:${cakeProduct.cakeBuild.middle}:${cakeProduct.cakeBuild.bottomLayer}:${cakeProduct.cakeBuild.message}`;
-    let nextCart;
-
-    if (editingCake) {
-      const replacementItem = {
-        ...cakeProduct,
-        cartId,
-        quantity: editingCake.quantity
-      };
-      const cartWithoutOriginal = cart.filter((item) => item.cartId !== editingCake.cartId);
-      const existing = cartWithoutOriginal.find((item) => item.cartId === cartId);
-
-      nextCart = existing
-        ? cartWithoutOriginal.map((item) =>
-            item.cartId === cartId ? { ...item, quantity: item.quantity + editingCake.quantity } : item
-          )
-        : [...cartWithoutOriginal, replacementItem];
-    } else {
-      const existing = cart.find((item) => item.cartId === cartId);
-      nextCart = existing
-        ? cart.map((item) => (item.cartId === cartId ? { ...item, quantity: item.quantity + 1 } : item))
-        : [...cart, { ...cakeProduct, cartId, quantity: 1 }];
-    }
-
-    localStorage.setItem('riverCityCart', JSON.stringify(nextCart));
-    window.dispatchEvent(new Event('river-city-cart-updated'));
+    const wasEditing = Boolean(editingCake);
+    addToStoredCart(cakeProduct, cakeCartId(cakeProduct), editingCake);
     setEditingCake(null);
     setCakeBuilderOpen(false);
-    setCartOpen(true);
-    setCartCount(readCartCount());
+    showCartAfterAdd(wasEditing);
+  };
+
+  const addScoopsToCart = (scoopsProduct) => {
+    const wasEditing = Boolean(editingScoops);
+    addToStoredCart(scoopsProduct, scoopsCartId(scoopsProduct), editingScoops);
+    setEditingScoops(null);
+    setPrefilledScoops(null);
+    setScoopsDrawerOpen(false);
+    showCartAfterAdd(wasEditing);
+  };
+
+  const addBoxToCart = (boxProduct) => {
+    const wasEditing = Boolean(editingBox);
+    addToStoredCart(boxProduct, boxCartId(boxProduct), editingBox);
+    setEditingBox(null);
+    setBoxDrawerOpen(false);
+    showCartAfterAdd(wasEditing);
+  };
+
+  const addSandwichesToCart = (sandwichesProduct) => {
+    const wasEditing = Boolean(editingSandwiches);
+    addToStoredCart(sandwichesProduct, sandwichesCartId(sandwichesProduct), editingSandwiches);
+    setEditingSandwiches(null);
+    setSandwichesDrawerOpen(false);
+    showCartAfterAdd(wasEditing);
+  };
+
+  const addDrinksFloatsToCart = (drinksFloatsProduct) => {
+    const wasEditing = Boolean(editingDrinksFloats);
+    addToStoredCart(drinksFloatsProduct, drinksFloatsCartId(drinksFloatsProduct), editingDrinksFloats);
+    setEditingDrinksFloats(null);
+    setDrinksFloatsDrawerOpen(false);
+    showCartAfterAdd(wasEditing);
+  };
+
+  const addPartyBoxToCart = (partyBoxProduct) => {
+    const wasEditing = Boolean(editingPartyBox);
+    addToStoredCart(partyBoxProduct, partyBoxCartId(partyBoxProduct), editingPartyBox);
+    setEditingPartyBox(null);
+    setPartyBoxDrawerOpen(false);
+    showCartAfterAdd(wasEditing);
   };
 
   const sharedPageProps = useMemo(
     () => ({
-      openCart: () => setCartOpen(true),
+      openCart: () => {
+        closeAll();
+        setCartOpen(true);
+      },
+      onItemAdded: flashAdded,
       openCakeBuilder: (shape = 'Round Cake') => {
-        setEditingCake(null);
+        closeAll();
         setInitialCakeShape(shape);
         setCakeBuilderOpen(true);
-        setCartOpen(true);
+      },
+      openTakeHomeScoopsBuilder: (presetScoops = null) => {
+        closeAll();
+        setPrefilledScoops(presetScoops);
+        setScoopsDrawerOpen(true);
+      },
+      openIceCreamSandwichesBuilder: () => {
+        closeAll();
+        setSandwichesDrawerOpen(true);
+      },
+      openDrinksFloatsBuilder: () => {
+        closeAll();
+        setDrinksFloatsDrawerOpen(true);
+      },
+      openPartyBoxBuilder: () => {
+        closeAll();
+        setPartyBoxDrawerOpen(true);
       },
       cartCount
     }),
@@ -118,9 +282,21 @@ function App() {
   if (pathname === '/order') {
     page = <OrderPage {...sharedPageProps} />;
   } else if (pathname === '/checkout') {
-    page = <CheckoutPage />;
+    page = <CheckoutPage onOrderComplete={showOrderComplete} />;
+  } else if (pathname === '/communication-preferences') {
+    page = <main className="account-hero"><div className="section"><CommunicationPreferences standalone /></div></main>;
+  } else if (pathname === '/live-orders') {
+    page = <LiveOrdersPage />;
+  } else if (pathname === '/party-orders') {
+    page = <PartyOrdersPage />;
+  } else if (pathname === '/order-complete') {
+    page = <OrderCompletePage order={completedOrder} />;
   } else if (pathname === '/scoop-shops') {
     page = <ScoopShopsPage {...sharedPageProps} />;
+  } else if (pathname === '/privacy' || pathname === '/privacy-policy') {
+    page = <PrivacyPolicyPage {...sharedPageProps} />;
+  } else if (pathname === '/terms' || pathname === '/terms-and-conditions') {
+    page = <TermsPage {...sharedPageProps} />;
   } else if (pathname === '/about') {
     page = <AboutPage {...sharedPageProps} />;
   } else if (pathname === '/login') {
@@ -135,20 +311,24 @@ function App() {
     page = <AdminLoginPage />;
   } else if (pathname === '/admin') {
     page = <AdminDashboardPage />;
+  } else if (pathname === '/admin/setup') {
+    page = <AdminSetupPage />;
+  } else if (pathname.startsWith('/pay/')) {
+    page = <PayPage {...sharedPageProps} token={decodeURIComponent(pathname.slice(5))} />;
+  } else if (pathname.startsWith('/subscribe/')) {
+    page = <SubscribePage {...sharedPageProps} token={decodeURIComponent(pathname.slice(11))} />;
+  } else if (pathname.startsWith('/schedule/')) {
+    page = <SchedulePage {...sharedPageProps} token={decodeURIComponent(pathname.slice(10))} />;
   }
 
   return (
     <div className="site-shell">
-      {page}
-      {cartOpen || cakeBuilderOpen ? (
+      <Suspense fallback={<main className="section page-loading" aria-busy="true" />}>{page}</Suspense>
+      {cartOpen || cakeBuilderOpen || scoopsDrawerOpen || boxDrawerOpen || sandwichesDrawerOpen || drinksFloatsDrawerOpen || partyBoxDrawerOpen ? (
         <button
           type="button"
           className="cart-backdrop"
-          onClick={() => {
-            setCartOpen(false);
-            setEditingCake(null);
-            setCakeBuilderOpen(false);
-          }}
+          onClick={closeAll}
           aria-label="Close cart and drawers"
         />
       ) : null}
@@ -163,16 +343,162 @@ function App() {
         initialShape={initialCakeShape}
         initialCake={editingCake}
       />
-      <OrderSupportChat />
+      <TakeHomeScoopsDrawer
+        open={scoopsDrawerOpen}
+        withCart={cartOpen}
+        onClose={() => {
+          setEditingScoops(null);
+          setPrefilledScoops(null);
+          setScoopsDrawerOpen(false);
+        }}
+        onAddScoops={addScoopsToCart}
+        initialScoops={editingScoops || prefilledScoops}
+      />
+      <IceCreamBoxDrawer
+        open={boxDrawerOpen}
+        withCart={cartOpen}
+        onClose={() => {
+          setEditingBox(null);
+          setBoxDrawerOpen(false);
+        }}
+        onAddBox={addBoxToCart}
+        initialBox={editingBox}
+      />
+      <IceCreamSandwichesDrawer
+        open={sandwichesDrawerOpen}
+        withCart={cartOpen}
+        onClose={() => {
+          setEditingSandwiches(null);
+          setSandwichesDrawerOpen(false);
+        }}
+        onAddSandwiches={addSandwichesToCart}
+        initialSandwiches={editingSandwiches}
+      />
+      <DrinksFloatsDrawer
+        open={drinksFloatsDrawerOpen}
+        withCart={cartOpen}
+        onClose={() => {
+          setEditingDrinksFloats(null);
+          setDrinksFloatsDrawerOpen(false);
+        }}
+        onAddDrinksFloats={addDrinksFloatsToCart}
+        initialItem={editingDrinksFloats}
+      />
+      <PartyBoxDrawer
+        open={partyBoxDrawerOpen}
+        withCart={cartOpen}
+        onClose={() => {
+          setEditingPartyBox(null);
+          setPartyBoxDrawerOpen(false);
+        }}
+        onAddPartyBox={addPartyBoxToCart}
+        initialPartyBox={editingPartyBox}
+      />
+      {!cartOpen && !['/checkout', '/order-complete', '/party-orders', '/live-orders'].includes(pathname) && !pathname.startsWith('/admin') && !pathname.startsWith('/staff') ? (
+        <CartTotalBar
+          flashKey={addedFlash}
+          hidden={cakeBuilderOpen || scoopsDrawerOpen || boxDrawerOpen || sandwichesDrawerOpen || drinksFloatsDrawerOpen || partyBoxDrawerOpen}
+          onOpen={() => {
+            closeAll();
+            setCartOpen(true);
+          }}
+        />
+      ) : null}
+      {/* Customer help chat: not on the back office or other staff pages. */}
+      {!pathname.startsWith('/admin') && !pathname.startsWith('/staff') && !['/live-orders', '/party-orders'].includes(pathname) ? (
+        <OrderSupportChat hidden={cartOpen || cakeBuilderOpen || scoopsDrawerOpen || boxDrawerOpen || sandwichesDrawerOpen || drinksFloatsDrawerOpen || partyBoxDrawerOpen} />
+      ) : null}
       <CartDrawer
         open={cartOpen}
-        withCakeBuilder={cakeBuilderOpen}
+        withCakeBuilder={cakeBuilderOpen || scoopsDrawerOpen || boxDrawerOpen || sandwichesDrawerOpen || drinksFloatsDrawerOpen || partyBoxDrawerOpen}
         onClose={() => setCartOpen(false)}
-        onEditCake={(item) => {
-          setEditingCake(item);
-          setInitialCakeShape(item.cakeBuild?.shape || 'Round Cake');
-          setCakeBuilderOpen(true);
-          setCartOpen(true);
+        onEditItem={(item) => {
+          if (item.id === 'ice-cream-cake') {
+            setEditingCake(item);
+            setEditingScoops(null);
+            setEditingBox(null);
+            setScoopsDrawerOpen(false);
+            setBoxDrawerOpen(false);
+            setInitialCakeShape(item.cakeBuild?.shape || 'Round Cake');
+            setCartOpen(false);
+            setCakeBuilderOpen(true);
+            return;
+          }
+
+          if (item.id === 'take-home-scoops') {
+            setEditingScoops(item);
+            setPrefilledScoops(null);
+            setEditingCake(null);
+            setEditingBox(null);
+            setCakeBuilderOpen(false);
+            setBoxDrawerOpen(false);
+            setCartOpen(false);
+            setScoopsDrawerOpen(true);
+            return;
+          }
+
+          if (item.id === 'ice-cream-sandwiches') {
+            setEditingSandwiches(item);
+            setEditingCake(null);
+            setEditingScoops(null);
+            setEditingBox(null);
+            setCakeBuilderOpen(false);
+            setScoopsDrawerOpen(false);
+            setBoxDrawerOpen(false);
+            setCartOpen(false);
+            setSandwichesDrawerOpen(true);
+            return;
+          }
+
+          if (item.id === 'ice-cream-boxes') {
+            setEditingBox(item);
+            setEditingCake(null);
+            setEditingScoops(null);
+            setEditingSandwiches(null);
+            setEditingDrinksFloats(null);
+            setEditingPartyBox(null);
+            setCakeBuilderOpen(false);
+            setScoopsDrawerOpen(false);
+            setDrinksFloatsDrawerOpen(false);
+            setPartyBoxDrawerOpen(false);
+            setCartOpen(false);
+            setBoxDrawerOpen(true);
+            return;
+          }
+
+          if (item.id === 'drinks-floats') {
+            setEditingDrinksFloats(item);
+            setEditingCake(null);
+            setEditingScoops(null);
+            setPrefilledScoops(null);
+            setEditingBox(null);
+            setEditingSandwiches(null);
+            setCakeBuilderOpen(false);
+            setScoopsDrawerOpen(false);
+            setBoxDrawerOpen(false);
+            setSandwichesDrawerOpen(false);
+            setPartyBoxDrawerOpen(false);
+            setCartOpen(false);
+            setDrinksFloatsDrawerOpen(true);
+            return;
+          }
+
+          if (item.id === 'party-box') {
+            setEditingPartyBox(item);
+            setEditingCake(null);
+            setEditingScoops(null);
+            setPrefilledScoops(null);
+            setEditingBox(null);
+            setEditingSandwiches(null);
+            setEditingDrinksFloats(null);
+            setCakeBuilderOpen(false);
+            setScoopsDrawerOpen(false);
+            setBoxDrawerOpen(false);
+            setSandwichesDrawerOpen(false);
+            setDrinksFloatsDrawerOpen(false);
+            setCartOpen(false);
+            setPartyBoxDrawerOpen(true);
+          }
         }}
       />
     </div>

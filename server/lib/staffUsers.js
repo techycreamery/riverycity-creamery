@@ -1,0 +1,136 @@
+const auth = require('./auth');
+const store = require('./store');
+
+// Back-office users. Roles:
+//   owner   - everything, including adding and removing users
+//   manager - everything except users
+//   staff   - orders, chats, tasks and messages
+const ROLES = ['owner', 'manager', 'staff'];
+const users = store.collection('staff_users');
+
+const TOKEN_SECRET = () => process.env.ADMIN_TOKEN_SECRET || 'river-city-admin-secret';
+const SESSION_DAYS = 7;
+const INVITE_DAYS = 7;
+
+// The login in server/.env still works as an owner, so you can never be locked out.
+const ENV_OWNER_ID = 'env-owner';
+function envOwner() {
+  return {
+    _id: ENV_OWNER_ID,
+    email: auth.normalizeEmail(process.env.ADMIN_EMAIL || 'admin@rivercitycreamery.local'),
+    name: 'Owner (server login)',
+    role: 'owner',
+    active: true
+  };
+}
+
+function publicUser(user) {
+  if (!user) return null;
+  const { passwordHash, inviteTokenHash, ...rest } = user;
+  return { ...rest, hasPassword: Boolean(passwordHash), invitePending: Boolean(inviteTokenHash) && !passwordHash };
+}
+
+function sessionFor(user) {
+  const token = auth.sign(
+    { sub: user._id, email: user.email, role: user.role, kind: 'staff', issuedAt: Date.now(), expiresAt: Date.now() + SESSION_DAYS * 86400000 },
+    TOKEN_SECRET()
+  );
+  return { token, admin: { id: user._id, email: user.email, name: user.name, role: user.role } };
+}
+
+async function login(email, password) {
+  const normalized = auth.normalizeEmail(email);
+  const owner = envOwner();
+  if (normalized === owner.email && String(password || '') === String(process.env.ADMIN_PASSWORD || 'admin123')) {
+    return sessionFor(owner);
+  }
+  const user = await users.findOne({ email: normalized });
+  if (!user || !user.active || !auth.checkPassword(password, user.passwordHash)) return null;
+  await users.update(user._id, { lastLoginAt: new Date().toISOString() });
+  return sessionFor(user);
+}
+
+async function fromToken(token) {
+  const payload = auth.verify(token, TOKEN_SECRET());
+  if (!payload || payload.kind !== 'staff') return null;
+  if (payload.sub === ENV_OWNER_ID) {
+    const owner = envOwner();
+    return payload.email === owner.email ? owner : null;
+  }
+  const user = await users.get(payload.sub);
+  return user && user.active ? user : null;
+}
+
+async function list() {
+  const all = await users.list();
+  return all.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map(publicUser);
+}
+
+async function invite({ email, name, role }) {
+  const normalized = auth.normalizeEmail(email);
+  if (!auth.looksLikeEmail(normalized)) throw new Error('Enter a valid email address.');
+  if (!ROLES.includes(role)) throw new Error('Choose a role.');
+  if (normalized === envOwner().email) throw new Error('That email is the server login. Use a different email.');
+  if (await users.findOne({ email: normalized })) throw new Error('There is already a user with that email.');
+  const token = auth.newToken();
+  const user = await users.insert({
+    email: normalized,
+    name: String(name || '').trim() || normalized,
+    role,
+    active: true,
+    inviteTokenHash: auth.sha256(token),
+    inviteExpiresAt: new Date(Date.now() + INVITE_DAYS * 86400000).toISOString()
+  });
+  return { user: publicUser(user), token };
+}
+
+// A fresh one-time link to set (or reset) a user's password.
+async function newSetupLink(id) {
+  const user = await users.get(id);
+  if (!user) throw new Error('User not found.');
+  const token = auth.newToken();
+  await users.update(id, { inviteTokenHash: auth.sha256(token), inviteExpiresAt: new Date(Date.now() + INVITE_DAYS * 86400000).toISOString() });
+  return { user: publicUser(user), token };
+}
+
+async function findByInvite(token) {
+  if (!token) return null;
+  const user = await users.findOne({ inviteTokenHash: auth.sha256(token) });
+  if (!user || !user.active || new Date(user.inviteExpiresAt) < new Date()) return null;
+  return user;
+}
+
+async function finishSetup(token, password) {
+  const user = await findByInvite(token);
+  if (!user) throw new Error('This link has expired or was already used. Ask the owner for a new one.');
+  const problem = auth.passwordProblem(password);
+  if (problem) throw new Error(problem);
+  const updated = await users.update(user._id, {
+    passwordHash: auth.hashPassword(password),
+    inviteTokenHash: null,
+    inviteExpiresAt: null,
+    lastLoginAt: new Date().toISOString()
+  });
+  return sessionFor(updated);
+}
+
+async function owners() {
+  return (await users.list({ role: 'owner' })).filter((user) => user.active);
+}
+
+async function updateUser(id, changes, actingUser) {
+  const user = await users.get(id);
+  if (!user) throw new Error('User not found.');
+  const patch = {};
+  if (changes.name !== undefined) patch.name = String(changes.name).trim() || user.name;
+  if (changes.role !== undefined) {
+    if (!ROLES.includes(changes.role)) throw new Error('Choose a role.');
+    patch.role = changes.role;
+  }
+  if (changes.active !== undefined) patch.active = Boolean(changes.active);
+  const losingOwner = user.role === 'owner' && user.active && (patch.active === false || (patch.role && patch.role !== 'owner'));
+  if (losingOwner && actingUser && actingUser._id === user._id) throw new Error("You can't remove your own owner access.");
+  return publicUser(await users.update(id, patch));
+}
+
+module.exports = { ROLES, login, fromToken, list, invite, newSetupLink, findByInvite, finishSetup, updateUser, owners, publicUser, ENV_OWNER_ID, users };

@@ -1,57 +1,84 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import ccImage from '../assets/cc.png';
-import cookiesCreamImage from '../assets/cookes_cream_top_order.jpg';
-import chocolateTopImage from '../assets/chocolate_top_home.jpg';
-import strawberryTopImage from '../assets/strawberry_top.jpg';
-import lemonTopImage from '../assets/lemon_top_home.jpg';
-import coconutTopImage from '../assets/coconut_top_home.jpg';
-import cottonCandyTopImage from '../assets/cotton_candy_top_home.jpg';
-import mintChocolateHoverImage from '../assets/mint_chocolate_top.PNG';
-import bubblegumImage from '../assets/bubblegum.png';
-import honeycombImage from '../assets/honeycomb.PNG';
-import oatmealRaisinImage from '../assets/oatmeal_raisin.png';
+import iceCreamSandwichesImage from '../assets/ice_cream_sandwiches.jpg';
+import waffleConesImage from '../assets/waffle_cones.jpg';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+// Generic Steel Barrel tub, for flavors without their own photo.
+import ccImage from '../assets/containers/sweet_cream_vanilla.png';
+import cookiesCreamImage from '../assets/cookes_cream_top.jpg';
+import chocolateTopImage from '../assets/chocolate_top.jpg';
+import strawberryHeartsImage from '../assets/strawberry_hearts.jpg';
+import toastedMarshmallowImage from '../assets/toasted_marshmallow.jpg';
+import rockyRoadImage from '../assets/rocky_road.jpg';
+import candyCaneImage from '../assets/candy_cane.jpg';
+import hollySprig from '../assets/illustrations/holly_sprig.svg';
+import strawberryRhubarbImage from '../assets/strawberry_rhubarb.jpg';
+import lemonTopImage from '../assets/lemon_top_1.jpg';
+import coconutTopImage from '../assets/coconut_top.jpg';
+import cottonCandyTopImage from '../assets/cotton_candy_top.jpg';
+import mintChocolateHoverImage from '../assets/mint_chocolate_top.jpg';
+import bubblegumImage from '../assets/bubblegum.jpg';
+import applePieImage from '../assets/apple_pie.jpg';
+import bananaCreamPieImage from '../assets/banana_cream_pie.jpg';
+import butterscotchCremeBruleeImage from '../assets/butterscotch_creme_brulee.jpg';
+import butterPecanImage from '../assets/butter_pecan.jpg';
+import cardamomImage from '../assets/cardamom.jpg';
+import carrotCakeImage from '../assets/carrot_cake.jpg';
+import cherryImage from '../assets/cherry.jpg';
+import cheeseCakeImage from '../assets/cheesecake.jpg';
+import chocolateChocolatePotatoChipImage from '../assets/chocolate_chocolate_potato_chip.jpg';
+import chocolateChipImage from '../assets/chocolate_chip.jpg';
+import chocolateChipCookieDoughImage from '../assets/chocolate_chip_cookie_dough.jpg';
+import chocolateGrahamCrackerPretzelImage from '../assets/chocolate_graham_cracker_pretzel.jpg';
+import chocolateRaspberryImage from '../assets/chocolate_raspberry.jpg';
+import coffeeImage from '../assets/coffee.jpg';
+import creamsicleImage from '../assets/creamsicle.jpg';
+import donutImage from '../assets/donut.jpg';
+import dulceDeLecheImage from '../assets/dulce_de_leche.jpg';
+import frenchVanillaImage from '../assets/french_vanilla.jpg';
+import funfettiCakeImage from '../assets/funfetti_cake.jpg';
+import fruitPunchImage from '../assets/fruit_punch.jpg';
+import hazelnutImage from '../assets/hazelnut.jpg';
+import honeycombImage from '../assets/honeycomb.jpg';
+import keyLimePieImage from '../assets/key_lime_pie.jpg';
+import mangoLimeImage from '../assets/mango_lime.jpg';
+import mapleCandiedBaconImage from '../assets/maple_candied_bacon.jpg';
+import matchaImage from '../assets/matcha.jpg';
+import mixedBerryImage from '../assets/mixed_berry.jpg';
+import mooseTracksImage from '../assets/moose_tracks.jpg';
+import oatmealRaisinImage from '../assets/oatmeal_raisin.jpg';
+import peachesCreamImage from '../assets/peaches_cream.jpg';
+import peanutButterCupImage from '../assets/peanut_butter_cup.jpg';
+import peanutButterCookieImage from '../assets/peanut_butter_cookie.jpg';
+import pistachioImage from '../assets/pistachio.jpg';
+import pumpkinSpiceImage from '../assets/pumpkin_spice.jpg';
+import rootbeerImage from '../assets/rootbeer.jpg';
+import ricottaFigImage from '../assets/ricotta_fig.jpg';
+import saltedCaramelImage from '../assets/salted_caramel.jpg';
+import seaSaltImage from '../assets/sea_salt_top.jpg';
+import shortbreadImage from '../assets/shortbread.jpg';
+import snickerdoodleImage from '../assets/snickerdoodle.jpg';
 import sweetCreamVanillaImage from '../assets/sweet_cream_vanilla.png';
-import whiteChocolateMacadamiaImage from '../assets/white_chocolate_macadamia.png';
+import sweetCornImage from '../assets/sweet_corn.jpg';
+import tresLechesImage from '../assets/tres_leches.jpg';
+import turtleImage from '../assets/turtle.jpg';
+import whiteChocolateMacadamiaImage from '../assets/white_chocolate_macadamia.jpg';
 import pintIcon from '../assets/pint_icon.png';
 import quartIcon from '../assets/quart_icon.png';
 import halfGallonIcon from '../assets/half_gallon_icon.png';
 import roundCakeIcon from '../assets/round_cake_icon.png';
 import sheetCakeIcon from '../assets/sheet_cake_icon.png';
-
-const takeHomeFlavors = [
-  { name: 'Sweet Cream Vanilla', badge: 'Classic', imageClass: 'flavor-image-sweet-cream' },
-  { name: 'French Vanilla', badge: 'Classic', imageClass: 'flavor-image-french-vanilla' },
-  { name: 'Chocolate', badge: 'Classic', imageClass: 'flavor-image-chocolate' },
-  { name: 'Strawberry', badge: 'Classic', imageClass: 'flavor-image-strawberry' },
-  { name: 'Funfetti Cake', badge: 'Bakery Favorite', imageClass: 'flavor-image-funfetti-cake' },
-  { name: 'Oatmeal Raisin', badge: 'Bakery Favorite', imageClass: 'flavor-image-oatmeal-raisin' },
-  { name: 'Lemon', badge: 'Bright Favorite', imageClass: 'flavor-image-lemon' },
-  { name: 'Cotton Candy', badge: 'Kids Favorite', imageClass: 'flavor-image-cotton-candy' },
-  { name: 'Peanut Butter Cup', badge: 'Candy Favorite', imageClass: 'flavor-image-peanut-butter-cup' },
-  { name: 'Pistachio', badge: 'Nutty Favorite', imageClass: 'flavor-image-pistachio' },
-  { name: 'Butter Pecan', badge: 'Classic', imageClass: 'flavor-image-butter-pecan' },
-  { name: 'Creamcicle', badge: 'Citrus Favorite', imageClass: 'flavor-image-creamcicle' },
-  { name: 'Coconut', badge: 'Bright Favorite', imageClass: 'flavor-image-coconut' },
-  { name: 'Cardamom', badge: 'House Favorite', imageClass: 'flavor-image-cardamom' },
-  { name: 'Honeycomb', badge: 'House Favorite', imageClass: 'flavor-image-honeycomb' },
-  { name: 'Huckleberry', badge: 'Montana Favorite', imageClass: 'flavor-image-huckleberry' },
-  { name: 'Bubblegum', badge: 'Kids Favorite', imageClass: 'flavor-image-bubblegum' },
-  { name: 'Coffee', badge: 'Cafe Favorite', imageClass: 'flavor-image-coffee' },
-  { name: 'Cookies and Cream', badge: 'Crowd Favorite', imageClass: 'flavor-image-cookies-cream' },
-  { name: 'Cookie Dough', badge: 'Crowd Favorite', imageClass: 'flavor-image-cookie-dough' },
-  { name: 'Cherry', badge: 'Fruit Favorite', imageClass: 'flavor-image-cherry' },
-  { name: 'Mint Chocolate Chip', badge: 'Classic', imageClass: 'flavor-image-mint-chocolate-chip' },
-  { name: 'White Chocolate-Macadamia', badge: 'Bakery Favorite', imageClass: 'flavor-image-white-chocolate-macadamia' },
-  { name: 'Rocky Road', badge: 'Classic', imageClass: 'flavor-image-rocky-road' },
-  { name: 'Moose Tracks', badge: 'Crowd Favorite', imageClass: 'flavor-image-moose-tracks' },
-  { name: 'Pup Trax', badge: 'Pet Flavor', imageClass: 'flavor-image-pup-trax' },
-  { name: 'Kit Trax', badge: 'Pet Flavor', imageClass: 'flavor-image-kit-trax' }
-];
+import { takeHomeFlavors } from './flavorCatalog';
+import pupTraxIllustration from '../assets/illustrations/pup_trax.svg';
+import kitTraxIllustration from '../assets/illustrations/kit_trax.svg';
+import { getContainerImage } from './containerImages';
+import cakeIllustration from '../assets/illustrations/ice_cream_cake.svg';
+import partyBoxIllustration from '../assets/illustrations/party_in_a_box.svg';
+import { isHiddenOrderFilter, isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
+import { HOLIDAY_FILTER, SEASONAL_FILTER, getSeasonalTags, isHolidaySeason } from './seasonal';
 
 const takeHomeSizes = [
-  { name: 'Pint', price: 10, icon: pintIcon },
-  { name: 'Quart', price: 18, icon: quartIcon },
-  { name: 'Half Gallon', price: 30, icon: halfGallonIcon }
+  { name: 'Pint', price: 7.95, icon: pintIcon },
+  { name: 'Quart', price: 11.95, icon: quartIcon },
+  { name: 'Half Gallon', price: 17.95, icon: halfGallonIcon }
 ];
 
 const cakeBasePrice = 28.95;
@@ -60,6 +87,32 @@ const cakeShapeOptions = [
   { name: 'Round Cake', icon: roundCakeIcon },
   { name: 'Sheet Cake', icon: sheetCakeIcon }
 ];
+
+// Must match FIXED_PRICES['ice-cream-sandwiches'] in server/lib/pricing.js.
+const sandwichPackPrice = 12.95;
+
+const sandwichFlavorOptions = [
+  'Vanilla',
+  'Chocolate',
+  'Vanilla and Chocolate',
+  'Strawberry',
+  'Cake Batter',
+  'Strawberry and Cake Batter'
+];
+
+// Packs of 6. Prices must match WAFFLE_CONE_PACKS in server/lib/pricing.js.
+// "and" packs are 3 of each; chocolate dipping adds $2.
+const waffleConeOptions = [
+  { flavor: 'Vanilla', price: 12 },
+  { flavor: 'Chocolate', price: 14 },
+  { flavor: 'Vanilla and Chocolate', price: 13 },
+  { flavor: 'Chocolate-Dipped Vanilla', price: 14 },
+  { flavor: 'Chocolate-Dipped Chocolate', price: 16 },
+  { flavor: 'Chocolate-Dipped Vanilla and Chocolate', price: 15 }
+];
+
+const drinkOptions = ['Coca-Cola', 'Diet Coke', 'Coke Zero', 'Sprite', 'Fanta Orange', "Barq's Root Beer", 'Minute Maid Lemonade'];
+const floatOptions = ['Coca-Cola Float', 'Root Beer Float', 'Orange Float', 'Sprite Float'];
 
 const menu = [
   {
@@ -81,27 +134,57 @@ const menu = [
       {
         id: 'ice-cream-sandwiches',
         name: 'Ice Cream Sandwiches',
-        price: 8,
-        description: 'Handheld ice cream sandwiches made for easy pickup and sharing.'
+        price: 12.95,
+        description: 'Handheld ice cream sandwiches made for easy pickup and sharing.',
+        searchTags: ['vanilla', 'chocolate', 'vanilla and chocolate', 'strawberry', 'cake batter', 'strawberry and cake batter', 'sandwich pack', 'package of 6']
       },
       {
         id: 'affogato',
         name: 'Affogato',
         price: 7,
-        description: 'Espresso poured over ice cream for a quick dessert-and-coffee hit.'
+        description: 'Espresso poured over ice cream for a quick dessert-and-coffee hit.',
+        searchTags: ['coffee', 'espresso', 'dessert', 'drink']
+      },
+      {
+        id: 'drinks-floats',
+        name: 'Drinks and Floats',
+        price: 3.5,
+        description: 'Staple Coke products and classic floats in one quick builder.',
+        searchTags: [
+          'drink',
+          'drinks',
+          'float',
+          'floats',
+          'beverage',
+          'cold drink',
+          'lemonade',
+          'soda',
+          'water',
+          ...drinkOptions.map((option) => option.toLowerCase()),
+          ...floatOptions.map((option) => option.toLowerCase())
+        ]
+      },
+      {
+        id: 'take-home-scoops',
+        name: 'Take Home Scoops',
+        price: 14.95,
+        description: 'Custom scoop packs built for freezer stock, dessert nights, and quick pickup.',
+        searchTags: ['cup', 'cone', 'sauces', 'toppings', ...takeHomeFlavors.map((flavor) => flavor.name.toLowerCase())]
       },
       {
         id: 'homemade-waffle-cones',
         name: 'Homemade Waffle Cones',
-        price: 5,
-        description: 'Fresh waffle cones ready to pair with your take-home order.'
+        price: 12,
+        description: 'Fresh waffle cones in packs of 6: vanilla, chocolate, or 3 of each, plain or chocolate-dipped.',
+        searchTags: ['cones', 'toppings', 'waffle cone', 'vanilla', 'chocolate', 'pack of 6', 'dipped', 'chocolate dipped']
       },
-      { id: 'party-box', name: 'Ice Cream Party in a Box', price: 42, description: 'A ready-to-serve kit with cups, toppings, and crowd-friendly portions.' },
+      { id: 'party-box', name: 'Ice Cream Party in a Box', price: 45, description: 'A ready-to-serve kit with cups, toppings, and crowd-friendly portions.', searchTags: ['party', 'box', 'cups', 'toppings', 'serving kit'] },
       {
         id: 'ice-cream-cake',
         name: 'Ice Cream Cake',
         price: cakeBasePrice,
         description: 'Round cake sizes with two ice cream layers, a crunchy middle, and optional writing on top.',
+        searchTags: ['cake', 'birthday', 'writing', 'round cake', 'sheet cake', 'vanilla', 'chocolate', 'strawberry', 'cake batter', 'fudge', 'salted caramel', 'mango lime couli', 'strawberry compote', 'blackberry compote'],
         requiresCakeBuild: true,
         requiresCakeSize: true
       }
@@ -111,6 +194,9 @@ const menu = [
 
 const quickFilters = [
   'All',
+  // The Holiday filter only shows during the holiday season (see seasonal.js).
+  ...(isHolidaySeason() ? [HOLIDAY_FILTER] : []),
+  SEASONAL_FILTER,
   'Prepackaged',
   'Bundles',
   'Ice Cream Sandwiches',
@@ -119,14 +205,31 @@ const quickFilters = [
   'Party Boxes',
   'Affogato',
   'Containers and Extras'
-];
+].filter((filter) => !isHiddenOrderFilter(filter));
+
+const petFlavorImages = {
+  'Pup Trax': pupTraxIllustration,
+  'Kit Trax': kitTraxIllustration
+};
 
 const flavorImageMap = {
+  'Candy Cane': {
+    hoverImage: candyCaneImage
+  },
+  'Toasted Marshmallow': {
+    hoverImage: toastedMarshmallowImage
+  },
+  'Rocky Road': {
+    hoverImage: rockyRoadImage
+  },
   Chocolate: {
     hoverImage: chocolateTopImage
   },
   Strawberry: {
-    hoverImage: strawberryTopImage
+    hoverImage: strawberryHeartsImage
+  },
+  'Strawberry Rhubarb': {
+    hoverImage: strawberryRhubarbImage
   },
   Lemon: {
     hoverImage: lemonTopImage
@@ -134,11 +237,23 @@ const flavorImageMap = {
   Coconut: {
     hoverImage: coconutTopImage
   },
+  Creamsicle: {
+    hoverImage: creamsicleImage
+  },
   'Cotton Candy': {
     hoverImage: cottonCandyTopImage
   },
   'Cookies and Cream': {
     hoverImage: cookiesCreamImage
+  },
+  'Funfetti Cake': {
+    hoverImage: funfettiCakeImage
+  },
+  'Fruit Punch': {
+    hoverImage: fruitPunchImage
+  },
+  'Apple Pie': {
+    hoverImage: applePieImage
   },
   'Mint Chocolate Chip': {
     hoverImage: mintChocolateHoverImage
@@ -146,11 +261,122 @@ const flavorImageMap = {
   Bubblegum: {
     hoverImage: bubblegumImage
   },
+  Cardamom: {
+    hoverImage: cardamomImage
+  },
+  'Cookie Dough': {
+    hoverImage: chocolateChipCookieDoughImage
+  },
+  Coffee: {
+    hoverImage: coffeeImage
+  },
+  'Peanut Butter Cup': {
+    hoverImage: peanutButterCupImage
+  },
+  'Peanut Butter Cookie': {
+    hoverImage: peanutButterCookieImage
+  },
+  'Peaches and Cream': {
+    hoverImage: peachesCreamImage
+  },
+  Cherry: {
+    hoverImage: cherryImage
+  },
+  Cheesecake: {
+    hoverImage: cheeseCakeImage
+  },
+  'Chocolate Chocolate Potato Chip': {
+    hoverImage: chocolateChocolatePotatoChipImage
+  },
+  'Chocolate Chip': {
+    hoverImage: chocolateChipImage
+  },
+  'Chocolate Graham Cracker Pretzel': {
+    hoverImage: chocolateGrahamCrackerPretzelImage
+  },
+  'Chocolate Raspberry': {
+    hoverImage: chocolateRaspberryImage
+  },
   'Oatmeal Raisin': {
     hoverImage: oatmealRaisinImage
   },
+  'Mixed Berry': {
+    hoverImage: mixedBerryImage
+  },
+  'Sea Salt': {
+    hoverImage: seaSaltImage
+  },
+  Shortbread: {
+    hoverImage: shortbreadImage
+  },
+  Snickerdoodle: {
+    hoverImage: snickerdoodleImage
+  },
   'Sweet Cream Vanilla': {
     hoverImage: sweetCreamVanillaImage
+  },
+  'Sweet Corn': {
+    hoverImage: sweetCornImage
+  },
+  'French Vanilla': {
+    hoverImage: frenchVanillaImage
+  },
+  'Carrot Cake': {
+    hoverImage: carrotCakeImage
+  },
+  'Banana Cream Pie': {
+    hoverImage: bananaCreamPieImage
+  },
+  'Butterscotch Creme Brulee': {
+    hoverImage: butterscotchCremeBruleeImage
+  },
+  'Butter Pecan': {
+    hoverImage: butterPecanImage
+  },
+  Donut: {
+    hoverImage: donutImage
+  },
+  'Dulce de Leche': {
+    hoverImage: dulceDeLecheImage
+  },
+  Hazelnut: {
+    hoverImage: hazelnutImage
+  },
+  'Maple Candied Bacon': {
+    hoverImage: mapleCandiedBaconImage
+  },
+  'Mango Lime': {
+    hoverImage: mangoLimeImage
+  },
+  Matcha: {
+    hoverImage: matchaImage
+  },
+  'Key Lime Pie': {
+    hoverImage: keyLimePieImage
+  },
+  'Moose Tracks': {
+    hoverImage: mooseTracksImage
+  },
+  Rootbeer: {
+    hoverImage: rootbeerImage
+  },
+  'Ricotta Fig': {
+    hoverImage: ricottaFigImage
+  },
+  'Salted Caramel': {
+    hoverImage: saltedCaramelImage
+  },
+  'Tres Leches': {
+    hoverImage: tresLechesImage
+  },
+  Turtle: {
+    hoverImage: turtleImage
+  },
+  Pistachio: {
+    hoverImage: pistachioImage
+  },
+  'Pumpkin Spice': {
+    hoverImage: pumpkinSpiceImage
   },
   Honeycomb: {
     hoverImage: honeycombImage
@@ -185,6 +411,18 @@ function getProductDescription(product) {
     return 'Choose your cake size, then finish the layer build in checkout notes if needed.';
   }
 
+  if (product.id === 'take-home-scoops') {
+    return 'Build 1, 2, or 3 scoops with all flavors, cup or cone, sauces, and toppings.';
+  }
+
+  if (product.id === 'party-box') {
+    return 'Choose your party size, gallons, sauces, toppings, and serving notes in a dedicated builder.';
+  }
+
+  if (product.id === 'drinks-floats') {
+    return 'Build bottled drinks or classic floats in one quick drawer.';
+  }
+
   return product.description;
 }
 
@@ -201,27 +439,115 @@ function getQuickFilter(product) {
     return 'Affogato';
   }
 
+  if (product.id === 'drinks-floats') {
+    return 'Containers and Extras';
+  }
+
   if (product.id === 'homemade-waffle-cones') {
     return 'Cones and Toppings';
+  }
+
+  if (product.id === 'take-home-scoops') {
+    return 'Prepackaged';
   }
 
   return 'Party Boxes';
 }
 
-function getProductImages(product) {
+function getSearchTags(product) {
   if (product.kind === 'take-home') {
-    return (
-      {
-        defaultImage: ccImage,
-        hoverImage: flavorImageMap[product.name]?.hoverImage || cookiesCreamImage
-      }
-    );
+    return [
+      product.name.toLowerCase(),
+      'prepackaged',
+      'pint',
+      'quart',
+      'half gallon',
+      product.badge?.toLowerCase(),
+      product.glutenFreeOption ? 'gluten free' : null,
+      product.glutenFreeOption ? 'gluten-free' : null,
+      product.veganOption ? 'vegan' : null
+    ].filter(Boolean);
+  }
+
+  return Array.isArray(product.searchTags) ? product.searchTags : [];
+}
+
+function getProductImages(product) {
+  if (product.kind === 'take-home' && petFlavorImages[product.name]) {
+    // Pet flavors have no container photo: show the drawing only.
+    return { defaultImage: petFlavorImages[product.name], hoverImage: null };
+  }
+
+  if (product.kind === 'take-home') {
+    const photo = flavorImageMap[product.name]?.hoverImage;
+    const container = getContainerImage(product.name);
+    if (!photo && container) {
+      // No flavor photo yet: the container is the card picture, with no hover swap.
+      return { defaultImage: container, hoverImage: null };
+    }
+    return {
+      defaultImage: photo || ccImage,
+      hoverImage: container || ccImage
+    };
+  }
+
+  if (product.id === 'ice-cream-sandwiches') {
+    return {
+      defaultImage: iceCreamSandwichesImage,
+      hoverImage: null
+    };
+  }
+
+  if (product.id === 'take-home-scoops') {
+    return {
+      defaultImage: sweetCreamVanillaImage,
+      hoverImage: bubblegumImage
+    };
+  }
+
+  if (product.id === 'party-box') {
+    return {
+      defaultImage: partyBoxIllustration,
+      hoverImage: null
+    };
+  }
+
+  if (product.id === 'drinks-floats') {
+    return {
+      defaultImage: lemonTopImage,
+      hoverImage: chocolateTopImage
+    };
+  }
+
+  if (product.id === 'ice-cream-cake') {
+    return {
+      defaultImage: cakeIllustration,
+      hoverImage: null
+    };
+  }
+
+  if (product.id === 'affogato') {
+    return {
+      defaultImage: coffeeImage,
+      hoverImage: sweetCreamVanillaImage
+    };
+  }
+
+  if (product.id === 'homemade-waffle-cones') {
+    return {
+      defaultImage: waffleConesImage,
+      hoverImage: null
+    };
   }
 
   return {
     defaultImage: ccImage,
     hoverImage: cookiesCreamImage
   };
+}
+
+function isDrawerBuilderProduct(product) {
+  return ['ice-cream-cake', 'take-home-scoops', 'party-box', 'affogato', 'drinks-floats', 'ice-cream-sandwiches'].includes(product.id);
 }
 
 function currency(value) {
@@ -239,7 +565,14 @@ function readCart() {
   }
 }
 
-function OrderSection({ openCart, openCakeBuilder }) {
+function OrderSection({
+  onItemAdded,
+  openCakeBuilder,
+  openTakeHomeScoopsBuilder,
+  openIceCreamSandwichesBuilder,
+  openDrinksFloatsBuilder,
+  openPartyBoxBuilder
+}) {
   const initialFilter = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
     const filter = params.get('filter');
@@ -248,6 +581,8 @@ function OrderSection({ openCart, openCakeBuilder }) {
   const [cart, setCart] = useState(() => readCart());
   const [filterText, setFilterText] = useState('');
   const [activeQuickFilter, setActiveQuickFilter] = useState(initialFilter);
+  const [glutenFreeSelections, setGlutenFreeSelections] = useState({});
+  const [veganSelections, setVeganSelections] = useState({});
   const showcaseProducts = useMemo(() => {
     const takeHomeProducts = takeHomeFlavors.map((flavor) => ({
       ...flavor,
@@ -256,35 +591,53 @@ function OrderSection({ openCart, openCakeBuilder }) {
       title: flavor.name,
       quickFilter: 'Prepackaged'
     }));
+    takeHomeProducts.forEach((product) => {
+      product.filterTags = getSeasonalTags(product);
+    });
 
     const specialProducts = menu
       .flatMap((group) => group.items)
-      .filter((item) => item.id !== 'take-home')
+      .filter((item) => item.id !== 'take-home' && !isHiddenProduct(item.id))
       .map((item) => ({
         ...item,
-        kind: item.id === 'ice-cream-cake' ? 'cake' : 'special',
+        kind: item.id === 'ice-cream-cake' ? 'cake' : item.id === 'take-home-scoops' || item.id === 'party-box' ? 'builder' : 'special',
         productKey: item.id,
         title: item.name,
-        quickFilter: getQuickFilter(item)
+        quickFilter: getQuickFilter(item),
+        filterTags: getSeasonalTags({ ...item, kind: 'special' })
       }));
 
     return [...takeHomeProducts, ...specialProducts];
   }, []);
 
   const filteredShowcaseProducts = useMemo(() => {
-    return showcaseProducts.filter((product) => {
+    const matches = showcaseProducts.filter((product) => {
       const matchesQuickFilter =
         activeQuickFilter === 'All' ||
-        product.quickFilter === activeQuickFilter;
-      const searchValue = `${product.title} ${product.badge || ''} ${product.description || ''}`.toLowerCase();
+        product.quickFilter === activeQuickFilter ||
+        product.filterTags.includes(activeQuickFilter);
+      const searchValue = `${product.title} ${product.badge || ''} ${product.description || ''} ${getSearchTags(product).join(' ')} ${product.filterTags.join(' ')}`.toLowerCase();
       const matchesText = !filterText || searchValue.includes(filterText.toLowerCase());
 
       return matchesQuickFilter && matchesText;
     });
+    // Holiday shoppers see the gathering-sized items (cake, party box, sandwiches) first.
+    if (activeQuickFilter === HOLIDAY_FILTER) {
+      return [...matches.filter((product) => product.kind !== 'take-home'), ...matches.filter((product) => product.kind === 'take-home')];
+    }
+    return matches;
   }, [activeQuickFilter, filterText, showcaseProducts]);
 
+  // The cart as last read from storage. A cart that came from storage is never written
+  // back: another tab may already have changed it again (for example, emptied it at checkout).
+  const syncedCartRef = useRef(null);
+
   useEffect(() => {
-    const syncCart = () => setCart(readCart());
+    const syncCart = () => {
+      const stored = readCart();
+      syncedCartRef.current = JSON.stringify(stored);
+      setCart(stored);
+    };
 
     window.addEventListener('storage', syncCart);
     window.addEventListener('river-city-cart-updated', syncCart);
@@ -296,7 +649,13 @@ function OrderSection({ openCart, openCakeBuilder }) {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('riverCityCart', JSON.stringify(cart));
+    // Only write and announce real changes. Re-reading the cart after our own event
+    // creates a new (equal) array, which would otherwise loop forever.
+    const serialized = JSON.stringify(cart);
+    if (serialized === syncedCartRef.current || localStorage.getItem('riverCityCart') === serialized) {
+      return;
+    }
+    localStorage.setItem('riverCityCart', serialized);
     window.dispatchEvent(new Event('river-city-cart-updated'));
   }, [cart]);
 
@@ -314,9 +673,19 @@ function OrderSection({ openCart, openCakeBuilder }) {
   }, [activeQuickFilter]);
 
   const addFlavorCardItem = (flavor, forcedSize) => {
+    if (isOutOfStockFlavor(flavor.name)) {
+      return;
+    }
+
     const selectedSize = forcedSize || takeHomeSizes[0].name;
     const selectedSizeConfig = takeHomeSizes.find((size) => size.name === selectedSize) || takeHomeSizes[0];
-    const cartId = `take-home:${selectedSize}:${flavor.name}`;
+    const glutenFree = Boolean(flavor.glutenFreeOption && glutenFreeSelections[flavor.name]);
+    const vegan = Boolean(flavor.veganOption && veganSelections[flavor.name]);
+    const cartId = `take-home:${selectedSize}:${flavor.name}${glutenFree ? ':gluten-free' : ''}${vegan ? ':vegan' : ''}`;
+    const prepacked = {
+      ...(glutenFree ? { glutenFree: true } : {}),
+      ...(vegan ? { vegan: true } : {})
+    };
 
     setCart((current) => {
       const existing = current.find((item) => item.cartId === cartId);
@@ -336,14 +705,15 @@ function OrderSection({ openCart, openCakeBuilder }) {
             cartId,
             price: selectedSizeConfig.price,
             flavor: flavor.name,
-          size: selectedSize,
-          quantity: 1
+            size: selectedSize,
+            quantity: 1,
+            customizations: glutenFree || vegan ? { prepacked } : undefined
         }
       ];
     });
 
-    if (openCart) {
-      openCart();
+    if (onItemAdded) {
+      onItemAdded();
     }
   };
 
@@ -361,6 +731,59 @@ function OrderSection({ openCart, openCakeBuilder }) {
       return;
     }
 
+    if (product.id === 'take-home-scoops') {
+      if (openTakeHomeScoopsBuilder) {
+        openTakeHomeScoopsBuilder();
+      }
+
+      return;
+    }
+
+    if (product.id === 'ice-cream-sandwiches') {
+      if (openIceCreamSandwichesBuilder) {
+        openIceCreamSandwichesBuilder();
+      }
+
+      return;
+    }
+
+    if (product.id === 'affogato') {
+      if (openTakeHomeScoopsBuilder) {
+        openTakeHomeScoopsBuilder({
+          id: 'take-home-scoops',
+          customizations: {
+            takeHomeScoops: {
+              scoopSize: 'Kids',
+              vessel: 'Cup',
+              flavors: ['Sweet Cream Vanilla'],
+              sauces: [],
+              toppings: [],
+              dusts: [],
+              espressoShots: 1
+            }
+          }
+        });
+      }
+
+      return;
+    }
+
+    if (product.id === 'party-box') {
+      if (openPartyBoxBuilder) {
+        openPartyBoxBuilder();
+      }
+
+      return;
+    }
+
+    if (product.id === 'drinks-floats') {
+      if (openDrinksFloatsBuilder) {
+        openDrinksFloatsBuilder();
+      }
+
+      return;
+    }
+
     setCart((current) => {
       const existing = current.find((item) => item.cartId === product.id);
       if (existing) {
@@ -370,8 +793,56 @@ function OrderSection({ openCart, openCakeBuilder }) {
       return [...current, { ...product, cartId: product.id, quantity: 1 }];
     });
 
-    if (openCart) {
-      openCart();
+    if (onItemAdded) {
+      onItemAdded();
+    }
+  };
+
+  const addWaffleConePack = (product, { flavor, price }) => {
+    setCart((current) => {
+      const cartId = `${product.id}:${flavor}`;
+      if (current.some((item) => item.cartId === cartId)) {
+        return current.map((item) => (item.cartId === cartId ? { ...item, quantity: item.quantity + 1 } : item));
+      }
+      const size = flavor.includes(' and ') ? 'Pack of 6 (3 of each)' : 'Pack of 6';
+      return [...current, { ...product, cartId, flavor, price, size, quantity: 1 }];
+    });
+    if (onItemAdded) {
+      onItemAdded();
+    }
+  };
+
+  const addIceCreamSandwichPack = (product, flavor) => {
+    setCart((current) => {
+      const cartId = `${product.id}:${flavor}`;
+      const existing = current.find((item) => item.cartId === cartId);
+
+      if (existing) {
+        return current.map((item) =>
+          item.cartId === cartId ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      }
+
+      return [
+        ...current,
+        {
+          ...product,
+          cartId,
+          flavor,
+          size: 'Package of 6',
+          quantity: 1,
+          customizations: {
+            iceCreamSandwiches: {
+              flavor,
+              count: 6
+            }
+          }
+        }
+      ];
+    });
+
+    if (onItemAdded) {
+      onItemAdded();
     }
   };
 
@@ -410,43 +881,67 @@ function OrderSection({ openCart, openCakeBuilder }) {
                 {(() => {
                   const productImages = getProductImages(product);
                   const paletteIndex = (index % 6) + 1;
+                  const soldOut = product.kind === 'take-home' && isOutOfStockFlavor(product.name);
 
                   return (
                     <div
-                      className={`flavor-showcase-image-frame flavor-showcase-image-frame-${paletteIndex}${product.kind === 'take-home' ? ' take-home-image-frame' : ''}${product.id === 'ice-cream-cake' ? ' cake-image-frame' : ''}`}
+                      className={`flavor-showcase-image-frame flavor-showcase-image-frame-${paletteIndex}${product.kind === 'take-home' ? ' take-home-image-frame' : ''}${product.id === 'ice-cream-cake' ? ' cake-image-frame' : ''}${product.holidayFlavor ? ' holiday-image-frame' : ''}${isDrawerBuilderProduct(product) ? ' builder-image-frame builder-image-frame-clickable' : ''}${soldOut ? ' out-of-stock-frame' : ''}`}
+                      onClick={isDrawerBuilderProduct(product) ? () => addShowcaseProduct(product) : undefined}
+                      onKeyDown={isDrawerBuilderProduct(product)
+                        ? (event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              addShowcaseProduct(product);
+                            }
+                          }
+                        : undefined}
+                      role={isDrawerBuilderProduct(product) ? 'button' : undefined}
+                      tabIndex={isDrawerBuilderProduct(product) ? 0 : undefined}
+                      aria-label={isDrawerBuilderProduct(product) ? `Build ${product.title}` : undefined}
                     >
-                      <img className="flavor-showcase-image flavor-showcase-image-default" src={productImages.defaultImage} alt={product.title} />
-                      <img className="flavor-showcase-image flavor-showcase-image-hover" src={productImages.hoverImage} alt="" aria-hidden="true" />
-                      {product.kind === 'take-home' ? (
-                        <>
-                          <button
-                            type="button"
-                            className="flavor-image-add-button"
-                            onClick={() => addFlavorCardItem(product, takeHomeSizes[0].name)}
-                            aria-label={`Add ${product.title}`}
-                          >
-                            Add
-                          </button>
-                          <div className="take-home-image-size-buttons" role="group" aria-label={`Choose a size for ${product.name}`}>
-                            {takeHomeSizes.map((size) => (
-                              <button
-                                key={size.name}
-                                type="button"
-                                className="take-home-image-size-button"
-                                onClick={() => addFlavorCardItem(product, size.name)}
-                                aria-label={`${product.name} ${size.name} ${currency(size.price)}`}
-                              >
-                                <img src={size.icon} alt="" aria-hidden="true" className="take-home-size-icon" />
-                                <span className="take-home-image-size-name">{size.name}</span>
-                                <span className="take-home-image-size-price">{currency(size.price)}</span>
-                              </button>
-                            ))}
-                          </div>
-                        </>
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        className={`flavor-showcase-image flavor-showcase-image-default${productImages.hoverImage ? '' : ' flavor-showcase-image-solo'}`}
+                        src={productImages.defaultImage}
+                        alt={product.title}
+                      />
+                      {productImages.hoverImage ? (
+                        <img className="flavor-showcase-image flavor-showcase-image-hover" src={productImages.hoverImage} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+                      ) : null}
+                      {product.holidayFlavor ? (
+                        <div className="holiday-frame" aria-hidden="true">
+                          <img className="holiday-frame-holly holiday-frame-holly-left" src={hollySprig} alt="" />
+                          <img className="holiday-frame-holly holiday-frame-holly-right" src={hollySprig} alt="" />
+                          <span className="holiday-frame-tag">Holiday Flavor</span>
+                        </div>
+                      ) : null}
+                      {soldOut ? (
+                        <span className="out-of-stock-badge">Out of Stock</span>
+                      ) : product.kind === 'take-home' || product.id === 'homemade-waffle-cones' ? (
+                        // Shows until the card is hovered, so people know there's something to add.
+                        <span className="flavor-image-add-hint" aria-hidden="true">Add</span>
+                      ) : null}
+                      {soldOut ? null : product.kind === 'take-home' ? (
+                        <div className="take-home-selector-panel" role="group" aria-label={`Choose a size for ${product.name}`}>
+                          {takeHomeSizes.map((size) => (
+                            <button
+                              key={size.name}
+                              type="button"
+                              className="take-home-image-size-button"
+                              onClick={() => addFlavorCardItem(product, size.name)}
+                              aria-label={`${product.name} ${size.name} ${currency(size.price)}`}
+                            >
+                              <img src={size.icon} alt="" aria-hidden="true" className="take-home-size-icon" />
+                              <span className="take-home-image-size-name">{size.name}</span>
+                              <span className="take-home-image-size-price">{currency(size.price)}</span>
+                            </button>
+                          ))}
+                        </div>
                       ) : product.id === 'ice-cream-cake' ? (
                         <>
                           <button type="button" className="flavor-image-add-button" onClick={() => addShowcaseProduct(product)}>
-                            Add
+                            Build
                           </button>
                           <div className="cake-shape-overlay-buttons" role="group" aria-label="Choose a cake shape">
                             {cakeShapeOptions.map((shape) => (
@@ -454,7 +949,10 @@ function OrderSection({ openCart, openCakeBuilder }) {
                                 key={shape.name}
                                 type="button"
                                 className="cake-shape-overlay-button"
-                                onClick={() => openCakeBuilder && openCakeBuilder(shape.name)}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openCakeBuilder && openCakeBuilder(shape.name);
+                                }}
                               >
                                 <img src={shape.icon} alt="" aria-hidden="true" className="cake-shape-overlay-icon" />
                                 <span>{shape.name}</span>
@@ -462,6 +960,49 @@ function OrderSection({ openCart, openCakeBuilder }) {
                             ))}
                           </div>
                         </>
+                      ) : product.id === 'ice-cream-sandwiches' ? (
+                        <>
+                          <button type="button" className="flavor-image-add-button" onClick={() => addShowcaseProduct(product)}>
+                            Add
+                          </button>
+                          <div className="sandwich-overlay-buttons" role="group" aria-label="Choose an ice cream sandwich flavor">
+                            {sandwichFlavorOptions.map((option) => (
+                              <button
+                                key={option}
+                                type="button"
+                                className="sandwich-overlay-button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  addIceCreamSandwichPack(product, option);
+                                }}
+                              >
+                                <span>{option}</span>
+                                <small>{option.includes(' and ') ? '3 of each' : 'Pack of 6'} · ${sandwichPackPrice.toFixed(2)}</small>
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      ) : product.id === 'homemade-waffle-cones' ? (
+                        <div className="sandwich-overlay-buttons" role="group" aria-label="Choose a waffle cone flavor">
+                          {waffleConeOptions.map((option) => (
+                            <button
+                              key={option.flavor}
+                              type="button"
+                              className="sandwich-overlay-button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                addWaffleConePack(product, option);
+                              }}
+                            >
+                              <span>{option.flavor.replace('Chocolate-Dipped ', 'Dipped ')}</span>
+                              <small>{option.flavor.includes(' and ') ? '3 of each' : 'Pack of 6'} · ${option.price}</small>
+                            </button>
+                          ))}
+                        </div>
+                      ) : product.id === 'take-home-scoops' || product.id === 'party-box' || product.id === 'affogato' || product.id === 'drinks-floats' ? (
+                        <button type="button" className="flavor-image-add-button" onClick={() => addShowcaseProduct(product)}>
+                          Build
+                        </button>
                       ) : (
                         <button type="button" className="flavor-image-add-button" onClick={() => addShowcaseProduct(product)}>
                           Add
@@ -473,7 +1014,31 @@ function OrderSection({ openCart, openCakeBuilder }) {
                 <div className="flavor-showcase-copy">
                   <strong>{product.title}</strong>
                   <span className="flavor-showcase-badge">{product.badge || product.quickFilter}</span>
-                  <p>{getProductDescription(product)}</p>
+                  {product.kind === 'take-home' ? null : <p>{getProductDescription(product)}</p>}
+                  {product.glutenFreeOption ? (
+                    <label className="gluten-free-toggle">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(glutenFreeSelections[product.name])}
+                        onChange={(event) =>
+                          setGlutenFreeSelections((current) => ({ ...current, [product.name]: event.target.checked }))
+                        }
+                      />
+                      Make this Cookies &amp; Cream gluten-free
+                    </label>
+                  ) : null}
+                  {product.veganOption ? (
+                    <label className="gluten-free-toggle">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(veganSelections[product.name])}
+                        onChange={(event) =>
+                          setVeganSelections((current) => ({ ...current, [product.name]: event.target.checked }))
+                        }
+                      />
+                      Make it vegan
+                    </label>
+                  ) : null}
                 </div>
               </article>
             ))}

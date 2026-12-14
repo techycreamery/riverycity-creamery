@@ -17,7 +17,7 @@ function AboutPage({ openCart, cartCount = 0 }) {
             <span className="eyebrow">About Us</span>
             <h1>The story behind the scoops, cakes, and neighborhood rituals.</h1>
             <p>
-              Learn what River City Creamery makes, how we show up for events, and why
+              Learn what Steel Barrel Creamery makes, how we show up for events, and why
               Missoula customers keep coming back.
             </p>
           </div>

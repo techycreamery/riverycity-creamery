@@ -1,0 +1,835 @@
+import { amountForSave, formatAmount } from './amounts';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import MediaManager from './MediaManager';
+import { StockTable, SuppliersView } from './InventoryViews';
+
+const money = (value, digits = 2) =>
+  value == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+// Small per-unit costs (a teaspoon of vanilla) need more than 2 decimals.
+const unitMoney = (value) => (value == null ? '—' : money(value, value > 0 && value < 1 ? 4 : 2));
+const percent = (value) => (value == null ? '' : `${Math.round(value * 100)}%`);
+
+const blankIngredient = { type: 'ingredient', name: '', category: '', brand: '', supplier: '', cost: '', quantity: '1', unit: 'gallon', notes: '', media: [], supplierId: '', onHand: '' };
+const STAGE_LABEL = { published: 'Published', testing: 'Testing', archived: 'Archived' };
+const RECIPE_FIELDS = ['yieldQuantity', 'yieldUnit', 'components', 'equipment', 'steps', 'notes'];
+// The fields of one version, as the form edits them (numbers as text).
+const versionToForm = (version) => ({
+  yieldQuantity: formatAmount(version.yieldQuantity ?? 1, version.yieldUnit || 'each'),
+  yieldUnit: version.yieldUnit || 'each',
+  components: (version.components || []).map((component) => ({ ...component, quantity: formatAmount(component.quantity, component.unit) })),
+  equipment: (version.equipment || []).map((line) => ({ ...line })),
+  steps: version.steps || [],
+  notes: version.notes || ''
+});
+// Writes the version being edited back into the list of versions.
+const syncVersions = (form) => form.versions.map((version, index) => (index === form.vi ? { ...version, ...Object.fromEntries(RECIPE_FIELDS.map((key) => [key, form[key]])) } : version));
+// Fractions typed in the form ("1/8") become numbers before they go to the server.
+const recipeForSave = (recipe) => ({
+  ...recipe,
+  yieldQuantity: amountForSave(recipe.yieldQuantity),
+  components: (recipe.components || []).map((line) => ({ ...line, quantity: amountForSave(line.quantity) }))
+});
+const blankProduct = { type: 'product', name: '', category: '', versions: [{ id: '', label: 'Version 1', stage: 'published' }], vi: 0, yieldQuantity: '1', yieldUnit: 'each', price: '', priceUnit: '', components: [], equipment: [], notes: '', media: [], steps: [], onHand: '' };
+const blankEquipment = { type: 'equipment', name: '', category: '', location: '', model: '', supplierId: '', supplier: '', notes: '', media: [], steps: [] };
+const TYPE_LABEL = { ingredient: 'Ingredient', product: 'Product', equipment: 'Equipment' };
+
+function UnitSelect({ units, dimensions, value, onChange, dimension, ariaLabel }) {
+  const groups = Object.keys(dimensions).filter((key) => !dimension || key === dimension);
+  return (
+    <select value={value} onChange={(event) => onChange(event.target.value)} aria-label={ariaLabel}>
+      {groups.map((group) => (
+        <optgroup key={group} label={dimensions[group]}>
+          {units
+            .filter((unit) => unit.dimension === group)
+            .map((unit) => (
+              <option key={unit.id} value={unit.id}>
+                {unit.label}
+              </option>
+            ))}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
+  const equipmentMode = mode === 'equipment';
+  const [items, setItems] = useState([]);
+  const [units, setUnits] = useState([]);
+  const [dimensions, setDimensions] = useState({});
+  const [filter, setFilter] = useState('all');
+  const [stageFilter, setStageFilter] = useState('all');
+  const [view, setView] = useState('list');
+  const [supplierList, setSupplierList] = useState([]);
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState('');
+  const [form, setForm] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const previewTimer = useRef(null);
+
+  const load = useCallback(async () => {
+    try {
+      const payload = await request('/catalog');
+      setItems(payload.items || []);
+      setUnits(payload.units || []);
+      setDimensions(payload.dimensions || {});
+      const supplierPayload = await request('/suppliers');
+      setSupplierList(supplierPayload.suppliers || []);
+    } catch (loadError) {
+      setError(loadError.message);
+    }
+  }, [request]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const unitById = useMemo(() => Object.fromEntries(units.map((unit) => [unit.id, unit])), [units]);
+  const itemById = useMemo(() => Object.fromEntries(items.map((item) => [item._id, item])), [items]);
+  const selected = items.find((item) => item._id === selectedId) || null;
+
+  const visible = items.filter((item) => {
+    // The Equipment section lists only equipment; Products lists everything else.
+    if (equipmentMode !== (item.type === 'equipment')) return false;
+    if (!equipmentMode && filter !== 'all' && item.type !== filter) return false;
+    if (!equipmentMode && filter === 'product' && stageFilter !== 'all' && !(item.versions || []).some((version) => version.stage === stageFilter)) return false;
+    const query = search.trim().toLowerCase();
+    return !query || [item.name, item.category, item.supplier, item.brand].join(' ').toLowerCase().includes(query);
+  });
+
+  const startNew = (type) => {
+    setSelectedId('');
+    setForm(type === 'product' ? { ...blankProduct } : type === 'equipment' ? { ...blankEquipment } : { ...blankIngredient });
+    setPreview(null);
+    setError('');
+    setNote('');
+  };
+
+  const startEdit = (item) => {
+    setSelectedId(item._id);
+    setError('');
+    setNote('');
+    setPreview(null);
+    if (item.type === 'equipment') {
+      setForm({
+        type: 'equipment',
+        name: item.name,
+        category: item.category || '',
+        location: item.location || '',
+        model: item.model || '',
+        supplierId: item.supplierId || '',
+        supplier: item.supplier || '',
+        notes: item.notes || '',
+        media: item.media || [],
+        steps: item.steps || []
+      });
+      return;
+    }
+    setForm(
+      item.type === 'product'
+        ? {
+            type: 'product',
+            name: item.name,
+            category: item.category || '',
+            price: item.price == null ? '' : String(item.price),
+            priceUnit: item.priceUnit || item.yieldUnit,
+            media: item.media || [],
+            onHand: item.onHand == null ? '' : String(item.onHand),
+            ...(() => {
+              const versions = item.versions?.length ? item.versions : [{ id: '', label: 'Version 1', stage: 'published', ...item }];
+              const vi = Math.max(0, versions.findIndex((version) => version.id && version.id === item.publishedVersionId));
+              return { versions, vi, ...versionToForm(versions[vi]) };
+            })()
+          }
+        : {
+            type: 'ingredient',
+            name: item.name,
+            category: item.category || '',
+            supplier: item.supplier || '',
+            cost: item.cost == null ? '' : String(item.cost),
+            quantity: formatAmount(item.quantity, item.unit),
+            unit: item.unit,
+            notes: item.notes || '',
+            media: item.media || [],
+            supplierId: item.supplierId || '',
+            brand: item.brand || '',
+            onHand: item.onHand == null ? '' : String(item.onHand)
+          }
+    );
+  };
+
+  // Live cost while editing a product's recipe (only recipe fields trigger it).
+  const recipeKey = form && form.type === 'product'
+    ? JSON.stringify([form.name, form.yieldQuantity, form.yieldUnit, form.price, form.priceUnit, form.components])
+    : '';
+  // Live cost while editing a product's recipe.
+  useEffect(() => {
+    if (!form || form.type !== 'product') return undefined;
+    clearTimeout(previewTimer.current);
+    previewTimer.current = setTimeout(async () => {
+      try {
+        // Costs the version being edited.
+        const { media: _media, steps: _steps, versions: _versions, vi: _vi, ...recipe } = form;
+        const payload = await request('/catalog/preview', { method: 'POST', body: { ...recipeForSave(recipe), stage: 'published', id: selectedId || '__draft__' } });
+        setPreview(payload.item ? payload.item : { previewError: payload.error });
+      } catch {
+        setPreview(null);
+      }
+    }, 300);
+    return () => clearTimeout(previewTimer.current);
+  }, [recipeKey, selectedId, request]);
+
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const setLine = (index, changes) =>
+    setForm((current) => ({ ...current, components: current.components.map((line, i) => (i === index ? { ...line, ...changes } : line)) }));
+  const removeLine = (index) => setForm((current) => ({ ...current, components: current.components.filter((_, i) => i !== index) }));
+  const setStep = (index, changes) =>
+    setForm((current) => ({ ...current, steps: current.steps.map((step, i) => (i === index ? { ...step, ...changes } : step)) }));
+  const addStep = () => setForm((current) => ({ ...current, steps: [...(current.steps || []), { text: '', media: [] }] }));
+  const removeStep = (index) => setForm((current) => ({ ...current, steps: current.steps.filter((_, i) => i !== index) }));
+  const moveStep = (index, offset) =>
+    setForm((current) => {
+      const steps = [...current.steps];
+      const target = index + offset;
+      if (target < 0 || target >= steps.length) return current;
+      [steps[index], steps[target]] = [steps[target], steps[index]];
+      return { ...current, steps };
+    });
+  const setTool = (index, changes) =>
+    setForm((current) => ({ ...current, equipment: current.equipment.map((line, i) => (i === index ? { ...line, ...changes } : line)) }));
+  const addTool = () => setForm((current) => ({ ...current, equipment: [...(current.equipment || []), { itemId: '', required: true, note: '' }] }));
+  const removeTool = (index) => setForm((current) => ({ ...current, equipment: current.equipment.filter((_, i) => i !== index) }));
+  const addLine = () => setForm((current) => ({ ...current, components: [...current.components, { itemId: '', quantity: '1', unit: '' }] }));
+
+  // Versions of a recipe: switch, copy into a new test version, publish, archive, delete.
+  const switchVersion = (index) =>
+    setForm((current) => {
+      const versions = syncVersions(current);
+      return { ...current, versions, vi: index, ...versionToForm(versions[index]) };
+    });
+  const newVersion = () =>
+    setForm((current) => {
+      const versions = syncVersions(current);
+      const copy = { ...versions[current.vi], id: '', createdAt: '', label: `Version ${versions.length + 1}`, stage: 'testing' };
+      return { ...current, versions: [...versions, copy], vi: versions.length, ...versionToForm(copy) };
+    });
+  const setVersion = (changes) => setForm((current) => ({ ...current, versions: current.versions.map((version, index) => (index === current.vi ? { ...version, ...changes } : version)) }));
+  const publishVersion = () =>
+    setForm((current) => ({
+      ...current,
+      versions: current.versions.map((version, index) =>
+        index === current.vi ? { ...version, stage: 'published' } : version.stage === 'published' ? { ...version, stage: 'archived' } : version
+      )
+    }));
+  const deleteVersion = () => {
+    if (!window.confirm(`Delete ${form.versions[form.vi].label}? This can't be undone once you save.`)) return;
+    setForm((current) => {
+      const versions = syncVersions(current).filter((_, index) => index !== current.vi);
+      return { ...current, versions, vi: 0, ...versionToForm(versions[0]) };
+    });
+  };
+
+  const pickLineItem = (index, itemId) => {
+    const used = itemById[itemId];
+    const unit = used ? (used.type === 'product' ? used.yieldUnit : used.unit) : '';
+    setLine(index, { itemId, unit });
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    setError('');
+    setNote('');
+    try {
+      const body =
+        form.type === 'product'
+          ? { ...recipeForSave(form), versions: syncVersions(form).map(recipeForSave), priceUnit: form.priceUnit || form.yieldUnit }
+          : form.type === 'ingredient'
+            ? { ...form, quantity: amountForSave(form.quantity) }
+            : form;
+      const payload = selectedId
+        ? await request(`/catalog/${selectedId}`, { method: 'PATCH', body })
+        : await request('/catalog', { method: 'POST', body });
+      await load();
+      setSelectedId(payload.item._id);
+      setNote('Saved.');
+    } catch (saveError) {
+      setError(saveError.message);
+    }
+  };
+
+  const remove = async () => {
+    if (!window.confirm(`Delete ${selected.name}?`)) return;
+    setError('');
+    try {
+      await request(`/catalog/${selected._id}`, { method: 'DELETE' });
+      setSelectedId('');
+      setForm(null);
+      await load();
+    } catch (removeError) {
+      setError(removeError.message);
+    }
+  };
+
+  // Items a recipe line can use: everything except this product itself.
+  const choices = items.filter((item) => item._id !== selectedId);
+  // Products that already use this one somewhere in their recipe (directly or
+  // through other sub-products). Adding any of them here would make a loop.
+  const loopsBack = useMemo(() => {
+    const blocked = new Set();
+    if (!selectedId) return blocked;
+    const uses = (id, seen = new Set()) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const item = itemById[id];
+      return Boolean(item && (item.components || []).some((line) => line.itemId === selectedId || uses(line.itemId, seen)));
+    };
+    items.forEach((item) => {
+      if (item.type === 'product' && item._id !== selectedId && uses(item._id)) blocked.add(item._id);
+    });
+    return blocked;
+  }, [items, itemById, selectedId]);
+  const ingredientCostLabel = () => {
+    const cost = Number(form.cost);
+    const quantity = Number(form.quantity);
+    if (!(cost >= 0) || !(quantity > 0) || form.cost === '') return '';
+    return `${unitMoney(cost / quantity)} per ${form.unit}`;
+  };
+
+  const saveStock = async (item, value) => {
+    const payload = await request(`/catalog/${item._id}/stock`, { method: 'PATCH', body: { onHand: value } });
+    setItems((current) => current.map((entry) => (entry._id === item._id ? payload.item : entry)));
+    return payload;
+  };
+
+  const viewSwitch = (
+    <div className="admin-segmented inventory-views" role="tablist" aria-label="Products view">
+      {[
+        ['list', 'Recipes & details'],
+        ['table', 'Stock table'],
+        ['suppliers', 'Suppliers']
+      ].map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'is-active' : ''} onClick={() => { setView(id); if (id !== 'suppliers') load(); }}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (view === 'table' && !equipmentMode) {
+    return (
+      <div className="inventory-page">
+        {viewSwitch}
+        <StockTable
+          items={items.filter((item) => item.type !== 'equipment')}
+          onSaveStock={saveStock}
+          onOpen={(item) => {
+            setView('list');
+            startEdit(item);
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (view === 'suppliers') {
+    return (
+      <div className="inventory-page">
+        {equipmentMode ? (
+          <button type="button" className="admin-link-button" onClick={() => { setView('list'); load(); }}>
+            ← Back to equipment
+          </button>
+        ) : (
+          viewSwitch
+        )}
+        <SuppliersView request={request} canEdit={canEdit} onChanged={load} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="inventory-page">
+    {equipmentMode ? null : viewSwitch}
+    <div className="admin-split">
+      <div className="admin-card admin-split-list">
+        <div className="admin-panel-head">
+          <h2>{equipmentMode ? 'Equipment' : 'Products'}</h2>
+          {canEdit ? (
+            equipmentMode ? (
+              <button type="button" className="admin-button admin-button-primary" onClick={() => startNew('equipment')}>
+                + Equipment
+              </button>
+            ) : (
+              <div className="admin-actions admin-actions-tight">
+                <button type="button" className="admin-button" onClick={() => startNew('ingredient')}>
+                  + Ingredient
+                </button>
+                <button type="button" className="admin-button admin-button-primary" onClick={() => startNew('product')}>
+                  + Product
+                </button>
+              </div>
+            )
+          ) : null}
+        </div>
+        {equipmentMode ? null : (
+          <div className="admin-segmented" role="group" aria-label="Show">
+            {[
+              ['all', 'All'],
+              ['ingredient', 'Ingredients'],
+              ['product', 'Products']
+            ].map(([id, label]) => (
+              <button key={id} type="button" className={filter === id ? 'is-active' : ''} onClick={() => setFilter(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {!equipmentMode && filter === 'product' ? (
+          <div className="admin-segmented" role="group" aria-label="Recipe stage">
+            {[['all', 'All recipes'], ['published', 'Published'], ['testing', 'Testing'], ['archived', 'Archived']].map(([id, label]) => (
+              <button key={id} type="button" className={stageFilter === id ? 'is-active' : ''} onClick={() => setStageFilter(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <input className="admin-search" type="search" placeholder={equipmentMode ? 'Search name, category or location' : 'Search name, category or supplier'} value={search} onChange={(event) => setSearch(event.target.value)} />
+        {!visible.length && !search ? (
+          <p className="admin-muted">
+            {equipmentMode
+              ? 'No equipment yet. Add your batch freezer, dipping cabinet, scales and other tools, with photos, videos and training on how to use them.'
+              : 'Nothing here yet. Add your ingredients first (cream, sugar, cones), then build products from them.'}
+          </p>
+        ) : null}
+        <div className="admin-rows">
+          {visible.map((item) => (
+            <button key={item._id} type="button" className={`admin-row${item._id === selectedId ? ' is-selected' : ''}`} onClick={() => startEdit(item)}>
+              {(item.media || []).find((entry) => entry.type === 'image') ? (
+                <img className="admin-row-thumb" src={(item.media || []).find((entry) => entry.type === 'image').url} alt="" loading="lazy" />
+              ) : null}
+              <span className="admin-row-main">
+                <strong>
+                  {item.name}
+                  {item.type === 'product' && item.stage && item.stage !== 'published' ? <span className={`recipe-stage recipe-stage-${item.stage}`}>{STAGE_LABEL[item.stage]}</span> : null}
+                </strong>
+                <span>
+                  {item.type === 'ingredient' ? `Ingredient${item.brand ? ` · ${item.brand}` : ''}` : item.type === 'equipment' ? `Equipment${item.location ? ` · ${item.location}` : ''}` : `Product · makes ${item.yieldQuantity} ${item.yieldUnit}${(item.versions || []).length > 1 ? ` · ${item.versions.length} versions` : ''}`}
+                  {item.category ? ` · ${item.category}` : ''}
+                </span>
+              </span>
+              <span className="admin-row-side">
+                {item.type === 'equipment' ? (
+                  <span>
+                    {(item.steps || []).length ? `${item.steps.length} training step${item.steps.length === 1 ? '' : 's'}` : 'No training yet'}
+                    {item.usedIn?.length ? ` · ${item.usedIn.length} recipe${item.usedIn.length === 1 ? '' : 's'}` : ''}
+                  </span>
+                ) : item.costError === 'No cost yet' ? (
+                  <span className="admin-muted">No cost yet</span>
+                ) : item.costError && item.costError.endsWith('No cost yet') ? (
+                  <span className="admin-muted">Needs ingredient costs</span>
+                ) : item.costError ? (
+                  <span className="admin-overdue">Cost incomplete</span>
+                ) : (
+                  <span>
+                    {unitMoney(item.unitCost)} / {item.type === 'ingredient' ? item.unit : item.yieldUnit}
+                  </span>
+                )}
+                {item.type === 'product' && item.price != null ? (
+                  <span>
+                    Sells {money(item.price)} / {item.priceUnit}
+                    {item.margin != null ? ` · ${percent(item.margin)} margin` : ''}
+                  </span>
+                ) : null}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="admin-card admin-split-detail">
+        {!form && equipmentMode ? (
+          <div>
+            <h2>Equipment</h2>
+            <p className="admin-muted">
+              Add each piece of equipment with where it is, its make and model, and photos or videos. Under <strong>Training</strong>, write step-by-step instructions for
+              using, cleaning and caring for it; each step can have its own photos and videos.
+            </p>
+            <p className="admin-muted">Then list it on the recipes that need it (in Products), marked Required or optional.</p>
+          </div>
+        ) : !form ? (
+          <div>
+            <h2>Products and ingredients</h2>
+            <p className="admin-muted">
+              <strong>Ingredients</strong> are what you buy: enter what you paid and how much it bought (for example $14.00 for 1 gallon of cream), and it works out the cost per unit.
+            </p>
+            <p className="admin-muted">
+              <strong>Products</strong> are what you make. Build a recipe from ingredients and other products (for example a cake uses a batch of vanilla ice cream, which is itself a product), say how much it makes, and it works out the cost.
+            </p>
+            <p className="admin-muted">
+              <strong>Equipment</strong> has its own section in the menu. Once it's added there, list it on each recipe that needs it.
+            </p>
+          </div>
+        ) : (
+          <form className="admin-form-card" onSubmit={save}>
+            <div className="admin-panel-head">
+              <h2>{selectedId ? form.name || 'Edit' : `New ${TYPE_LABEL[form.type].toLowerCase()}`}</h2>
+              <span className="admin-pill">{TYPE_LABEL[form.type]}</span>
+            </div>
+            <div className="admin-field-row">
+              <label>
+                Name
+                <input value={form.name} onChange={(event) => set('name', event.target.value)} required disabled={!canEdit} placeholder={{ product: 'Vanilla ice cream base', equipment: 'Batch freezer', ingredient: 'Heavy cream' }[form.type]} />
+              </label>
+              <label>
+                Category
+                <input value={form.category} onChange={(event) => set('category', event.target.value)} disabled={!canEdit} placeholder={{ product: 'Base, Pint, Cake...', equipment: 'Freezing, Baking, Prep...', ingredient: 'Dairy, Mix-in, Packaging...' }[form.type]} />
+              </label>
+            </div>
+            {form.type === 'product' ? (
+              <div className="recipe-version-bar">
+                <div className="recipe-version-tabs" role="tablist" aria-label="Versions">
+                  {form.versions.map((version, index) => (
+                    <button key={version.id || index} type="button" role="tab" aria-selected={index === form.vi} className={index === form.vi ? 'is-active' : ''} onClick={() => switchVersion(index)}>
+                      {version.label}
+                      <span className={`recipe-stage recipe-stage-${version.stage}`}>{STAGE_LABEL[version.stage]}</span>
+                    </button>
+                  ))}
+                  {canEdit ? (
+                    <button type="button" className="recipe-version-new" onClick={newVersion}>
+                      + New version
+                    </button>
+                  ) : null}
+                </div>
+                <div className="admin-field-row recipe-version-controls">
+                  <label>
+                    Version name
+                    <input value={form.versions[form.vi].label} onChange={(event) => setVersion({ label: event.target.value })} disabled={!canEdit} placeholder="A, B, Final..." />
+                  </label>
+                  <label>
+                    Stage
+                    <select
+                      value={form.versions[form.vi].stage}
+                      onChange={(event) => (event.target.value === 'published' ? publishVersion() : setVersion({ stage: event.target.value }))}
+                      disabled={!canEdit}
+                    >
+                      <option value="published">Published (the one we make)</option>
+                      <option value="testing">Testing</option>
+                      <option value="archived">Archived</option>
+                    </select>
+                  </label>
+                  {canEdit && form.versions.length > 1 ? (
+                    <button type="button" className="admin-link-button" onClick={deleteVersion}>
+                      Delete this version
+                    </button>
+                  ) : null}
+                </div>
+                <p className="admin-muted">
+                  {form.versions[form.vi].stage === 'published'
+                    ? 'Costs, stock and other recipes use the published version.'
+                    : form.versions.some((version) => version.stage === 'published')
+                      ? 'Publishing this version archives the one published now. Changes save when you click Save.'
+                      : 'No version is published yet, so costs use the first testing version.'}
+                </p>
+              </div>
+            ) : null}
+
+            {form.type === 'equipment' ? (
+              <>
+                <div className="admin-field-row">
+                  <label>
+                    Where it is
+                    <input value={form.location} onChange={(event) => set('location', event.target.value)} disabled={!canEdit} placeholder="Kitchen, back wall" />
+                  </label>
+                  <label>
+                    Make and model
+                    <input value={form.model} onChange={(event) => set('model', event.target.value)} disabled={!canEdit} placeholder="Emery Thompson CB-350" />
+                  </label>
+                </div>
+                <label>
+                  Supplier or service company
+                  <select value={form.supplierId || ''} onChange={(event) => set('supplierId', event.target.value)} disabled={!canEdit}>
+                    <option value="">{form.supplier && !form.supplierId ? `${form.supplier} (not in list)` : 'None'}</option>
+                    {supplierList.map((supplier) => (
+                      <option key={supplier._id} value={supplier._id}>
+                        {supplier.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            ) : form.type === 'ingredient' ? (
+              <>
+                <div className="admin-field-row admin-field-row-3">
+                  <label>
+                    Cost
+                    <input type="number" min="0" step="0.01" value={form.cost} onChange={(event) => set('cost', event.target.value)} disabled={!canEdit} placeholder="Leave blank if not known yet" />
+                  </label>
+                  <label>
+                    Per (amount)
+                    <input type="text" inputMode="decimal" value={form.quantity} placeholder="1, 1/2, 2.5" onChange={(event) => set('quantity', event.target.value)} required disabled={!canEdit} />
+                  </label>
+                  <label>
+                    Unit
+                    <UnitSelect units={units} dimensions={dimensions} value={form.unit} onChange={(value) => set('unit', value)} ariaLabel="Unit" />
+                  </label>
+                </div>
+                <p className="admin-cost-callout">{ingredientCostLabel() || 'Enter a cost to see the cost per unit.'}</p>
+                <div className="admin-field-row">
+                  <label>
+                    Brand
+                    <input value={form.brand} onChange={(event) => set('brand', event.target.value)} disabled={!canEdit} placeholder="LorAnn, Guittard, Darigold..." />
+                  </label>
+                  <label>
+                    Supplier
+                    <select value={form.supplierId || ''} onChange={(event) => set('supplierId', event.target.value)} disabled={!canEdit}>
+                      <option value="">{form.supplier && !form.supplierId ? `${form.supplier} (not in list)` : 'None'}</option>
+                      {supplierList.map((supplier) => (
+                        <option key={supplier._id} value={supplier._id}>
+                          {supplier.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    On hand ({form.unit})
+                    <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
+                  </label>
+                </div>
+                {canEdit ? (
+                  <button type="button" className="admin-link-button inventory-add-supplier" onClick={() => setView('suppliers')}>
+                    Add or edit suppliers
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <div className="admin-field-row">
+                  <label>
+                    Makes (amount)
+                    <input type="text" inputMode="decimal" value={form.yieldQuantity} onChange={(event) => set('yieldQuantity', event.target.value)} required disabled={!canEdit} />
+                  </label>
+                  <label>
+                    Unit
+                    <UnitSelect units={units} dimensions={dimensions} value={form.yieldUnit} onChange={(value) => setForm((current) => ({ ...current, yieldUnit: value, priceUnit: unitById[current.priceUnit]?.dimension === unitById[value]?.dimension ? current.priceUnit : value }))} ariaLabel="Makes unit" />
+                  </label>
+                </div>
+
+                <label>
+                  On hand ({form.yieldUnit})
+                  <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
+                </label>
+
+                <div className="admin-recipe">
+                  <h3>Recipe</h3>
+                  {!form.components.length ? <p className="admin-muted">Add the ingredients and sub-products that go into one batch.</p> : null}
+                  {form.components.map((line, index) => {
+                    const used = itemById[line.itemId];
+                    const dimension = used ? used.dimension : '';
+                    const lineCost = preview?.lines?.[index]?.cost;
+                    return (
+                      <div className="admin-recipe-line" key={index}>
+                        <select value={line.itemId} onChange={(event) => pickLineItem(index, event.target.value)} aria-label="Ingredient or product" disabled={!canEdit}>
+                          <option value="">Choose...</option>
+                          <optgroup label="Ingredients">
+                            {choices.filter((item) => item.type === 'ingredient').map((item) => (
+                              <option key={item._id} value={item._id}>
+                                {item.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Products (sub-products)">
+                            {choices.filter((item) => item.type === 'product').map((item) => (
+                              <option key={item._id} value={item._id} disabled={loopsBack.has(item._id)}>
+                                {item.name}
+                                {loopsBack.has(item._id) ? ` (uses ${form.name || 'this product'})` : ''}
+                              </option>
+                            ))}
+                          </optgroup>
+                        </select>
+                        <input type="text" inputMode="decimal" placeholder="1/8" title="Whole numbers, decimals or fractions: 2, 0.5, 1/8, 1 1/2" value={line.quantity} onChange={(event) => setLine(index, { quantity: event.target.value })} aria-label="Amount" disabled={!canEdit} />
+                        <UnitSelect units={units} dimensions={dimensions} value={line.unit} onChange={(value) => setLine(index, { unit: value })} dimension={dimension} ariaLabel="Unit" />
+                        <span className="admin-recipe-cost">{lineCost == null ? '' : money(lineCost)}</span>
+                        {canEdit ? (
+                          <button type="button" className="admin-link-button" onClick={() => removeLine(index)} aria-label="Remove line">
+                            Remove
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                  {canEdit ? (
+                    <button type="button" className="admin-button" onClick={addLine} disabled={!items.length}>
+                      + Add ingredient or product
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="admin-recipe">
+                  <h3>Equipment</h3>
+                  {!(form.equipment || []).length ? (
+                    <p className="admin-muted">List the equipment this recipe needs. Tick Required for anything it can't be made without.</p>
+                  ) : null}
+                  {(form.equipment || []).map((line, index) => {
+                    const tool = itemById[line.itemId];
+                    const taken = new Set(form.equipment.filter((_, i) => i !== index).map((entry) => entry.itemId));
+                    return (
+                      <div className="admin-recipe-line equipment-line" key={index}>
+                        <select value={line.itemId} onChange={(event) => setTool(index, { itemId: event.target.value })} aria-label="Equipment" disabled={!canEdit}>
+                          <option value="">Choose...</option>
+                          {items
+                            .filter((item) => item.type === 'equipment')
+                            .map((item) => (
+                              <option key={item._id} value={item._id} disabled={taken.has(item._id)}>
+                                {item.name}
+                              </option>
+                            ))}
+                        </select>
+                        <label className="admin-inline-check equipment-required">
+                          <input type="checkbox" checked={line.required !== false} onChange={(event) => setTool(index, { required: event.target.checked })} disabled={!canEdit} /> Required
+                        </label>
+                        <input value={line.note || ''} onChange={(event) => setTool(index, { note: event.target.value })} placeholder={tool ? `How it's used, e.g. "freeze 10 min"` : 'Note (optional)'} aria-label="Note" disabled={!canEdit} />
+                        {tool && !(tool.steps || []).length ? <span className="admin-muted equipment-flag">no training yet</span> : <span />}
+                        {canEdit ? (
+                          <button type="button" className="admin-link-button" onClick={() => removeTool(index)} aria-label="Remove equipment">
+                            Remove
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                  {canEdit ? (
+                    <button type="button" className="admin-button" onClick={addTool} disabled={!items.some((item) => item.type === 'equipment')}>
+                      + Add equipment
+                    </button>
+                  ) : null}
+                  {canEdit && !items.some((item) => item.type === 'equipment') ? <p className="admin-muted">Add equipment first in the Equipment section of the menu.</p> : null}
+                </div>
+
+                <div className="admin-cost-callout">
+                  {preview?.previewError ? (
+                    <span className="admin-muted">{preview.previewError}</span>
+                  ) : preview?.costError ? (
+                    <span className="admin-overdue">{preview.costError}</span>
+                  ) : preview ? (
+                    <>
+                      Batch cost <strong>{money(preview.batchCost)}</strong> · <strong>{unitMoney(preview.unitCost)}</strong> per {form.yieldUnit}
+                    </>
+                  ) : (
+                    'Cost appears here as you add the recipe.'
+                  )}
+                </div>
+
+                <div className="admin-field-row">
+                  <label>
+                    Sells for (optional)
+                    <input type="number" min="0" step="0.01" value={form.price} onChange={(event) => set('price', event.target.value)} disabled={!canEdit} placeholder="7.95" />
+                  </label>
+                  <label>
+                    Per
+                    <UnitSelect units={units} dimensions={dimensions} value={form.priceUnit || form.yieldUnit} onChange={(value) => set('priceUnit', value)} dimension={unitById[form.yieldUnit]?.dimension} ariaLabel="Price unit" />
+                  </label>
+                </div>
+                {preview && preview.priceUnitCost != null && Number(form.price) > 0 ? (
+                  <p className="admin-muted">
+                    Costs {unitMoney(preview.priceUnitCost)} per {form.priceUnit || form.yieldUnit} to make · profit {money(Number(form.price) - preview.priceUnitCost)} ({percent((Number(form.price) - preview.priceUnitCost) / Number(form.price))} margin)
+                  </p>
+                ) : null}
+              </>
+            )}
+
+            <MediaManager media={form.media || []} onChange={(next) => set('media', next)} authHeaders={authHeaders} canEdit={canEdit} />
+
+            {form.type !== 'ingredient' ? (
+              <div className="admin-recipe admin-steps">
+                <h3>{form.type === 'equipment' ? 'Training: how to use it' : 'Instructions'}</h3>
+                {!(form.steps || []).length ? (
+                  <p className="admin-muted">
+                    {form.type === 'equipment'
+                      ? 'Add steps for using, cleaning and caring for it. Each step can have its own photos and videos; they are tagged as training.'
+                      : "Add the steps to make it. Each step can have its own photos and videos; they're tagged as training so staff can learn from them."}
+                  </p>
+                ) : null}
+                {(form.steps || []).map((step, index) => (
+                  <div className="admin-step" key={index}>
+                    <div className="admin-step-head">
+                      <span className="admin-step-number">Step {index + 1}</span>
+                      {canEdit ? (
+                        <span>
+                          <button type="button" className="admin-link-button" onClick={() => moveStep(index, -1)} disabled={index === 0} aria-label="Move step up">
+                            ↑
+                          </button>
+                          <button type="button" className="admin-link-button" onClick={() => moveStep(index, 1)} disabled={index === form.steps.length - 1} aria-label="Move step down">
+                            ↓
+                          </button>
+                          <button type="button" className="admin-link-button" onClick={() => removeStep(index)}>
+                            Remove step
+                          </button>
+                        </span>
+                      ) : null}
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={step.text}
+                      onChange={(event) => setStep(index, { text: event.target.value })}
+                      disabled={!canEdit}
+                      placeholder={form.type === 'equipment' ? 'e.g. Turn the dasher switch on before adding the mix' : 'What to do in this step'}
+                      aria-label={`Step ${index + 1}`}
+                    />
+                    <MediaManager
+                      media={step.media || []}
+                      onChange={(next) => setStep(index, { media: next })}
+                      authHeaders={authHeaders}
+                      canEdit={canEdit}
+                      defaultTraining
+                      label=""
+                    />
+                  </div>
+                ))}
+                {canEdit ? (
+                  <button type="button" className="admin-button" onClick={addStep}>
+                    + Add step
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            <label>
+              Notes
+              <textarea rows={3} value={form.notes} onChange={(event) => set('notes', event.target.value)} disabled={!canEdit} />
+            </label>
+
+            {selected?.usedIn?.length ? (
+              <p className="admin-muted">
+                Used in: {selected.usedIn.map((item) => (selected.type === 'equipment' ? `${item.name}${item.required === false ? ' (optional)' : ' (required)'}` : item.name)).join(', ')}
+              </p>
+            ) : null}
+
+            {canEdit ? (
+              <div className="admin-actions">
+                <button type="submit" className="admin-button admin-button-primary">
+                  {selectedId ? 'Save' : 'Add'}
+                </button>
+                <button type="button" className="admin-button" onClick={() => { setForm(null); setSelectedId(''); }}>
+                  Cancel
+                </button>
+                {selectedId ? (
+                  <button type="button" className="admin-link-button" onClick={remove}>
+                    Delete
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <p className="admin-muted">Only owners and managers can change products.</p>
+            )}
+            {note ? <p className="admin-success">{note}</p> : null}
+          </form>
+        )}
+        {error ? <p className="account-error">{error}</p> : null}
+      </div>
+    </div>
+    </div>
+  );
+}
+
+export default CatalogPanel;

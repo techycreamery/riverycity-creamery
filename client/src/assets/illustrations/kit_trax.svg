@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" role="img" aria-label="Cartoon cat for Kit Trax">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4fafd"/>
+      <stop offset="1" stop-color="#d7edf6"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <rect width="800" height="900" fill="url(#bg)"/>
+
+  <!-- paw prints -->
+  <g fill="#0f6893" opacity="0.18">
+    <g transform="translate(130 170) rotate(-15)"><ellipse cx="0" cy="16" rx="18" ry="15"/><circle cx="-16" cy="-8" r="7"/><circle cx="-5" cy="-17" r="7"/><circle cx="8" cy="-17" r="7"/><circle cx="19" cy="-6" r="7"/></g>
+    <g transform="translate(670 200) rotate(20)"><ellipse cx="0" cy="16" rx="18" ry="15"/><circle cx="-16" cy="-8" r="7"/><circle cx="-5" cy="-17" r="7"/><circle cx="8" cy="-17" r="7"/><circle cx="19" cy="-6" r="7"/></g>
+    <g transform="translate(690 760) rotate(-25)"><ellipse cx="0" cy="16" rx="18" ry="15"/><circle cx="-16" cy="-8" r="7"/><circle cx="-5" cy="-17" r="7"/><circle cx="8" cy="-17" r="7"/><circle cx="19" cy="-6" r="7"/></g>
+  </g>
+
+  <ellipse cx="400" cy="780" rx="240" ry="32" fill="#102030" opacity="0.18" filter="url(#soft)"/>
+
+  <!-- tail -->
+  <path d="M520 760 C640 760 660 640 610 600 C590 585 570 600 585 620 C615 660 590 720 520 720 Z" fill="#f2a65a"/>
+  <path d="M600 610 c10 10 14 24 10 36" stroke="#d9823a" stroke-width="10" fill="none" stroke-linecap="round"/>
+
+  <!-- body -->
+  <path d="M275 780 C265 650 310 570 400 570 C490 570 535 650 525 780 Z" fill="#f2a65a"/>
+  <path d="M350 780 C345 690 368 640 400 640 C432 640 455 690 450 780 Z" fill="#fff4e6"/>
+  <path d="M290 690 q30 -8 50 6 M300 730 q28 -6 46 8 M510 690 q-30 -8 -50 6 M500 730 q-28 -6 -46 8" stroke="#d9823a" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <ellipse cx="335" cy="780" rx="42" ry="20" fill="#e8944a"/>
+  <ellipse cx="465" cy="780" rx="42" ry="20" fill="#e8944a"/>
+
+  <!-- collar -->
+  <path d="M315 585 Q400 625 485 585 L490 606 Q400 650 310 606 Z" fill="#FA6F6B"/>
+  <circle cx="400" cy="642" r="18" fill="#f2b84b" stroke="#c49c68" stroke-width="3"/>
+
+  <!-- ears -->
+  <path d="M265 330 L275 190 L380 270 Z" fill="#f2a65a"/>
+  <path d="M290 305 L297 225 L355 272 Z" fill="#ffc9c4"/>
+  <path d="M535 330 L525 190 L420 270 Z" fill="#f2a65a"/>
+  <path d="M510 305 L503 225 L445 272 Z" fill="#ffc9c4"/>
+
+  <!-- head -->
+  <ellipse cx="400" cy="410" rx="165" ry="145" fill="#f2a65a"/>
+  <path d="M375 270 q8 30 0 56 M400 266 q6 34 0 64 M425 270 q-8 30 0 56" stroke="#d9823a" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <ellipse cx="400" cy="475" rx="90" ry="62" fill="#fff4e6"/>
+
+  <!-- eyes -->
+  <ellipse cx="335" cy="400" rx="30" ry="34" fill="#7cc6b8"/>
+  <ellipse cx="465" cy="400" rx="30" ry="34" fill="#7cc6b8"/>
+  <ellipse cx="335" cy="402" rx="10" ry="26" fill="#102030"/>
+  <ellipse cx="465" cy="402" rx="10" ry="26" fill="#102030"/>
+  <circle cx="345" cy="388" r="7" fill="#fff"/>
+  <circle cx="475" cy="388" r="7" fill="#fff"/>
+
+  <!-- nose, mouth, whiskers -->
+  <path d="M386 452 L414 452 L400 468 Z" fill="#FA6F6B"/>
+  <path d="M400 468 v12 M400 480 q-18 18 -36 4 M400 480 q18 18 36 4" stroke="#5b3a26" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <g stroke="#5b3a26" stroke-width="4" stroke-linecap="round">
+    <line x1="320" y1="465" x2="225" y2="448"/><line x1="320" y1="480" x2="222" y2="484"/><line x1="322" y1="494" x2="232" y2="516"/>
+    <line x1="480" y1="465" x2="575" y2="448"/><line x1="480" y1="480" x2="578" y2="484"/><line x1="478" y1="494" x2="568" y2="516"/>
+  </g>
+  <ellipse cx="300" cy="458" rx="22" ry="12" fill="#FA6F6B" opacity="0.3"/>
+  <ellipse cx="500" cy="458" rx="22" ry="12" fill="#FA6F6B" opacity="0.3"/>
+
+  <!-- ice cream cup -->
+  <g transform="translate(120 610)">
+    <path d="M0 40 L110 40 L96 170 L14 170 Z" fill="#ffffff" stroke="#f1dfc7" stroke-width="4"/>
+    <rect x="6" y="80" width="98" height="26" fill="#FA6F6B" opacity="0.85"/>
+    <path d="M-4 44 C-10 -10 30 -40 55 -40 C82 -40 120 -10 114 44 C90 56 20 56 -4 44 Z" fill="#f3e3c6"/>
+    <circle cx="28" cy="6" r="7" fill="#8a5a3c"/><circle cx="68" cy="-14" r="6" fill="#8a5a3c"/><circle cx="84" cy="20" r="7" fill="#8a5a3c"/>
+    <path d="M20 -8 c10 -14 30 -20 46 -12" stroke="#fff" stroke-width="6" fill="none" opacity="0.6" stroke-linecap="round"/>
+  </g>
+</svg>

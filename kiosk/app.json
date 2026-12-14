@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "River City Order Kiosk",
+    "slug": "river-city-order-kiosk",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rivercitycreamery.kiosk"
+    },
+    "android": {
+      "package": "com.rivercitycreamery.kiosk"
+    }
+  }
+}

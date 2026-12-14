@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "River City Creamery",
+    "slug": "river-city-creamery-mobile",
+    "scheme": "rivercitycreamery",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rivercitycreamery.mobile"
+    },
+    "android": {
+      "package": "com.rivercitycreamery.mobile"
+    },
+    "extra": {
+      "apiBaseUrl": "http://127.0.0.1:5001"
+    },
+    "plugins": [
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.rivercitycreamery"
+        }
+      ]
+    ]
+  }
+}

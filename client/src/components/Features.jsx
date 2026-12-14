@@ -8,7 +8,7 @@ function Features() {
           <div className="section-title">
             <h2>Everything from a quick scoop to dessert for the whole party.</h2>
             <p>
-              River City Creamery serves everyday favorites, take-home formats,
+              Steel Barrel Creamery serves everyday favorites, take-home formats,
               espresso treats, and celebration-ready options for Missoula families
               and events.
             </p>
@@ -55,8 +55,8 @@ function Features() {
             </p>
             <div className="metrics">
               <div className="metric">
-                <strong>24</strong>
-                <span>rotating flavors</span>
+                <strong>60+</strong>
+                <span>flavors</span>
               </div>
               <div className="metric">
                 <strong>7</strong>
@@ -111,34 +111,6 @@ function Features() {
         </div>
       </section>
 
-      <section className="content-block">
-        <div className="section">
-          <div className="section-title">
-            <h2>People come back for the atmosphere as much as the ice cream.</h2>
-            <p>
-              The site should feel like the shop: warm, a little indulgent, and
-              unmistakably local.
-            </p>
-          </div>
-
-          <div className="testimonials-grid">
-            <article className="testimonial">
-              <h3>“Best stop after a river walk.”</h3>
-              <p>
-                House-made waffle cones, no filler flavors, and staff who actually
-                want you to sample half the menu before deciding.
-              </p>
-            </article>
-            <article className="testimonial">
-              <h3>“They catered our launch party.”</h3>
-              <p>
-                The scoop cart looked sharp, the service was fast, and the maple pecan
-                disappeared first.
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
     </>
   );
 }

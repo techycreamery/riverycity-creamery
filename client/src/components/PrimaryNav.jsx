@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import exploreImage from '../assets/chocolate_top_home.jpg';
+import exploreImage from '../assets/chocolate_top.jpg';
+import { isHiddenOrderFilter } from './hiddenProducts';
 
 function orderFilterHref(filter) {
   return `/order?filter=${encodeURIComponent(filter)}`;
@@ -19,8 +20,7 @@ const mobileNavSections = [
       { label: 'Bundles', href: exploreSectionHref('explore-bundles') },
       { label: 'New Arrivals', href: exploreSectionHref('explore-new-arrivals') },
       { label: 'Gluten Free', href: exploreSectionHref('explore-gluten-free') },
-      { label: 'Fat Free', href: exploreSectionHref('explore-fat-free') },
-      { label: 'Dairy Free', href: exploreSectionHref('explore-dairy-free') },
+      { label: 'Vegan', href: exploreSectionHref('explore-vegan') },
       { label: 'Online Exclusives', href: exploreSectionHref('explore-online-exclusives') }
     ]
   },
@@ -35,25 +35,21 @@ const mobileNavSections = [
       { label: 'Ice Cream Cakes', href: orderFilterHref('Cakes') },
       { label: 'Cones and Toppings', href: orderFilterHref('Cones and Toppings') },
       { label: 'Party Boxes', href: orderFilterHref('Party Boxes') },
-      { label: 'Affogato', href: orderFilterHref('Affogato') }
-    ]
+      { label: 'Affogato', href: orderFilterHref('Affogato'), filter: 'Affogato' }
+    ].filter((link) => !isHiddenOrderFilter(link.filter))
   },
   {
     key: 'shops',
     label: 'Scoop Shops',
     href: '/scoop-shops',
-    links: [
-      { label: 'Missoula, MT', href: '/scoop-shops' },
-      { label: 'Hours & Location', href: '/scoop-shops' },
-      { label: 'Maps & Directions', href: '/scoop-shops' }
-    ]
+    links: [{ label: 'Missoula, MT', href: '/scoop-shops' }]
   },
   {
     key: 'story',
     label: 'Our Story',
     href: '/about',
     links: [
-      { label: 'About River City', href: '/about' },
+      { label: 'About Steel Barrel', href: '/about' },
       { label: 'Events & Catering', href: '/about' },
       { label: 'What We Make', href: '/about' },
       { label: 'Missoula Roots', href: '/about' }
@@ -154,15 +150,14 @@ function PrimaryNav({ exploreHref = '/#explore-flavors', mobile = false, onNavig
               <a href={exploreSectionHref('explore-bundles')}>Bundles</a>
               <a href={exploreSectionHref('explore-new-arrivals')}>New Arrivals</a>
               <a href={exploreSectionHref('explore-gluten-free')}>Gluten Free</a>
-              <a href={exploreSectionHref('explore-fat-free')}>Fat Free</a>
-              <a href={exploreSectionHref('explore-dairy-free')}>Dairy Free</a>
+              <a href={exploreSectionHref('explore-vegan')}>Vegan</a>
               <a href={exploreSectionHref('explore-online-exclusives')}>Online Exclusives</a>
             </div>
             <a className="nav-mega-feature" href={exploreSectionHref('explore-flavors')}>
-              <img src={exploreImage} alt="River City Creamery flavors" />
+              <img src={exploreImage} alt="Steel Barrel Creamery flavors" />
               <div>
                 <span className="nav-mega-label">Featured</span>
-                <p>Jump into the homepage explore sections and then move into checkout.</p>
+                <p>Classics, bakery favorites, gluten-free and vegan options.</p>
               </div>
             </a>
           </div>
@@ -187,8 +182,10 @@ function PrimaryNav({ exploreHref = '/#explore-flavors', mobile = false, onNavig
               <a href={orderFilterHref('Cakes')}>Ice Cream Cakes</a>
               <a href={orderFilterHref('Cones and Toppings')}>Cones and Toppings</a>
               <a href={orderFilterHref('Party Boxes')}>Party Boxes</a>
-              <a href={orderFilterHref('Affogato')}>Affogato</a>
-              <a href={orderFilterHref('Containers and Extras')}>Containers and Extras</a>
+              {isHiddenOrderFilter('Affogato') ? null : <a href={orderFilterHref('Affogato')}>Affogato</a>}
+              {isHiddenOrderFilter('Containers and Extras') ? null : (
+                <a href={orderFilterHref('Containers and Extras')}>Containers and Extras</a>
+              )}
               <a href={orderFilterHref('Subscription')}>Subscription</a>
             </div>
           </div>
@@ -208,9 +205,6 @@ function PrimaryNav({ exploreHref = '/#explore-flavors', mobile = false, onNavig
             <div className="nav-mega-column">
               <span className="nav-mega-label">Scoop Shops</span>
               <a href="/scoop-shops">Missoula, MT</a>
-              <a href="/scoop-shops">Hours & Location</a>
-              <a href="/scoop-shops">Maps & Directions</a>
-              <span className="nav-mega-note">More locations can be added here as they open.</span>
             </div>
           </div>
         </div>
@@ -228,7 +222,7 @@ function PrimaryNav({ exploreHref = '/#explore-flavors', mobile = false, onNavig
           <div className="nav-mega-grid">
             <div className="nav-mega-column">
               <span className="nav-mega-label">Our Story</span>
-              <a href="/about">About River City</a>
+              <a href="/about">About Steel Barrel</a>
               <a href="/about">Events & Catering</a>
               <a href="/about">What We Make</a>
               <a href="/about">Missoula Roots</a>

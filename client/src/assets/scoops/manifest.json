@@ -1,0 +1,337 @@
+{
+  "title": "River City Creamery \u2014 isolated ice cream scoop assets",
+  "method": "Built-in image_gen editing; background-extraction",
+  "created": "2026-12-09",
+  "count": 54,
+  "scope": "One cutout for each of the 54 distinct flavor photographs mapped in client/src/components/OrderSection.jsx. Original photos and live website references remain unchanged.",
+  "promptTemplate": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing {flavor} ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout.",
+  "assets": [
+    {
+      "flavor": "Chocolate",
+      "source": "../chocolate_top.PNG",
+      "output": "chocolate_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Chocolate ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Strawberry",
+      "source": "/Users/austincasey/Downloads/IMG_4004.heic",
+      "output": "strawberry_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: Steel Barrel Creamery strawberry scoop product image.\nInput image 1: edit target, the user's actual strawberry ice cream photograph.\nExtract ONLY the central strawberry ice cream scoop from this exact photograph onto a genuinely transparent alpha background. Preserve its actual off-white cream color with subtle pale strawberry tones, natural frozen texture, irregular scooped edges, exact viewing angle, and original lighting. Keep the four small strawberry pieces resting directly on top of the scoop, in their original positions. Keep all ice cream attached to the main scoop, including the small uneven left edge. Remove the wooden board, surrounding whole strawberries, loose fruit pieces around the scoop, and the external cast shadow. This is a faithful cutout of the original scoop, not a redesign: do not make the ice cream bright pink, do not smooth its natural texture, do not invent or rearrange toppings. Center the entire intact scoop on a square canvas with a small transparent margin. No container, dish, cone, props, glow, halo, backdrop, checkerboard, text, or watermark. Output one transparent PNG.",
+      "updated": "2026-12-11",
+      "method": "Built-in image_gen"
+    },
+    {
+      "flavor": "Strawberry Rhubarb",
+      "source": "../strawberry_rhubarb.png",
+      "output": "strawberry_rhubarb_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Strawberry Rhubarb ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Lemon",
+      "source": "../lemon_top_1.PNG",
+      "output": "lemon_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Lemon ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Coconut",
+      "source": "../coconut_top.PNG",
+      "output": "coconut_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Coconut ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Specifically remove both coconut shells and the white solid coconut flesh: keep only the soft ice cream mound and coconut flakes stuck to its surface."
+    },
+    {
+      "flavor": "Creamsicle",
+      "source": "../creamsicle.png",
+      "output": "creamsicle_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Creamsicle ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Cotton Candy",
+      "source": "../cotton_candy_top.PNG",
+      "output": "cotton_candy_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Cotton Candy ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Cookies and Cream",
+      "source": "../cookes_cream_top.PNG",
+      "output": "cookies_and_cream_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Cookies and Cream ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Funfetti Cake",
+      "source": "../funfetti_cake.png",
+      "output": "funfetti_cake_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Funfetti Cake ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove the birthday cake, frosting, candles, streamers and balloons beneath and behind the scoop; retain only the rounded central scoop and its embedded sprinkles."
+    },
+    {
+      "flavor": "Fruit Punch",
+      "source": "../fruit_punch.png",
+      "output": "fruit_punch_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Fruit Punch ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Apple Pie",
+      "source": "../apple_pie.PNG",
+      "output": "apple_pie_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Apple Pie ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Mint Chocolate Chip",
+      "source": "../mint_chocolate_top.PNG",
+      "output": "mint_chocolate_chip_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Mint Chocolate Chip ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all the mint leaves underneath and around the scoop; keep only the white chocolate-flecked ice cream."
+    },
+    {
+      "flavor": "Bubblegum",
+      "source": "../bubblegum.png",
+      "output": "bubblegum_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Bubblegum ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Cardamom",
+      "source": "../cardamom.png",
+      "output": "cardamom_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Cardamom ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Cookie Dough",
+      "source": "../chocolate_chip_cookie_dough.png",
+      "output": "cookie_dough_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Cookie Dough ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Coffee",
+      "source": "../coffee.PNG",
+      "output": "coffee_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Coffee ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Peanut Butter Cup",
+      "source": "../peanut_butter_cup.PNG",
+      "output": "peanut_butter_cup_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Peanut Butter Cup ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Peanut Butter Cookie",
+      "source": "../peanut_butter_cookie.png",
+      "output": "peanut_butter_cookie_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Peanut Butter Cookie ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Peaches and Cream",
+      "source": "../peaches_cream.png",
+      "output": "peaches_and_cream_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Peaches and Cream ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Cherry",
+      "source": "../cherry.png",
+      "output": "cherry_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Cherry ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Cheesecake",
+      "source": "../cheesecake.png",
+      "output": "cheesecake_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Cheesecake ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove the whole flat round cheesecake underneath the ice cream; keep only the domed scoop and attached ragged ice cream edge."
+    },
+    {
+      "flavor": "Chocolate Chocolate Potato Chip",
+      "source": "../chocolate_chocolate_potato_chip.png",
+      "output": "chocolate_chocolate_potato_chip_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Chocolate Chocolate Potato Chip ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Chocolate Chip",
+      "source": "../chocolate_chip.png",
+      "output": "chocolate_chip_scoop.png",
+      "prompt": null,
+      "promptNote": "Initial Chocolate Chip cutout used the same extraction intent; its exact first prompt is not retained in this manifest."
+    },
+    {
+      "flavor": "Chocolate Graham Cracker Pretzel",
+      "source": "../chocolate_graham_cracker_pretzel.png",
+      "output": "chocolate_graham_cracker_pretzel_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Chocolate Graham Cracker Pretzel ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Chocolate Raspberry",
+      "source": "../chocolate_raspberry.png",
+      "output": "chocolate_raspberry_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Chocolate Raspberry ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove the red raspberry sauce ring underneath the scoop and all background chocolate sauce; preserve only the raspberry ripple embedded within the scoop."
+    },
+    {
+      "flavor": "Oatmeal Raisin",
+      "source": "../oatmeal_raisin.png",
+      "output": "oatmeal_raisin_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Oatmeal Raisin ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Mixed Berry",
+      "source": "../mixed_berry.png",
+      "output": "mixed_berry_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Mixed Berry ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Specifically remove every whole berry and all radial berry sauce underneath and around the scoop; preserve only the pink scoop and its embedded berry swirls."
+    },
+    {
+      "flavor": "Sea Salt",
+      "source": "../sea_salt_top.PNG",
+      "output": "sea_salt_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Sea Salt ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove the loose salt pile and all wood; keep only the scoop."
+    },
+    {
+      "flavor": "Shortbread",
+      "source": "../shortbread.png",
+      "output": "shortbread_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Shortbread ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Snickerdoodle",
+      "source": "../snickerdoodle.png",
+      "output": "snickerdoodle_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Snickerdoodle ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Sweet Cream Vanilla",
+      "source": "../sweet_cream_vanilla.png",
+      "output": "sweet_cream_vanilla_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Sweet Cream Vanilla ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove the detached melted cream and the board, keeping just the intact ice cream scoop."
+    },
+    {
+      "flavor": "Sweet Corn",
+      "source": "../sweet_corn.png",
+      "output": "sweet_corn_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Sweet Corn ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "French Vanilla",
+      "source": "../french_vanilla.png",
+      "output": "french_vanilla_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing French Vanilla ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Carrot Cake",
+      "source": "../carrot_cake.png",
+      "output": "carrot_cake_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Carrot Cake ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all carrots, loose walnuts and white cream-cheese dollops around the central beige scoop."
+    },
+    {
+      "flavor": "Banana Cream Pie",
+      "source": "../banana_cream_pie.png",
+      "output": "banana_cream_pie_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Banana Cream Pie ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all banana slices, cookies and flat custard smears around and beneath the scoop."
+    },
+    {
+      "flavor": "Butterscotch Creme Brulee",
+      "source": "../butterscotch_creme_brulee.png",
+      "output": "butterscotch_creme_brulee_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Butterscotch Creme Brulee ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove the white ramekin and every caramel shard outside the scoop; keep the caramel flecks embedded in the scoop."
+    },
+    {
+      "flavor": "Butter Pecan",
+      "source": "../butter_pecan.png",
+      "output": "butter_pecan_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Butter Pecan ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Donut",
+      "source": "../donut.png",
+      "output": "donut_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Donut ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove every donut and the sprinkles underneath the scoop."
+    },
+    {
+      "flavor": "Dulce de Leche",
+      "source": "../dulce_de_leche.png",
+      "output": "dulce_de_leche_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Dulce de Leche ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove the caramel pool and melted cream puddle underneath the scoop."
+    },
+    {
+      "flavor": "Hazelnut",
+      "source": "../hazelnut.png",
+      "output": "hazelnut_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Hazelnut ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Keep the two whole hazelnuts sitting on the ice cream, but remove all the hazelnuts underneath and surrounding it."
+    },
+    {
+      "flavor": "Maple Candied Bacon",
+      "source": "../maple_candied_bacon.png",
+      "output": "maple_candied_bacon_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Maple Candied Bacon ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all three long bacon strips underneath the scoop, all loose bacon pieces and maple syrup. Preserve bacon flecks embedded inside the ice cream."
+    },
+    {
+      "flavor": "Mango Lime",
+      "source": "../mango_lime.png",
+      "output": "mango_lime_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Mango Lime ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Matcha",
+      "source": "../matcha.png",
+      "output": "matcha_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Matcha ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove both long white cream stripes and all powdered tea around the pale-green scoop."
+    },
+    {
+      "flavor": "Key Lime Pie",
+      "source": "../key_lime_pie.png",
+      "output": "key_lime_pie_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Key Lime Pie ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all limes, cookies and crumbs surrounding and underneath the scoop; preserve its embedded graham-cracker ripple."
+    },
+    {
+      "flavor": "Moose Tracks",
+      "source": "../moose_tracks.png",
+      "output": "moose_tracks_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Moose Tracks ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all background fudge and peanut-butter smears and every detached peanut butter cup; retain only candy pieces actually embedded in the scoop."
+    },
+    {
+      "flavor": "Rootbeer",
+      "source": "../rootbeer.png",
+      "output": "rootbeer_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Rootbeer ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove the bottle, cap, liquid pool and all spices underneath and around the scoop."
+    },
+    {
+      "flavor": "Ricotta Fig",
+      "source": "../ricotta_fig.png",
+      "output": "ricotta_fig_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Ricotta Fig ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all flat ricotta, jam and fig wedges surrounding the central scoop."
+    },
+    {
+      "flavor": "Salted Caramel",
+      "source": "../salted_caramel.png",
+      "output": "salted_caramel_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Salted Caramel ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all the flat caramel field and surrounding salt; keep only the scoop and caramel embedded within it."
+    },
+    {
+      "flavor": "Tres Leches",
+      "source": "../tres_leches.png",
+      "output": "tres_leches_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Tres Leches ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove the flat cream background, cinnamon dust, sticks and detached cream dollops. Preserve the irregular intact scoop."
+    },
+    {
+      "flavor": "Turtle",
+      "source": "../turtle.png",
+      "output": "turtle_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Turtle ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all background cocoa powder, caramel stripes, turtle candies and loose pecans. Keep caramel and pecan pieces that are already on or within the central chocolate scoop."
+    },
+    {
+      "flavor": "Pistachio",
+      "source": "../pistachio.png",
+      "output": "pistachio_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Pistachio ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout."
+    },
+    {
+      "flavor": "Pumpkin Spice",
+      "source": "../pumpkin_spice.png",
+      "output": "pumpkin_spice_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Pumpkin Spice ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all pumpkin puree, seeds and spices around or beneath the scoop."
+    },
+    {
+      "flavor": "Honeycomb",
+      "source": "../honeycomb.PNG",
+      "output": "honeycomb_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing Honeycomb ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove the honey pool, honeycomb slab, bowl, dipper and all detached crumbs. Preserve the honeycomb crumbs topping the scoop."
+    },
+    {
+      "flavor": "White Chocolate-Macadamia",
+      "source": "../white_chocolate_macadamia.png",
+      "output": "white_chocolate_macadamia_scoop.png",
+      "prompt": "Use case: background-extraction.\nAsset type: River City Creamery transparent PNG flavor asset.\nInput image 1: edit target, the existing White Chocolate-Macadamia ice cream photograph.\nPrimary request: Extract ONLY the main central ice cream scoop from this exact photograph onto a genuinely transparent background with alpha. Preserve the scoop's original irregular silhouette, color, exact natural texture and embedded mix-ins, viewing angle, and lighting. Retain attached ice cream edges and toppings actually embedded in or on the scoop, but remove all detached crumbs, loose ingredients around it, dishes, cones, surfaces, props, and cast background shadows. Do not repaint, smooth, redesign the scoop, or invent toppings. Center the full intact scoop on a square canvas with a small transparent margin; no cropping of the scoop, no text, no outline, no checkerboard or solid-colored backdrop. Produce one individual transparent PNG cutout. Remove all detached white chocolate chunks and macadamia nuts surrounding the scoop."
+    }
+  ]
+}

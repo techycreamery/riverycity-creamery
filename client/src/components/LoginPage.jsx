@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Footer from './Footer';
 import SiteHeader from './SiteHeader';
+import { accountRequest, migrateBrowserAccount, saveCustomerSession } from './customerSession';
 
 function LoginPage({ openCart, cartCount = 0 }) {
   const [form, setForm] = useState({ email: '', password: '' });
@@ -12,28 +13,28 @@ function LoginPage({ openCart, cartCount = 0 }) {
     setForm((current) => ({ ...current, [name]: value }));
   };
 
-  const handleSubmit = (event) => {
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setError('');
+    setLoading(true);
 
-    const accounts = JSON.parse(localStorage.getItem('riverCityAccounts') || '[]');
-    const account = accounts.find(
-      (item) => item.email.toLowerCase() === form.email.toLowerCase() && item.password === form.password
-    );
-
-    if (!account) {
-      setError('We could not match that email and password.');
-      return;
+    try {
+      let session;
+      try {
+        session = await accountRequest('/login', { method: 'POST', body: form });
+      } catch (loginError) {
+        // An account made before accounts moved to the server may still be in this browser.
+        session = loginError.status === 401 ? await migrateBrowserAccount(form.email, form.password).catch(() => null) : null;
+        if (!session) throw loginError;
+      }
+      saveCustomerSession(session);
+      window.location.assign('/account');
+    } catch (submitError) {
+      setError(submitError.message);
+      setLoading(false);
     }
-
-    localStorage.setItem(
-      'riverCityCurrentUser',
-      JSON.stringify({
-        firstName: account.firstName,
-        lastName: account.lastName,
-        email: account.email
-      })
-    );
-    window.location.assign('/account');
   };
 
   const handleSocialLogin = (provider) => {
@@ -52,7 +53,7 @@ function LoginPage({ openCart, cartCount = 0 }) {
               <span className="eyebrow">Customer Login</span>
               <h1>Sign in to see orders, rewards, and subscriptions.</h1>
               <p>
-                Use your River City account to reorder favorites, check loyalty status,
+                Use your Steel Barrel account to reorder favorites, check loyalty status,
                 and manage your standing dessert habits.
               </p>
             </div>
@@ -81,8 +82,8 @@ function LoginPage({ openCart, cartCount = 0 }) {
                 Password
                 <input type="password" name="password" value={form.password} onChange={handleChange} required />
               </label>
-              <button type="submit" className="button button-primary">
-                Sign In
+              <button type="submit" className="button button-primary" disabled={loading}>
+                {loading ? 'Signing In...' : 'Sign In'}
               </button>
               {error ? <p className="account-error">{error}</p> : null}
               <p className="account-helper">

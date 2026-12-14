@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Footer from './Footer';
 import SiteHeader from './SiteHeader';
+import { accountRequest, saveCustomerSession } from './customerSession';
 
 function SignupPage({ openCart, cartCount = 0 }) {
   const [form, setForm] = useState({
@@ -17,39 +18,21 @@ function SignupPage({ openCart, cartCount = 0 }) {
     setForm((current) => ({ ...current, [name]: value }));
   };
 
-  const handleSubmit = (event) => {
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setError('');
+    setLoading(true);
 
-    const accounts = JSON.parse(localStorage.getItem('riverCityAccounts') || '[]');
-    const exists = accounts.some((item) => item.email.toLowerCase() === form.email.toLowerCase());
-
-    if (exists) {
-      setError('An account with that email already exists.');
-      return;
+    try {
+      const session = await accountRequest('/signup', { method: 'POST', body: form });
+      saveCustomerSession(session);
+      window.location.assign('/account');
+    } catch (submitError) {
+      setError(submitError.message);
+      setLoading(false);
     }
-
-    const newAccount = {
-      ...form,
-      rewardsPoints: 125,
-      tier: 'Neighborhood Regular',
-      subscriptions: [
-        {
-          name: 'Monthly Pint Club',
-          status: 'Available to start'
-        }
-      ]
-    };
-
-    localStorage.setItem('riverCityAccounts', JSON.stringify([...accounts, newAccount]));
-    localStorage.setItem(
-      'riverCityCurrentUser',
-      JSON.stringify({
-        firstName: form.firstName,
-        lastName: form.lastName,
-        email: form.email
-      })
-    );
-    window.location.assign('/account');
   };
 
   const handleSocialSignup = (provider) => {
@@ -107,10 +90,11 @@ function SignupPage({ openCart, cartCount = 0 }) {
               </label>
               <label>
                 Password
-                <input type="password" name="password" value={form.password} onChange={handleChange} required />
+                <input type="password" name="password" value={form.password} onChange={handleChange} minLength={10} autoComplete="new-password" required />
+                <span className="account-helper">At least 10 characters.</span>
               </label>
-              <button type="submit" className="button button-primary">
-                Create Account
+              <button type="submit" className="button button-primary" disabled={loading}>
+                {loading ? 'Creating Account...' : 'Create Account'}
               </button>
               {error ? <p className="account-error">{error}</p> : null}
               <p className="account-helper">

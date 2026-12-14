@@ -1,48 +1,48 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Footer from './Footer';
 import SiteHeader from './SiteHeader';
+import CommunicationPreferences from './CommunicationPreferences';
+import { accountRequest, clearCustomerSession, readCustomerSession } from './customerSession';
 
-function readCurrentUser() {
-  try {
-    return JSON.parse(localStorage.getItem('riverCityCurrentUser') || 'null');
-  } catch {
-    return null;
-  }
-}
-
-function readAccounts() {
-  try {
-    return JSON.parse(localStorage.getItem('riverCityAccounts') || '[]');
-  } catch {
-    return [];
-  }
-}
-
-function readOrders() {
-  try {
-    return JSON.parse(localStorage.getItem('riverCityOrders') || '[]');
-  } catch {
-    return [];
-  }
+function currency(value) {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value || 0);
 }
 
 function AccountPage({ openCart, cartCount = 0 }) {
-  const currentUser = readCurrentUser();
+  const [session] = useState(readCustomerSession);
+  const [customer, setCustomer] = useState(session?.customer || null);
+  const [orders, setOrders] = useState([]);
+  const [loadError, setLoadError] = useState('');
 
-  if (!currentUser) {
-    window.location.assign('/login');
+  useEffect(() => {
+    if (!session?.token) {
+      window.location.assign('/login');
+      return;
+    }
+    accountRequest('/me', { token: session.token })
+      .then((payload) => {
+        setCustomer(payload.customer);
+        setOrders(payload.orders || []);
+      })
+      .catch((error) => {
+        if (error.status === 401) {
+          clearCustomerSession();
+          window.location.assign('/login');
+          return;
+        }
+        setLoadError(error.message);
+      });
+  }, [session]);
+
+  if (!session?.token || !customer) {
     return null;
   }
 
-  const account = readAccounts().find(
-    (item) => item.email.toLowerCase() === currentUser.email.toLowerCase()
-  );
-  const orders = readOrders().filter(
-    (item) => item.email.toLowerCase() === currentUser.email.toLowerCase()
-  );
+  const currentUser = customer;
+  const account = null;
 
   const logout = () => {
-    localStorage.removeItem('riverCityCurrentUser');
+    clearCustomerSession();
     window.location.assign('/');
   };
 
@@ -65,14 +65,21 @@ function AccountPage({ openCart, cartCount = 0 }) {
           </div>
 
           <div className="account-dashboard">
+            <CommunicationPreferences email={currentUser.email} />
             <section className="account-card">
               <h2>Previous Orders</h2>
+              {loadError ? <p className="account-error">{loadError}</p> : null}
               {orders.length ? (
                 orders.map((order) => (
-                  <article className="account-list-item" key={order.id}>
-                    <strong>{order.summary}</strong>
-                    <span>{order.date}</span>
-                    <span>{order.total}</span>
+                  <article className="account-list-item" key={order.reference}>
+                    <strong>
+                      Order #{order.reference} · {order.status}
+                    </strong>
+                    <span>{order.items.map((item) => `${item.quantity} x ${[item.flavor, item.size].filter(Boolean).join(' ') || item.name}`).join(', ')}</span>
+                    <span>
+                      {currency(order.total)}
+                      {order.amountDue > 0 && !order.cancelled ? ` · ${currency(order.amountDue)} due` : order.paid ? ' · Paid' : ''}
+                    </span>
                   </article>
                 ))
               ) : (

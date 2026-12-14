@@ -1,0 +1,186 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const Order = require('../models/Order');
+const inMemoryOrders = require('../lib/inMemoryOrders');
+const { getStripeClient } = require('../lib/stripe');
+const {
+  assertTotalMatches,
+  createHttpError,
+  normalizeOrderPayload,
+  priceOrder
+} = require('../lib/orderPayload');
+const { recordUse } = require('../lib/discounts');
+const { deliveryZones } = require('../lib/delivery');
+
+const router = express.Router();
+const { choices } = require('../lib/communicationSecurity');
+const { notifyOrder } = require('../lib/communications');
+
+function requireStripe() {
+  const stripe = getStripeClient();
+
+  if (!stripe) {
+    throw createHttpError(
+      503,
+      'Stripe is not configured. Add STRIPE_SECRET_KEY on the server and try again.'
+    );
+  }
+
+  return stripe;
+}
+
+function amountToCents(amount) {
+  return Math.round(Number(amount) * 100);
+}
+
+async function findOrderByPaymentIntentId(paymentIntentId) {
+  if (mongoose.connection.readyState === 1) {
+    return Order.findOne({ paymentIntentId });
+  }
+
+  return inMemoryOrders.getOrderByPaymentIntentId(paymentIntentId);
+}
+
+function sendError(res, error) {
+  const body = { error: error.message };
+  if (error.code) body.code = error.code;
+  if (error.total !== undefined) body.total = error.total;
+  return res.status(error.statusCode || 500).json(body);
+}
+
+// Current server prices for a cart: items, delivery fee, discount code and total, so
+// checkout can show (and send) the real total before payment. Needs no Stripe keys.
+router.post('/price-cart', async (req, res) => {
+  try {
+    const priced = await priceOrder(req.body || {}, { requireDeliveryZip: false });
+    return res.json({
+      items: priced.items.map((item) => ({ price: item.price, quantity: item.quantity })),
+      subtotal: priced.subtotal,
+      deliveryZip: priced.deliveryZip,
+      deliveryFee: priced.deliveryFee,
+      needsDeliveryZip: priced.needsDeliveryZip,
+      discountCode: priced.discountCode,
+      discounts: priced.discounts,
+      discountTotal: priced.discountTotal,
+      total: priced.total,
+      partyNight: priced.partyNight,
+      deliveryOpen: priced.deliveryOpen,
+      deliveryStartsOn: priced.deliveryStartsOn
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+// ZIP codes we deliver to and their fees.
+router.get('/delivery-zones', (req, res) => res.json({ zones: deliveryZones() }));
+
+router.post('/create-intent', async (req, res) => {
+  try {
+    const priced = await priceOrder(req.body || {});
+    if (priced.partyNight) {
+      return res.status(409).json({ error: "Tonight's party orders are paid later by payment link, not by card here.", code: 'PARTY_NIGHT' });
+    }
+    const stripe = requireStripe();
+    assertTotalMatches(priced.total, req.body?.total);
+
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: amountToCents(priced.total),
+      currency: 'usd',
+      payment_method_types: ['card'],
+      receipt_email: req.body?.customer?.email || undefined,
+      metadata: {
+        source: req.body?.source || 'web',
+        itemCount: String(priced.items.reduce((sum, item) => sum + item.quantity, 0)),
+        ...(priced.discountCode ? { discountCode: priced.discountCode } : {}),
+        ...(priced.deliveryZip ? { deliveryZip: priced.deliveryZip } : {})
+      }
+    });
+
+    return res.json({
+      clientSecret: paymentIntent.client_secret,
+      paymentIntentId: paymentIntent.id
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+router.post('/confirm-order', async (req, res) => {
+  try {
+    const stripe = requireStripe();
+    const paymentIntentId = String(req.body?.paymentIntentId || '').trim();
+
+    if (!paymentIntentId) {
+      throw createHttpError(400, 'paymentIntentId is required.');
+    }
+
+    const existingOrder = await findOrderByPaymentIntentId(paymentIntentId);
+
+    if (existingOrder) {
+      return res.json(existingOrder);
+    }
+
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
+      expand: ['latest_charge']
+    });
+
+    if (paymentIntent.status !== 'succeeded') {
+      throw createHttpError(
+        400,
+        `Payment is not complete. Stripe returned status "${paymentIntent.status}".`
+      );
+    }
+
+    const { orderData, computedTotal } = await normalizeOrderPayload(req.body, { paid: true });
+    const paidAmount = Number((paymentIntent.amount_received / 100).toFixed(2));
+
+    if (amountToCents(computedTotal) !== paymentIntent.amount_received) {
+      throw createHttpError(400, 'Paid amount does not match the order total.');
+    }
+
+    const charge = paymentIntent.latest_charge && typeof paymentIntent.latest_charge === 'object'
+      ? paymentIntent.latest_charge
+      : null;
+    const cardDetails = charge?.payment_method_details?.card || {};
+
+    const saved = mongoose.connection.readyState === 1
+      ? await new Order({
+          ...orderData,
+          communicationConsent: { ...choices(req.body.communicationPreferences), recordedAt: new Date().toISOString() },
+          paymentTestMode: !paymentIntent.livemode,
+          paymentProvider: 'stripe',
+          paymentIntentId,
+          paymentStatus: paymentIntent.status,
+          amountPaid: paidAmount,
+          paymentMethodBrand: cardDetails.brand,
+          paymentMethodLast4: cardDetails.last4
+        }).save()
+      : inMemoryOrders.createOrder({
+          ...orderData,
+          communicationConsent: { ...choices(req.body.communicationPreferences), recordedAt: new Date().toISOString() },
+          paymentTestMode: !paymentIntent.livemode,
+          paymentProvider: 'stripe',
+          paymentIntentId,
+          paymentStatus: paymentIntent.status,
+          amountPaid: paidAmount,
+          paymentMethodBrand: cardDetails.brand,
+          paymentMethodLast4: cardDetails.last4
+        });
+
+    await require('../lib/automation').fire('order.created', { order: saved.toObject ? saved.toObject() : saved });
+
+    if (orderData.discountCode) {
+      await recordUse(orderData.discountCode).catch((error) => console.error('Could not record discount use:', error.message));
+    }
+
+    // Queue the confirmation and reminder now; the worker's scan is the fallback.
+    notifyOrder(saved);
+
+    return res.status(201).json(saved);
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+module.exports = router;

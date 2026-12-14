@@ -5,6 +5,11 @@ client/dist/
 client/build/
 .DS_Store
 server/.env
+client/.env.local
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+client/assets-originals/
+
+# Party-night order copies (customer details)
+server/data/
