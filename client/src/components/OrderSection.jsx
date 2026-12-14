@@ -69,7 +69,7 @@ import sheetCakeIcon from '../assets/sheet_cake_icon.png';
 import { takeHomeFlavors } from './flavorCatalog';
 import pupTraxIllustration from '../assets/illustrations/pup_trax.svg';
 import kitTraxIllustration from '../assets/illustrations/kit_trax.svg';
-import { getContainerImage } from './containerImages';
+import { getContainerImage, getScoopImage } from './containerImages';
 import cakeIllustration from '../assets/illustrations/ice_cream_cake.svg';
 import partyBoxIllustration from '../assets/illustrations/party_in_a_box.svg';
 import { isHiddenOrderFilter, isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
@@ -481,13 +481,16 @@ function getProductImages(product) {
   if (product.kind === 'take-home') {
     const photo = flavorImageMap[product.name]?.hoverImage;
     const container = getContainerImage(product.name);
+    // Phones show the scoop cutout (or the tub when there's no scoop picture).
+    const phoneImage = getScoopImage(product.name) || container || null;
     if (!photo && container) {
       // No flavor photo yet: the container is the card picture, with no hover swap.
-      return { defaultImage: container, hoverImage: null };
+      return { defaultImage: container, hoverImage: null, phoneImage };
     }
     return {
       defaultImage: photo || ccImage,
-      hoverImage: container || ccImage
+      hoverImage: container || ccImage,
+      phoneImage
     };
   }
 
@@ -909,6 +912,9 @@ function OrderSection({
                       {productImages.hoverImage ? (
                         <img className="flavor-showcase-image flavor-showcase-image-hover" src={productImages.hoverImage} alt="" aria-hidden="true" loading="lazy" decoding="async" />
                       ) : null}
+                      {productImages.phoneImage ? (
+                        <img className="flavor-showcase-image flavor-showcase-image-phone" src={productImages.phoneImage} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+                      ) : null}
                       {product.holidayFlavor ? (
                         <div className="holiday-frame" aria-hidden="true">
                           <img className="holiday-frame-holly holiday-frame-holly-left" src={hollySprig} alt="" />
@@ -933,7 +939,7 @@ function OrderSection({
                               aria-label={`${product.name} ${size.name} ${currency(size.price)}`}
                             >
                               <img src={size.icon} alt="" aria-hidden="true" className="take-home-size-icon" />
-                              <span className="take-home-image-size-name">{size.name}</span>
+                              <span className="take-home-image-size-name">{size.name === 'Half Gallon' ? (<><span className="size-name-long">Half Gallon</span><span className="size-name-short">½ Gal</span></>) : size.name}</span>
                               <span className="take-home-image-size-price">{currency(size.price)}</span>
                             </button>
                           ))}

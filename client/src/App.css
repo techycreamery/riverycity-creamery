@@ -863,6 +863,10 @@ textarea {
   opacity: 0;
 }
 
+.flavor-showcase-image-phone {
+  display: none;
+}
+
 .take-home-image-frame .flavor-showcase-image-hover {
   object-fit: contain;
   object-position: center;
@@ -5559,4 +5563,75 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
     font-size: clamp(1.6rem, 7vw, 2rem);
     margin-bottom: 24px;
   }
+}
+
+/* ---- Order page on phones: tub pictures, size buttons under the picture ---- */
+@media (max-width: 720px) {
+  .flavor-showcase-grid {
+    gap: 22px 14px;
+  }
+
+  /* Show the scoop picture instead of the full photo */
+  .take-home-image-frame:has(.flavor-showcase-image-phone) {
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, #f6f1ea 0%, #ece4d8 100%);
+    border-radius: 10px;
+  }
+  .take-home-image-frame:has(.flavor-showcase-image-phone) .flavor-showcase-image-default,
+  .take-home-image-frame:has(.flavor-showcase-image-phone) .flavor-showcase-image-hover {
+    display: none;
+  }
+  .take-home-image-frame .flavor-showcase-image-phone {
+    display: block;
+    position: static;
+    opacity: 1;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: contain;
+    padding: 10%;
+    box-sizing: border-box;
+    filter: drop-shadow(0 10px 14px rgba(12, 41, 64, 0.18));
+  }
+  .take-home-image-frame .flavor-image-add-hint {
+    display: none;
+  }
+
+  /* Size buttons sit under the tub, always readable */
+  .take-home-image-frame .take-home-selector-panel {
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+    min-height: 0;
+    border-top: 1px solid rgba(12, 41, 64, 0.1);
+    background: #fff;
+  }
+  .take-home-image-frame .take-home-size-icon {
+    display: none;
+  }
+  .take-home-image-frame .take-home-image-size-button {
+    gap: 2px;
+    padding: 9px 2px 8px;
+    min-height: 48px;
+    align-content: center;
+  }
+  .take-home-image-frame .take-home-image-size-name {
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+  .take-home-image-frame .take-home-image-size-price {
+    font-size: 0.68rem;
+    color: var(--navy);
+  }
+  .take-home-image-frame .take-home-image-size-button:active {
+    background: #e8f1f6;
+  }
+}
+
+.size-name-short { display: none; }
+@media (max-width: 720px) {
+  .take-home-image-frame .size-name-long { display: none; }
+  .take-home-image-frame .size-name-short { display: inline; }
 }
