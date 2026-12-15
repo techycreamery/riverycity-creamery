@@ -45,6 +45,9 @@ const orderSchema = new mongoose.Schema({
     default: 'pickup'
   },
   pickupTime: { type: String, trim: true },
+  // The store a pickup order is collected from (lib/stores.js).
+  storeId: { type: String, trim: true },
+  storeName: { type: String, trim: true },
   deliveryWindow: { type: String, trim: true },
   notes: { type: String, trim: true, maxlength: 500 },
   items: {

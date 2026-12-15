@@ -28,6 +28,9 @@ const connectionRoutes = require('./routes/connectionRoutes');
 app.use('/api/admin', connectionRoutes.admin);
 app.use('/api', connectionRoutes.publicRoutes);
 const socialRoutes = require('./routes/socialRoutes');
+const storeRoutes = require('./routes/storeRoutes');
+app.use('/api/admin', storeRoutes.admin);
+app.use('/api', storeRoutes.publicRoutes);
 app.use('/api/admin', socialRoutes.admin);
 app.use('/api', socialRoutes.publicRoutes);
 // Uploaded photos and videos. Random file names; long cache since a file never changes.

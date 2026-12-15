@@ -15,6 +15,7 @@ const payments = require('../lib/orderPayments');
 // customers, mailing list, online chats, tasks and users. Mounted at /api/admin.
 const router = express.Router();
 
+const stores = require('../lib/stores');
 const anyone = requireAdmin();
 const managers = requireAdmin('owner', 'manager');
 const owners = requireAdmin('owner');
@@ -307,6 +308,12 @@ router.post('/orders', anyone, handle(async (req, res) => {
   const pickupTime = clean(body.pickupTime, 16);
   const deliveryWindow = clean(body.deliveryWindow, 80);
   if (fulfillmentMethod === 'pickup' && pickupTime && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(pickupTime)) throw userError('Pick a pickup date and time.');
+  // Staff can book any time the store is open (past times too); "outside store hours" is an explicit choice.
+  let pickupStore = null;
+  if (fulfillmentMethod === 'pickup') {
+    pickupStore = await stores.forPickup(body.storeId);
+    if (pickupTime && body.outsideHours !== true) stores.checkPickupTime(pickupStore, pickupTime, { staff: true });
+  }
   if (fulfillmentMethod === 'delivery') {
     if (!customer.address) throw userError('Delivery orders need an address.');
     if (!deliveryWindow) throw userError('Pick a delivery window.');
@@ -325,6 +332,8 @@ router.post('/orders', anyone, handle(async (req, res) => {
     customer,
     fulfillmentMethod,
     pickupTime: fulfillmentMethod === 'pickup' ? pickupTime : undefined,
+    storeId: pickupStore ? pickupStore._id : undefined,
+    storeName: pickupStore ? pickupStore.name : undefined,
     deliveryWindow: fulfillmentMethod === 'delivery' ? deliveryWindow : undefined,
     deliveryZip: priced.deliveryZip || undefined,
     notes: clean(body.notes, 500),

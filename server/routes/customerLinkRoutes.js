@@ -27,6 +27,7 @@ function publicOrder(order) {
     firstName: order.customer?.firstName || '',
     fulfillmentMethod: order.fulfillmentMethod,
     pickupTime: order.pickupTime || '',
+    storeName: order.storeName || '',
     deliveryWindow: order.deliveryWindow || '',
     items: (order.items || []).map((item) => ({ name: item.name, flavor: item.flavor, size: item.size, quantity: item.quantity, price: item.price })),
     subtotal: order.subtotal,
@@ -60,23 +61,24 @@ router.post('/pay/:token/checkout', handle(async (req, res) => {
 }));
 
 // ---- Choose or change the pickup/delivery time ----
-function slotsFor(order) {
+async function slotsFor(order) {
   if (order.fulfillmentMethod === 'delivery') {
     return buildWindows().map((window) => ({ id: window.id, day: window.day, date: window.date, time: window.time, value: window.label }));
   }
-  return buildPickupTimes();
+  // Pickup times at the order's own store; older orders without one use the only pickup store.
+  return buildPickupTimes(new Date(), order.storeId || undefined).catch(() => buildPickupTimes(new Date()));
 }
 
 router.get('/schedule/:token', handle(async (req, res) => {
   const order = await orderByToken('scheduleToken', req.params.token);
-  res.json({ order: publicOrder(order), slots: order.status === 'Cancelled' ? [] : slotsFor(order) });
+  res.json({ order: publicOrder(order), slots: order.status === 'Cancelled' ? [] : await slotsFor(order) });
 }));
 
 router.post('/schedule/:token', handle(async (req, res) => {
   const order = await orderByToken('scheduleToken', req.params.token);
   if (['Completed', 'Cancelled'].includes(order.status)) throw fail('This order can no longer be rescheduled. Please contact the creamery.');
   const value = String(req.body?.value || '');
-  const allowed = slotsFor(order).some((slot) => slot.value === value);
+  const allowed = (await slotsFor(order)).some((slot) => slot.value === value);
   if (!allowed) throw fail('That time is no longer available. Please choose another.');
   let changes;
   let text;

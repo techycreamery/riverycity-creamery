@@ -204,7 +204,7 @@ test('a party order is saved without a card, marked pay at pickup, and copied to
 
 test('pickup times: start December 16, every 30 minutes noon to 9:30 PM, no holidays', async () => {
   const { buildPickupTimes } = require('../routes/deliveryWindowsRoutes');
-  const times = buildPickupTimes(new Date('2026-12-12T19:50:00-07:00'));
+  const times = await buildPickupTimes(new Date('2026-12-12T19:50:00-07:00'));
   assert.equal(times[0].value, '2026-12-16T12:00');
   const first = times.filter((t) => t.day === '2026-12-16');
   assert.equal(first.length, 20);
@@ -214,7 +214,7 @@ test('pickup times: start December 16, every 30 minutes noon to 9:30 PM, no holi
   assert.ok(!days.has('2026-12-25'));
   assert.ok(days.has('2027-01-01'));
   // Once the shop is open, the 30-minute lead time applies.
-  const later = buildPickupTimes(new Date('2026-12-20T15:10:00-07:00'));
+  const later = await buildPickupTimes(new Date('2026-12-20T15:10:00-07:00'));
   assert.equal(later[0].value, '2026-12-20T16:00');
 
   // The server refuses a pickup before December 16.

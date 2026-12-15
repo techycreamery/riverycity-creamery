@@ -2,6 +2,7 @@ const { quantityOf, unitPriceCents } = require('./pricing');
 const { formatName, formatFullName } = require('./names');
 const { deliveryFeeCents, normalizeZip, DeliveryError } = require('./delivery');
 const discounts = require('./discounts');
+const stores = require('./stores');
 const launch = require('./launch');
 
 function createHttpError(statusCode, message) {
@@ -179,11 +180,12 @@ async function normalizeOrderPayload(body = {}, { paid = false } = {}) {
     total
   } = body;
 
-  if (!paid && fulfillmentMethod === 'pickup' && pickupTime) {
-    const pickupDay = String(pickupTime).slice(0, 10);
-    if (pickupDay < launch.PICKUP_STARTS_AT.slice(0, 10)) {
-      throw new DeliveryError(`Pickup starts ${launch.PICKUP_STARTS_LABEL}. Choose a later pickup time.`, 'PICKUP_CLOSED');
-    }
+  // Pickup: the time has to be one the chosen store is open. A paid order has already been
+  // charged (checkout checks first, see /api/stores/check-pickup), so it is saved either way.
+  let pickupStore = null;
+  if (fulfillmentMethod === 'pickup') {
+    pickupStore = await stores.forPickup(body.storeId);
+    if (!paid && pickupTime) stores.checkPickupTime(pickupStore, pickupTime, { now: launch.now() });
   }
 
   const normalizedCustomer = normalizeCustomer(customer, body);
@@ -213,6 +215,8 @@ async function normalizeOrderPayload(body = {}, { paid = false } = {}) {
       customer: normalizedCustomer,
       fulfillmentMethod,
       pickupTime,
+      storeId: pickupStore ? pickupStore._id : undefined,
+      storeName: pickupStore ? pickupStore.name : undefined,
       deliveryWindow,
       deliveryZip: priced.deliveryZip || undefined,
       notes,

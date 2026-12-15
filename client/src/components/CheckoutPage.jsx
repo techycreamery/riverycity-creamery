@@ -4,6 +4,7 @@ import { loadStripe } from '@stripe/stripe-js';
 import textLogo from '../assets/steel-barrel-wordmark.svg';
 import Footer from './Footer';
 import TimeSlotPicker from './TimeSlotPicker';
+import { useStores, addressLine } from './storeChoice';
 import { getCartItemImage } from './cartImages';
 import { savePartyOrderOnDevice } from '../lib/partyOrders';
 import { saveOrderConfirmation } from '../lib/orderConfirmation';
@@ -73,6 +74,7 @@ function buildOrderPayload(form, cart, pricing, discountCode) {
     deliveryZip: form.fulfillmentMethod === 'delivery' ? form.deliveryZip : '',
     discountCode,
     pickupTime: form.pickupTime,
+    storeId: form.fulfillmentMethod === 'pickup' ? form.storeId : '',
     deliveryWindow: form.deliveryWindow,
     notes: form.notes,
     customer: {
@@ -107,6 +109,9 @@ function CheckoutForm({
   deliveryWindowsStatus,
   pickupTimes,
   pickupTimesStatus,
+  pickupStores,
+  pickupStore,
+  onChooseStore,
   subtotal,
   paymentClientSecret,
   paymentIntentStatus,
@@ -194,6 +199,27 @@ function CheckoutForm({
           </label>
         ) : (
           <div className="delivery-picker">
+            {pickupStores.length > 1 ? (
+              <fieldset className="store-picker">
+                <legend>Pick up from</legend>
+                {pickupStores.map((entry) => (
+                  <label key={entry.id} className={`store-option${pickupStore?.id === entry.id ? ' is-selected' : ''}`}>
+                    <input type="radio" name="storeId" value={entry.id} checked={pickupStore?.id === entry.id} onChange={() => onChooseStore(entry.id)} />
+                    <span>
+                      <strong>{entry.name}</strong>
+                      <span>{addressLine(entry)}</span>
+                      <span className="store-option-today">{entry.today}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            ) : pickupStore ? (
+              <p className="store-single">
+                Pickup at <strong>{pickupStore.name}</strong>
+                {addressLine(pickupStore) ? `, ${addressLine(pickupStore)}` : ''}. {pickupStore.today}.
+              </p>
+            ) : null}
+            {pickupTimesStatus === 'choose' ? <p className="delivery-window-message">Choose a store to see pickup times.</p> : null}
             {pickupTimesStatus === 'loading' ? <p className="delivery-window-message">Loading pickup times...</p> : null}
             {pickupTimesStatus === 'error' ? <p className="delivery-window-message">Unable to load pickup times right now.</p> : null}
             {pickupTimesStatus === 'ready' && !pickupTimes.length ? (
@@ -350,6 +376,7 @@ function CheckoutPage({ onOrderComplete }) {
     pickupTime: '',
     deliveryWindow: '',
     notes: '',
+    storeId: '',
     orderEmail: true,
     orderSms: false,
     marketingEmail: false,
@@ -371,6 +398,7 @@ function CheckoutPage({ onOrderComplete }) {
   const [codeEmail, setCodeEmail] = useState('');
   const [codeMessage, setCodeMessage] = useState({ type: 'idle', text: '' });
   const [pickupTimes, setPickupTimes] = useState([]);
+  const { pickupStores, store: pickupStore, storeId, choose: chooseStore } = useStores();
   const [pickupTimesStatus, setPickupTimesStatus] = useState('idle');
 
   const subtotal = useMemo(
@@ -560,14 +588,26 @@ function CheckoutPage({ onOrderComplete }) {
     let cancelled = false;
 
     async function loadPickupTimes() {
+      if (!storeId) {
+        setPickupTimes([]);
+        setPickupTimesStatus(pickupStores.length > 1 ? 'choose' : 'loading');
+        return;
+      }
       setPickupTimesStatus('loading');
       try {
-        const response = await fetch('/api/delivery-windows/pickup');
+        const response = await fetch(`/api/delivery-windows/pickup?store=${encodeURIComponent(storeId)}`);
         const payload = await readJson(response);
         if (!response.ok) throw new Error(payload.error || 'Unable to load pickup times.');
         if (!cancelled) {
-          setPickupTimes(payload.times || []);
+          const times = payload.times || [];
+          setPickupTimes(times);
           setPickupTimesStatus('ready');
+          // A time picked at another store may not exist at this one.
+          setForm((current) => ({
+            ...current,
+            storeId,
+            pickupTime: times.some((slot) => slot.value === current.pickupTime) ? current.pickupTime : ''
+          }));
         }
       } catch {
         if (!cancelled) setPickupTimesStatus('error');
@@ -581,7 +621,7 @@ function CheckoutPage({ onOrderComplete }) {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [storeId, pickupStores.length]);
 
   useEffect(() => {
     let cancelled = false;
@@ -752,6 +792,23 @@ function CheckoutPage({ onOrderComplete }) {
         });
         return;
       }
+
+      // Check the time against the store's hours before the card is charged.
+      try {
+        const response = await fetch('/api/stores/check-pickup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ storeId: form.storeId, pickupTime: form.pickupTime })
+        });
+        const payload = await readJson(response);
+        if (!response.ok) {
+          setStatus({ type: 'error', message: payload.error || 'Choose another pickup time.' });
+          return;
+        }
+      } catch {
+        setStatus({ type: 'error', message: "We couldn't check the pickup time. Please try again." });
+        return;
+      }
     }
 
     setStatus({ type: 'loading', message: 'Submitting your order...' });
@@ -852,6 +909,9 @@ function CheckoutPage({ onOrderComplete }) {
                 deliveryWindows={deliveryWindows}
                 deliveryWindowsStatus={deliveryWindowsStatus}
                 pickupTimes={pickupTimes}
+                pickupStores={pickupStores}
+                pickupStore={pickupStore}
+                onChooseStore={chooseStore}
                 pickupTimesStatus={pickupTimesStatus}
                 paymentClientSecret={paymentClientSecret}
                 paymentIntentStatus={paymentIntentStatus}

@@ -20,6 +20,7 @@ import ConnectionsPanel from './admin/ConnectionsPanel';
 import NotificationsPanel from './admin/NotificationsPanel';
 import SiteSetupPanel from './admin/SiteSetupPanel';
 import SocialsPanel from './admin/SocialsPanel';
+import StoresPanel from './admin/StoresPanel';
 import NotificationBell from './admin/NotificationBell';
 
 // Which tabs each role sees. Owners see everything.
@@ -40,6 +41,7 @@ const TABS = [
   { id: 'Socials', group: 'Marketing', roles: MANAGERS },
   { id: 'Products', group: 'Kitchen', roles: ALL },
   { id: 'Equipment', group: 'Kitchen', roles: ALL },
+  { id: 'Stores', group: 'Settings', roles: ALL },
   { id: 'Users', group: 'Settings', roles: ['owner'] },
   { id: 'Notifications', group: 'Settings', roles: ALL },
   { id: 'Connections', group: 'Settings', roles: ['owner'] },
@@ -272,6 +274,7 @@ function AdminDashboardPage() {
           {activeTab === 'Products' ? <CatalogPanel key="products" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Users' ? <UsersPanel request={request} users={users} groups={groups} currentUser={session.admin} onChanged={loadUsers} onCompose={setDraft} /> : null}
+          {activeTab === 'Stores' ? <StoresPanel request={request} canEdit={role !== 'staff'} /> : null}
           {activeTab === 'Groups' ? <GroupsPanel request={request} team={team} groups={groups} onChanged={loadUsers} /> : null}
           </div>
         </div>

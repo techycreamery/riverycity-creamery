@@ -101,6 +101,9 @@ function NewOrderForm({ request, onClose, onCreated }) {
   const [lines, setLines] = useState([newLine()]);
   const [fulfillmentMethod, setFulfillmentMethod] = useState('pickup');
   const [pickupTime, setPickupTime] = useState(nowLocal());
+  const [stores, setStores] = useState([]);
+  const [storeId, setStoreId] = useState('');
+  const [outsideHours, setOutsideHours] = useState(false);
   const [deliveryZip, setDeliveryZip] = useState('');
   const [deliveryWindow, setDeliveryWindow] = useState('');
   const [windows, setWindows] = useState([]);
@@ -154,6 +157,17 @@ function NewOrderForm({ request, onClose, onCreated }) {
     setQuery('');
     setMatches([]);
   };
+
+  useEffect(() => {
+    fetch('/api/stores')
+      .then((response) => response.json())
+      .then((payload) => {
+        const list = (payload.stores || []).filter((entry) => entry.pickup);
+        setStores(list);
+        setStoreId((current) => current || list[0]?.id || '');
+      })
+      .catch(() => setStores([]));
+  }, []);
 
   useEffect(() => {
     if (fulfillmentMethod !== 'delivery' || windows.length) return;
@@ -220,6 +234,8 @@ function NewOrderForm({ request, onClose, onCreated }) {
           source,
           customer,
           pickupTime: fulfillmentMethod === 'pickup' ? pickupTime : '',
+          storeId: fulfillmentMethod === 'pickup' ? storeId : '',
+          outsideHours: fulfillmentMethod === 'pickup' && outsideHours,
           deliveryWindow: fulfillmentMethod === 'delivery' ? deliveryWindow : '',
           notes,
           payment,
@@ -488,10 +504,32 @@ function NewOrderForm({ request, onClose, onCreated }) {
             </button>
           </div>
           {fulfillmentMethod === 'pickup' ? (
-            <label>
-              Pickup time
-              <input type="datetime-local" value={pickupTime} onChange={(event) => setPickupTime(event.target.value)} step="900" />
-            </label>
+            <>
+              {stores.length > 1 ? (
+                <label>
+                  Store
+                  <select value={storeId} onChange={(event) => setStoreId(event.target.value)}>
+                    {stores.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <label>
+                Pickup time
+                <input type="datetime-local" value={pickupTime} onChange={(event) => setPickupTime(event.target.value)} step="900" />
+              </label>
+              {stores.find((entry) => entry.id === storeId) ? (
+                <p className="admin-muted">
+                  {stores.find((entry) => entry.id === storeId).hours.map((line) => `${line.days} ${line.hours}`).join(' · ')}
+                </p>
+              ) : null}
+              <label className="admin-inline-check">
+                <input type="checkbox" checked={outsideHours} onChange={(event) => setOutsideHours(event.target.checked)} /> Allow a time outside store hours
+              </label>
+            </>
           ) : (
             <>
               <div className="admin-field-row">

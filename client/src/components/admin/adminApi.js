@@ -35,7 +35,8 @@ export function pickupLabel(value) {
 
 export function whenLabel(order) {
   if (order.fulfillmentMethod === 'delivery') return order.deliveryWindow ? `Delivery ${order.deliveryWindow}` : 'Delivery (no time yet)';
-  return order.pickupTime ? `Pickup ${pickupLabel(order.pickupTime)}` : 'Pickup (no time yet)';
+  const at = order.storeName ? ` at ${order.storeName}` : '';
+  return order.pickupTime ? `Pickup${at} ${pickupLabel(order.pickupTime)}` : `Pickup${at} (no time yet)`;
 }
 
 export function itemLine(item) {

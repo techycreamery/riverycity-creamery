@@ -1,6 +1,6 @@
 const express = require('express');
 const { timeZone, zonedDate, localDay, formatLocal } = require('../lib/smsSchedule');
-const { DELIVERY_STARTS_AT, PICKUP_STARTS_AT } = require('../lib/launch');
+const { DELIVERY_STARTS_AT } = require('../lib/launch');
 const { holidayOn } = require('../lib/holidays');
 
 const router = express.Router();
@@ -61,46 +61,23 @@ function resolveDeliveryWindow(label, now = new Date()) {
   return windowsBetween(now, -2, BOOKING_DAYS_AHEAD + 30).find((window) => window.label === label) || null;
 }
 
-// Pickup: a time every 30 minutes while the shop is open (noon to 10 PM), at least
-// 30 minutes from now, BOOKING_DAYS_AHEAD days out, skipping the same holidays.
+// Pickup times come from the chosen store's hours (lib/stores.js).
 // `value` is the local "YYYY-MM-DDTHH:mm" checkout stores as the order's pickupTime.
-const PICKUP_STEP_MINUTES = 30;
-const PICKUP_LEAD_MINUTES = 30;
-
-function buildPickupTimes(now = new Date()) {
-  const tz = timeZone();
-  const opens = new Date(PICKUP_STARTS_AT);
-  const leadTime = new Date(now.getTime() + PICKUP_LEAD_MINUTES * 60000);
-  const earliest = leadTime > opens ? leadTime : opens;
-  const firstDay = now > opens ? now : opens;
-  const times = [];
-  for (let offset = 0; offset <= BOOKING_DAYS_AHEAD; offset += 1) {
-    const day = localDay(firstDay, offset, tz);
-    if (holidayOn(day)) continue;
-    const dayKey = `${day.year}-${String(day.month).padStart(2, '0')}-${String(day.day).padStart(2, '0')}`;
-    for (let minutes = FIRST_HOUR * 60; minutes < LAST_HOUR * 60; minutes += PICKUP_STEP_MINUTES) {
-      const hour = Math.floor(minutes / 60);
-      const minute = minutes % 60;
-      const start = zonedDate(day.year, day.month, day.day, hour, minute, tz);
-      if (start < earliest) continue;
-      times.push({
-        id: start.toISOString(),
-        day: dayKey,
-        date: formatDayLabel(start),
-        time: formatTime(start),
-        value: `${dayKey}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
-      });
-    }
-  }
-  return times;
+async function buildPickupTimes(now = new Date(), storeId) {
+  const stores = require('../lib/stores');
+  return stores.pickupTimes(await stores.forPickup(storeId), now);
 }
 
 router.get('/', (req, res) => {
   res.json({ windows: buildWindows() });
 });
 
-router.get('/pickup', (req, res) => {
-  res.json({ times: buildPickupTimes() });
+router.get('/pickup', async (req, res) => {
+  try {
+    res.json({ times: await buildPickupTimes(require('../lib/launch').now(), req.query.store) });
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.message });
+  }
 });
 
 module.exports = router;
