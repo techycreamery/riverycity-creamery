@@ -3346,6 +3346,20 @@ textarea {
   }
 }
 
+/* A container that is the only picture sits where the hover containers do. */
+.take-home-image-frame .flavor-showcase-image-solo {
+  object-position: center 38%;
+}
+
+/* Holiday cards: show the whole container inside the candy-cane border. */
+.holiday-image-frame.take-home-image-frame .flavor-showcase-image-hover,
+.holiday-image-frame.take-home-image-frame .flavor-showcase-image-solo {
+  object-fit: contain;
+  object-position: center;
+  padding: 30px 14px 12px;
+  box-sizing: border-box;
+}
+
 /* Cards without a second picture keep their only image on hover. */
 .flavor-showcase-card:hover .flavor-showcase-image-solo,
 .flavor-showcase-card:focus-within .flavor-showcase-image-solo {
@@ -4425,16 +4439,16 @@ textarea {
 /* Out-of-stock flavors: greyed photo, a label, and no size buttons */
 .out-of-stock-frame .flavor-showcase-image {
   filter: grayscale(0.85) brightness(0.92);
+}
+
+.out-of-stock-frame .flavor-showcase-image-default {
   opacity: 0.75;
 }
 
-.out-of-stock-frame:hover .flavor-showcase-image-default,
-.out-of-stock-frame:focus-within .flavor-showcase-image-default {
+/* On hover the container still shows, greyed like the photo. */
+.flavor-showcase-card:hover .out-of-stock-frame .flavor-showcase-image-hover,
+.flavor-showcase-card:focus-within .out-of-stock-frame .flavor-showcase-image-hover {
   opacity: 0.75;
-}
-
-.out-of-stock-frame .flavor-showcase-image-hover {
-  display: none;
 }
 
 .out-of-stock-badge {

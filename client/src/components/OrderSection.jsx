@@ -484,9 +484,9 @@ function getProductImages(product) {
     const container = getContainerImage(product.name);
     // Phones show the scoop cutout (or the tub when there's no scoop picture).
     const phoneImage = getScoopImage(product.name) || container || null;
-    if (!photo && container) {
-      // No flavor photo yet: the container is the card picture, with no hover swap.
-      return { defaultImage: container, hoverImage: null, phoneImage };
+    if (!photo) {
+      // No flavor photo yet: the container (or the stand-in tub) is the card picture, with no hover swap.
+      return { defaultImage: container || ccImage, hoverImage: null, phoneImage };
     }
     return {
       defaultImage: photo || ccImage,
