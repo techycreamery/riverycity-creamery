@@ -10,6 +10,7 @@ const descriptions = {
   'Carrot Cake': 'Spiced carrot cake ice cream with swirls of cream cheese frosting.',
   'Mixed Berry': 'A bright blend of berries swirled through creamy ice cream.',
   'Sea Salt': 'Sweet cream with a pinch of sea salt that makes every spoonful pop.',
+  "Campfire S'more": 'Toasted marshmallow ice cream with graham crackers and dark chocolate, with a hint of campfire smoke.',
   'Butterscotch Creme Brulee': 'Butterscotch custard ice cream with bits of crackly burnt sugar.',
   'Apple Pie': 'Cinnamon apple ice cream with pieces of buttery pie crust.',
   Pistachio: 'Nutty, toasty pistachio ice cream with a smooth, rich finish.',
@@ -77,4 +78,91 @@ const descriptions = {
 
 export function flavorDescription(name) {
   return descriptions[name] || 'Small-batch ice cream, made fresh in Missoula and packed for your freezer.';
+}
+
+// Major allergens (milk, eggs, wheat, soy, peanuts, tree nuts, fish, shellfish, sesame).
+// "recipe": worked out from the published recipe in the back office (Kitchen → Products).
+// "estimate": no recipe entered yet, so this is a best guess. Check and correct these.
+// Chocolate, cookies and crackers are listed with soy (lecithin); check your labels.
+const allergens = {
+  // recipe
+  'Sweet Cream Vanilla': ['Milk'],
+  'French Vanilla': ['Milk', 'Eggs'],
+  Chocolate: ['Milk', 'Soy'],
+  'Chocolate Chip': ['Milk', 'Soy'],
+  Strawberry: ['Milk'],
+  'Carrot Cake': ['Milk', 'Eggs', 'Tree nuts'],
+  'Sea Salt': ['Milk'],
+  "Campfire S'more": ['Milk', 'Eggs', 'Wheat', 'Soy'],
+  'Butterscotch Creme Brulee': ['Milk', 'Eggs'],
+  'Apple Pie': ['Milk', 'Wheat'],
+  Pistachio: ['Milk', 'Tree nuts'],
+  Hazelnut: ['Milk', 'Tree nuts'],
+  'Toasted Marshmallow': ['Milk', 'Eggs'],
+  'Banana Cream Pie': ['Milk', 'Eggs', 'Wheat', 'Soy'],
+  Cheesecake: ['Milk', 'Eggs', 'Wheat', 'Soy'],
+  'Maple Candied Bacon': ['Milk'],
+  'Mango Lime': ['Milk'],
+  Rootbeer: ['Milk'],
+  'Ricotta Fig': ['Milk'],
+  Turtle: ['Milk', 'Soy', 'Tree nuts'],
+  'Pumpkin Spice': ['Milk'],
+  'Candy Cane': ['Milk'],
+  'Chocolate Graham Cracker Pretzel': ['Milk', 'Wheat', 'Soy'],
+  'Sweet Corn': ['Milk'],
+  Lemon: ['Milk'],
+  'Cotton Candy': ['Milk'],
+  'Butter Pecan': ['Milk', 'Tree nuts'],
+  Coconut: ['Milk'],
+  Cardamom: ['Milk'],
+  Bubblegum: ['Milk'],
+  'Cookies and Cream': ['Milk', 'Wheat', 'Soy'],
+  'Cookie Dough': ['Milk', 'Wheat', 'Soy'],
+  Cherry: ['Milk'],
+  'Mint Chocolate Chip': ['Milk', 'Soy'],
+  'White Chocolate-Macadamia': ['Milk', 'Soy', 'Tree nuts'],
+  'Rocky Road': ['Milk', 'Soy', 'Tree nuts'],
+  'Pear Ginger': ['Milk'],
+  'Pup Trax': ['Milk', 'Peanuts'],
+  // estimate
+  'Funfetti Cake': ['Milk', 'Eggs', 'Wheat', 'Soy'],
+  'Mixed Berry': ['Milk'],
+  Donut: ['Milk', 'Eggs', 'Wheat', 'Soy'],
+  'Dulce de Leche': ['Milk'],
+  'Strawberry Rhubarb': ['Milk'],
+  Breakfast: ['Milk', 'Eggs', 'Wheat'],
+  'Buttered Toast': ['Milk', 'Wheat'],
+  'Fruit Punch': ['Milk'],
+  'Peaches and Cream': ['Milk'],
+  'Chocolate Raspberry': ['Milk', 'Soy'],
+  'Salted Caramel': ['Milk'],
+  'Key Lime Pie': ['Milk', 'Eggs', 'Wheat', 'Soy'],
+  Matcha: ['Milk'],
+  'Tres Leches': ['Milk', 'Eggs', 'Wheat'],
+  'Reindeer Tracks': ['Milk', 'Soy', 'Peanuts'],
+  'Chocolate Peppermint Bark': ['Milk', 'Soy'],
+  'Ginger Snap': ['Milk', 'Wheat', 'Soy'],
+  'Egg Nog': ['Milk', 'Eggs'],
+  'Chocolate Chocolate Potato Chip': ['Milk', 'Soy'],
+  Snickerdoodle: ['Milk', 'Eggs', 'Wheat'],
+  Shortbread: ['Milk', 'Wheat'],
+  'Peanut Butter Cookie': ['Milk', 'Eggs', 'Wheat', 'Peanuts'],
+  'Oatmeal Raisin': ['Milk', 'Eggs', 'Wheat'],
+  'Peanut Butter Cup': ['Milk', 'Soy', 'Peanuts'],
+  Creamsicle: ['Milk'],
+  Honeycomb: ['Milk'],
+  Coffee: ['Milk'],
+  Mocha: ['Milk', 'Soy'],
+  'Moose Tracks': ['Milk', 'Soy', 'Peanuts'],
+  'Angel Food Cake': ['Milk', 'Eggs', 'Wheat'],
+  'Pina Colada': ['Milk'],
+  'Blueberry Buckle': ['Milk', 'Eggs', 'Wheat'],
+  'Coffee Cake': ['Milk', 'Eggs', 'Wheat'],
+  'Cinnamon Roll Swirl': ['Milk', 'Wheat', 'Soy'],
+  'Kit Trax': ['Milk']
+};
+
+// Allergens for a flavor; the vegan and gluten-free versions drop milk and wheat.
+export function flavorAllergens(name, { vegan = false, glutenFree = false } = {}) {
+  return (allergens[name] || ['Milk']).filter((item) => !(vegan && item === 'Milk') && !(glutenFree && item === 'Wheat'));
 }

@@ -70,7 +70,7 @@ import { takeHomeFlavors } from './flavorCatalog';
 import pupTraxIllustration from '../assets/illustrations/pup_trax.svg';
 import kitTraxIllustration from '../assets/illustrations/kit_trax.svg';
 import { getContainerImage, getScoopImage } from './containerImages';
-import { flavorDescription } from './flavorDescriptions';
+import { flavorAllergens, flavorDescription } from './flavorDescriptions';
 import cakeIllustration from '../assets/illustrations/ice_cream_cake.svg';
 import partyBoxIllustration from '../assets/illustrations/party_in_a_box.svg';
 import { isHiddenOrderFilter, isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
@@ -1045,6 +1045,13 @@ function OrderSection({
                 <div className="flavor-showcase-copy">
                   <strong>{product.title}</strong>
                   <span className="flavor-showcase-badge">{product.badge || product.quickFilter}</span>
+                  {product.kind === 'take-home' && (product.veganOption || product.glutenFreeOption) ? (
+                    // Phones show these tags; the choice itself is made in the size sheet.
+                    <span className="flavor-option-tags">
+                      {product.veganOption ? <span className="flavor-option-tag">Vegan available</span> : null}
+                      {product.glutenFreeOption ? <span className="flavor-option-tag">Gluten-free available</span> : null}
+                    </span>
+                  ) : null}
                   {product.kind === 'take-home' ? null : <p>{getProductDescription(product)}</p>}
                   {product.glutenFreeOption ? (
                     <label className="gluten-free-toggle">
@@ -1093,6 +1100,20 @@ function OrderSection({
                   <p>{flavorDescription(sizeSheet.name)}</p>
                 </div>
               </div>
+              <p className="size-sheet-allergens">
+                <strong>Allergens:</strong>{' '}
+                {flavorAllergens(sizeSheet.name, {
+                  vegan: Boolean(sizeSheet.veganOption && veganSelections[sizeSheet.name]),
+                  glutenFree: Boolean(sizeSheet.glutenFreeOption && glutenFreeSelections[sizeSheet.name])
+                }).join(', ') || 'None of the major allergens'}
+                . Made in a kitchen that also handles milk, eggs, wheat, soy, peanuts and tree nuts.
+              </p>
+              {sizeSheet.veganOption || sizeSheet.glutenFreeOption ? (
+                <p className="size-sheet-options-note">
+                  {[sizeSheet.veganOption ? 'a vegan version' : '', sizeSheet.glutenFreeOption ? 'a gluten-free version' : ''].filter(Boolean).join(' and ').replace(/^a/, 'Also available as a')}
+                  . Choose it below.
+                </p>
+              ) : null}
               {sizeSheet.glutenFreeOption ? (
                 <label className="gluten-free-toggle">
                   <input

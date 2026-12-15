@@ -6116,3 +6116,106 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
 body.size-sheet-open .order-support-launcher {
   display: none;
 }
+.size-sheet-allergens {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #4a5b68;
+}
+.size-sheet-allergens strong {
+  color: var(--navy);
+}
+.size-sheet-options-note {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #2f6b3a;
+}
+.flavor-option-tags {
+  display: none;
+}
+@media (max-width: 720px) {
+  .flavor-option-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .flavor-option-tag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e5f2e7;
+    color: #2f6b3a;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  /* The vegan / gluten-free choice moves into the size sheet on phones. */
+  .flavor-showcase-copy .gluten-free-toggle {
+    display: none;
+  }
+}
+/* Phones: every card's picture area is the same height, with or without "+ Add". */
+@media (max-width: 720px) {
+  .flavor-showcase-grid .flavor-showcase-image-frame,
+  .flavor-showcase-grid .take-home-image-frame:has(.flavor-showcase-image-phone) {
+    aspect-ratio: 3 / 4;
+    height: auto;
+  }
+  .flavor-showcase-grid .take-home-image-frame .flavor-showcase-image-phone {
+    flex: 1 1 auto;
+    min-height: 0;
+    aspect-ratio: auto;
+    height: 0;
+  }
+}
+/* Phones: Add / Build on the other cards look like the "+ Add" pill. */
+@media (max-width: 720px) {
+  .flavor-showcase-grid .flavor-image-add-button {
+    left: 50%;
+    right: auto;
+    bottom: 12px;
+    transform: translateX(-50%);
+    min-width: 0;
+    width: auto;
+    padding: 8px 22px;
+    border-radius: 999px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 0.9rem;
+    text-transform: none;
+    letter-spacing: 0;
+    white-space: nowrap;
+    box-shadow: 0 4px 10px rgba(12, 41, 64, 0.18);
+  }
+}
+@media (max-width: 720px) {
+  .flavor-showcase-grid .flavor-image-add-hint {
+    left: 50%;
+    right: auto;
+    bottom: 12px;
+    transform: translateX(-50%);
+    min-width: 0;
+    padding: 8px 22px;
+    border-radius: 999px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 0.9rem;
+    text-transform: none;
+    letter-spacing: 0;
+    box-shadow: 0 4px 10px rgba(12, 41, 64, 0.18);
+  }
+}
+@media (max-width: 720px) {
+  /* Flavors with no scoop picture yet: the pill sits at the bottom of the photo. */
+  .take-home-image-frame:not(:has(.flavor-showcase-image-phone)) .flavor-phone-add {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    z-index: 3;
+    margin: 0;
+    transform: translateX(-50%);
+  }
+}
+.flavor-phone-add {
+  white-space: nowrap;
+}
