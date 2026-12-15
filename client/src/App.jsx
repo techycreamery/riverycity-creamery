@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import './App.css';
+import './brand.css';
 import HomePage from './components/HomePage';
 import OrderPage from './components/OrderPage';
 import CartDrawer from './components/CartDrawer';

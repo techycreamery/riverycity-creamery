@@ -1,4 +1,5 @@
 import waffleConesPhoto from '../assets/waffle_cones.jpg';
+import { MarkLast, RivetBand } from './BrandBits';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import pintPhoto from '../assets/containers/chocolate.png';
 import cakePhoto from '../assets/illustrations/ice_cream_cake.svg';
@@ -304,9 +305,10 @@ function Carousel({ label, autoPlay = false, interval = 3500, children }) {
 function HomeSalesSections() {
   return (
     <>
+      <RivetBand />
       <section className="jh-statement">
         <div className="section">
-          <h2 className="jh-display">60+ flavors, all made here</h2>
+          <h2 className="jh-display"><MarkLast text="60+ flavors, all made here" /></h2>
           <p>Classics, bakery favorites, and seasonal surprises, packed by the pint, quart, or half gallon.</p>
           <a className="jh-button" href={prepackagedHref}>
             Explore the Flavors
@@ -317,7 +319,7 @@ function HomeSalesSections() {
       <section className="jh-row" id="featured">
         <div className="section">
           <div className="jh-row-head">
-            <h2 className="jh-display">Ice cream for every occasion</h2>
+            <h2 className="jh-display"><MarkLast text="Ice cream for every occasion" /></h2>
             <a className="jh-button" href="/order">
               Shop Now
             </a>
@@ -343,7 +345,7 @@ function HomeSalesSections() {
       <section className="jh-row jh-row-tinted">
         <div className="section">
           <div className="jh-row-head">
-            <h2 className="jh-display">Crowd favorites</h2>
+            <h2 className="jh-display"><MarkLast text="Crowd favorites" /></h2>
             <a className="jh-button" href={prepackagedHref}>
               Shop All Flavors
             </a>
@@ -368,7 +370,7 @@ function HomeSalesSections() {
       <section className="jh-row" id="pints">
         <div className="section">
           <div className="jh-row-head">
-            <h2 className="jh-display">Take home a pint</h2>
+            <h2 className="jh-display"><MarkLast text="Take home a pint" /></h2>
             <a className="jh-button" href={prepackagedHref}>
               Shop Pints
             </a>
@@ -393,7 +395,7 @@ function HomeSalesSections() {
 
       <div className="jh-explore">
         <div className="jh-explore-head section">
-          <h2 className="jh-display">Explore</h2>
+          <h2 className="jh-display"><MarkLast text="Explore" /></h2>
         </div>
         <div className="jh-explore-track">
       {exploreSections.map((section, index) => (
@@ -407,7 +409,7 @@ function HomeSalesSections() {
           </a>
           <div className="jh-split-copy">
             <span className="jh-eyebrow">{section.label}</span>
-            <h2 className="jh-display">{section.title}</h2>
+            <h2 className="jh-display"><MarkLast text={section.title} /></h2>
             <p>{section.copy}</p>
             <div className="jh-actions">
               <a className="jh-button" href={section.ctaHref}>
@@ -425,7 +427,7 @@ function HomeSalesSections() {
 
       <section className="jh-perks">
         <div className="section">
-          <h2 className="jh-display">Fresh from the creamery to your freezer</h2>
+          <h2 className="jh-display"><MarkLast text="Fresh from the creamery to your freezer" /></h2>
           <div className="jh-perk-grid">
             {perks.map((perk) => (
               <div className="jh-perk" key={perk.title}>

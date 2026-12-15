@@ -1,0 +1,264 @@
+/* ---------------------------------------------------------------------------
+   Steel Barrel brand layer: type, palette and the playful touches from the
+   labels (offset color shadows, highlight blocks, doodles, riveted bands).
+   Loaded after App.css so it wins.
+--------------------------------------------------------------------------- */
+:root {
+  --sb-navy: #073a50;
+  --sb-steel: #3e6e8c;
+  --sb-sky: #a8d4e6;
+  --sb-frost: #e3f1f7;
+  --sb-cream: #faf6ee;
+  --sb-copper: #c97b47;
+  --sb-butter: #f2c14e;
+  --sb-mint: #9ad4c0;
+  --sb-cherry: #c8403f;
+  --sb-raspberry: #c2456e;
+  --sb-rose: #f0a5b5;
+  --sb-blush: #f9dce2;
+  --sb-plum: #5e4a86;
+  --sb-lavender: #b9a7e0;
+
+  --sb-serif: 'Fraunces', Georgia, serif;
+  --sb-sans: 'DM Sans', 'Libre Franklin', system-ui, sans-serif;
+  --sb-mono: 'DM Mono', ui-monospace, monospace;
+
+  /* old variable names, pointed at the new palette */
+  --ink: var(--sb-navy);
+  --navy: var(--sb-navy);
+  --river: var(--sb-steel);
+  --river-bright: var(--sb-copper);
+  --mist: var(--sb-frost);
+  --paper: var(--sb-cream);
+  --sand: #f3e6d3;
+  --text: #13303f;
+}
+
+body {
+  font-family: var(--sb-sans);
+  color: var(--text);
+}
+
+/* ---------- Type ---------- */
+h1,
+h2,
+.jh-display,
+.order-page-intro h1,
+.hero-copy h1 {
+  font-family: var(--sb-serif);
+  font-weight: 700;
+  font-optical-sizing: auto;
+  text-transform: none;
+  letter-spacing: -0.015em;
+  color: var(--sb-navy);
+}
+
+h3 {
+  font-family: var(--sb-serif);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+
+.jh-display {
+  line-height: 1.05;
+}
+
+/* Small labels, menus, buttons and pills use the label's typewriter face */
+.jh-eyebrow,
+.eyebrow,
+.nav a,
+.nav button,
+.jh-button,
+.jh-text-link,
+.button,
+.feature-pills span,
+.flavor-filter-button,
+.flavor-filter-pill,
+.flavor-image-add-button,
+.flavor-phone-add,
+.cart-total-bar-button,
+.out-of-stock-badge,
+.holiday-frame-tag,
+.footer-panel p:first-child {
+  font-family: var(--sb-mono);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+
+.jh-eyebrow {
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  color: var(--sb-steel);
+}
+
+/* ---------- Highlight block behind the last word, like the flavor labels ---------- */
+.sb-mark {
+  position: relative;
+  display: inline-block;
+  padding: 0 0.12em;
+  z-index: 0;
+}
+
+.sb-mark::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  top: 0.16em;
+  bottom: 0.06em;
+  border-radius: 0.08em;
+  background: var(--sb-mark, var(--sb-rose));
+  transform: translate(0.07em, 0.05em) rotate(-1.2deg);
+}
+
+.sb-mark-rose { --sb-mark: var(--sb-rose); }
+.sb-mark-sky { --sb-mark: var(--sb-sky); }
+.sb-mark-butter { --sb-mark: var(--sb-butter); }
+.sb-mark-mint { --sb-mark: var(--sb-mint); }
+.sb-mark-lavender { --sb-mark: var(--sb-lavender); }
+.sb-mark-copper { --sb-mark: #e7b48f; }
+
+/* ---------- Buttons: solid navy with an offset color shadow ---------- */
+.jh-button,
+.button-primary {
+  background: var(--sb-navy);
+  color: var(--sb-cream);
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--sb-copper);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.jh-button:hover,
+.jh-button:focus-visible,
+.button-primary:hover:not(:disabled),
+.button-primary:focus-visible {
+  background: var(--sb-navy);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--sb-rose);
+}
+
+.jh-button:active,
+.button-primary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--sb-copper);
+}
+
+.button-secondary {
+  border: 2px solid var(--sb-navy);
+  border-radius: 12px;
+  background: var(--sb-cream);
+  color: var(--sb-navy);
+}
+
+.jh-text-link {
+  border-bottom: 3px solid var(--sb-rose);
+}
+
+/* ---------- Cards and tiles: navy line with a colored patch behind ---------- */
+.jh-hero-card {
+  border: 2px solid var(--sb-navy);
+  border-radius: 18px;
+  box-shadow: 8px 8px 0 var(--sb-rose);
+}
+
+.jh-product-tile,
+.jh-pint-tile {
+  border-radius: 16px;
+  border: 2px solid var(--sb-navy);
+  box-shadow: 5px 5px 0 var(--sb-sky);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.jh-product:nth-child(3n + 2) .jh-product-tile { box-shadow: 5px 5px 0 var(--sb-rose); }
+.jh-product:nth-child(3n + 3) .jh-product-tile { box-shadow: 5px 5px 0 var(--sb-butter); }
+
+.jh-product-tile:hover,
+.jh-product-tile:focus-visible {
+  transform: translate(-2px, -2px) rotate(-0.6deg);
+}
+
+.jh-plus {
+  font-family: var(--sb-mono);
+}
+
+/* ---------- Doodle backgrounds ---------- */
+.jh-statement,
+.jh-perks,
+.order-hero,
+.footer {
+  background-image: url('./assets/doodles.svg');
+  background-size: 260px 260px;
+}
+
+.jh-row-tinted {
+  background-color: var(--sb-cream);
+  background-image: url('./assets/doodles.svg');
+  background-size: 260px 260px;
+}
+
+/* ---------- Riveted band with scrolling text, from the container wraps ---------- */
+.sb-band {
+  position: relative;
+  overflow: hidden;
+  background: var(--sb-navy);
+  color: var(--sb-cream);
+  font-family: var(--sb-mono);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding: 13px 0;
+}
+
+.sb-band::before,
+.sb-band::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background-image: radial-gradient(circle, var(--sb-cream) 1.6px, transparent 2px);
+  background-size: 22px 4px;
+  opacity: 0.75;
+}
+
+.sb-band::before { top: 3px; }
+.sb-band::after { bottom: 3px; }
+
+.sb-band-track {
+  display: flex;
+  width: max-content;
+  animation: sb-band-scroll 60s linear infinite;
+}
+
+.sb-band-run {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.sb-band-run span {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.sb-band-run i {
+  font-style: normal;
+  margin: 0 1.4em;
+  color: var(--sb-rose);
+}
+
+@keyframes sb-band-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-band-track { animation: none; }
+  .jh-button, .button-primary, .jh-product-tile { transition: none; }
+}
+
+.footer .sb-band {
+  margin-bottom: 28px;
+}

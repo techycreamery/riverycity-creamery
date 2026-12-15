@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="0 0 260 260" fill="none" stroke="#073a50" stroke-opacity="0.13" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- sparkle -->
+  <path d="M38 22 L38 46 M26 34 L50 34 M30 26 L46 42 M46 26 L30 42" stroke-width="1.8"/>
+  <!-- little pail with a scoop -->
+  <g transform="translate(150 20)">
+    <path d="M6 22 L9 46 C9 48 33 48 33 46 L36 22 Z"/>
+    <path d="M6 22 C4 16 8 11 13 12 C15 5 27 5 29 12 C34 11 38 16 36 22"/>
+    <path d="M4 26 C2 -2 40 -2 38 26" stroke-width="1.6"/>
+  </g>
+  <!-- cone -->
+  <g transform="translate(70 120) rotate(-14)">
+    <path d="M4 14 C0 12 0 4 6 4 C7 -2 21 -2 22 4 C28 4 28 12 24 14 Z"/>
+    <path d="M4 14 L14 40 L24 14 M8 18 L18 32 M20 18 L11 30"/>
+  </g>
+  <!-- star -->
+  <path d="M206 124 L211 136 L224 137 L214 145 L217 158 L206 151 L195 158 L198 145 L188 137 L201 136 Z"/>
+  <!-- dots and swirl -->
+  <circle cx="120" cy="58" r="2.4" fill="#073a50" fill-opacity="0.13" stroke="none"/>
+  <circle cx="232" cy="66" r="2.4" fill="#073a50" fill-opacity="0.13" stroke="none"/>
+  <circle cx="22" cy="190" r="2.4" fill="#073a50" fill-opacity="0.13" stroke="none"/>
+  <circle cx="150" cy="232" r="2.4" fill="#073a50" fill-opacity="0.13" stroke="none"/>
+  <path d="M130 196 C130 184 146 184 146 194 C146 202 136 202 136 196"/>
+  <!-- drip -->
+  <path d="M196 212 L228 212 M200 212 L200 224 C200 230 208 230 208 224 L208 212 M216 212 L216 220 C216 224 222 224 222 220 L222 212"/>
+  <!-- tiny sparkle -->
+  <path d="M100 222 L100 236 M93 229 L107 229" stroke-width="1.6"/>
+  <path d="M240 236 L240 248 M234 242 L246 242" stroke-width="1.6"/>
+</svg>

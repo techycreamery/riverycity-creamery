@@ -1,4 +1,5 @@
 import React from 'react';
+import { MarkLast } from './BrandBits';
 import scoopCollage from '../assets/scoop_collage.jpg';
 import holidayWreath from '../assets/holiday_wreath.jpg';
 import SiteHeader from './SiteHeader';
@@ -52,7 +53,7 @@ function Header({ openCart, cartCount = 0 }) {
 
         <div className="jh-hero-card">
           <span className="jh-eyebrow">{hero.eyebrow}</span>
-          <h1 className="jh-display">{hero.title}</h1>
+          <h1 className="jh-display"><MarkLast text={hero.title} tone="rose" /></h1>
           <p>{hero.copy}</p>
           <div className="jh-actions">
             <a className="jh-button" href={hero.primary.href}>

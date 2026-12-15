@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { RivetBand } from './BrandBits';
 
 function Footer() {
   const year = new Date().getFullYear();
@@ -13,6 +14,7 @@ function Footer() {
   }, []);
   return (
     <footer className="footer" id="visit">
+      <RivetBand items={['Steel Barrel Creamery', 'Missoula, MT', 'Keep frozen', 'Made in small batches']} />
       <div className="footer-panel">
         <div>
           <p>Steel Barrel Creamery</p>
