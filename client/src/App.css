@@ -4282,9 +4282,23 @@ textarea {
   color: #fff;
 }
 
-/* Dividing lines between the sandwich and waffle cone hover choices */
+/* Dividing lines between the sandwich and waffle cone hover choices: solid lines drawn on the boxes */
 .sandwich-overlay-buttons {
-  background: rgba(12, 41, 64, 0.22);
+  gap: 0;
+  background: #fff;
+}
+
+.sandwich-overlay-button {
+  border-bottom: 1px solid #c9d3da;
+}
+
+.sandwich-overlay-button:nth-child(odd) {
+  border-right: 1px solid #c9d3da;
+}
+
+.sandwich-overlay-button:nth-last-child(-n + 2):nth-child(odd),
+.sandwich-overlay-button:nth-last-child(-n + 2):nth-child(odd) ~ .sandwich-overlay-button {
+  border-bottom: none;
 }
 
 /* "Add" hint on cards whose choices only appear on hover */
