@@ -1,5 +1,9 @@
 // Products and ingredients, with recipe costing.
 //
+// Stored types: 'ingredient' (bought), 'product' (a recipe we make; the admin
+// calls these Recipes), 'sellable' (something we sell: ice cream, merchandise,
+// drinks; may use recipes and ingredients) and 'equipment'.
+//
 // A ingredient is bought: cost for a pack size, e.g. $14.00 per 1 gallon.
 // A product is made from ingredients and/or other products (sub-products), and
 // makes a yield, e.g. a batch makes 3 gallons, or a cake makes 1 each.
@@ -46,6 +50,7 @@ const positive = (value) => Number.isFinite(amount(value)) && amount(value) > 0;
 class CatalogError extends Error {}
 
 const STAGES = ['published', 'testing', 'archived'];
+const SELLABLE_KINDS = ['ice-cream', 'merchandise', 'drink', 'other'];
 const LEGACY_STAGE = { current: 'published', old: 'archived' };
 
 // Blank means "not tracked"; otherwise a number, never below 0.
@@ -58,7 +63,7 @@ function cleanOnHand(value) {
 
 // Cleans what the form sends. Throws CatalogError with a message for the user.
 function cleanItem(input, existingItems = [], selfId = '') {
-  const type = ['product', 'equipment'].includes(input.type) ? input.type : 'ingredient';
+  const type = ['product', 'equipment', 'sellable'].includes(input.type) ? input.type : 'ingredient';
   const name = String(input.name || '').trim().slice(0, 120);
   if (!name) throw new CatalogError('Give it a name.');
   const clash = existingItems.find((item) => item._id !== selfId && item.name.toLowerCase() === name.toLowerCase());
@@ -110,6 +115,38 @@ function cleanItem(input, existingItems = [], selfId = '') {
 
   item.price = input.price === '' || input.price == null ? null : round(Math.max(0, Number(input.price) || 0), 2);
   const byId = new Map(existingItems.map((entry) => [entry._id, entry]));
+
+  if (type === 'sellable') {
+    // Something we sell, priced per each. It can use recipes and ingredients (a pint
+    // of Chocolate uses 1 pint of the Chocolate recipe and a pint container), have a
+    // bought-in cost (a T-shirt, a can of soda), or both.
+    item.kind = SELLABLE_KINDS.includes(input.kind) ? input.kind : 'other';
+    item.sku = String(input.sku || '').trim().slice(0, 60);
+    const noCost = input.cost === '' || input.cost == null;
+    if (!noCost && !(Number(input.cost) >= 0)) throw new CatalogError('Enter what one costs to buy, or leave it blank.');
+    item.cost = noCost ? null : round(Number(input.cost), 4);
+    item.supplier = String(input.supplier || '').trim().slice(0, 120);
+    item.supplierId = String(input.supplierId || '').slice(0, 64);
+    item.components = (Array.isArray(input.components) ? input.components : [])
+      .filter((component) => component && component.itemId)
+      .map((component) => {
+        const used = byId.get(component.itemId);
+        if (!used) throw new CatalogError('One of the lines points to an item that no longer exists.');
+        if (used.type === 'equipment' || used.type === 'sellable') throw new CatalogError(`${used.name} can't be used here. Choose a recipe or an ingredient.`);
+        const unit = UNIT_BY_ID[component.unit];
+        if (!unit) throw new CatalogError(`Choose a unit for ${used.name}.`);
+        const usedUnit = UNIT_BY_ID[used.type === 'product' ? used.yieldUnit : used.unit];
+        if (usedUnit && usedUnit.dimension !== unit.dimension) {
+          throw new CatalogError(`${used.name} is measured by ${DIMENSION_LABELS[usedUnit.dimension].toLowerCase()}, so use a ${DIMENSION_LABELS[usedUnit.dimension].toLowerCase()} unit for it.`);
+        }
+        if (!positive(component.quantity)) throw new CatalogError(`Enter how much ${used.name} it uses.`);
+        return { itemId: used._id, quantity: round(amount(component.quantity), 4), unit: unit.id };
+      });
+    item.yieldQuantity = 1;
+    item.yieldUnit = 'each';
+    item.priceUnit = 'each';
+    return item;
+  }
 
   // Versions: each recipe keeps its versions, at most one published (the one we make),
   // plus any being tested and old ones archived. The published one (or else the first
@@ -176,6 +213,7 @@ function cleanRecipe(input, byId, selfId, label, cleanSteps) {
       const used = byId.get(component.itemId);
       if (!used) throw new CatalogError('One of the recipe lines points to an item that no longer exists.');
       if (used.type === 'equipment') throw new CatalogError(`${used.name} is equipment. Add it under Equipment instead of the recipe.`);
+      if (used.type === 'sellable') throw new CatalogError(`${used.name} is a product for sale. Recipes can only use ingredients and other recipes.`);
       if (used._id === selfId) throw new CatalogError("A product can't be made from itself.");
       const unit = UNIT_BY_ID[component.unit];
       if (!unit) throw new CatalogError(`Choose a unit for ${used.name}.`);
@@ -240,6 +278,11 @@ function computeCosts(items) {
         lines.push({ itemId: component.itemId, cost: lineCost === null ? null : round(lineCost, 4) });
       }
       visiting.delete(id);
+      if (item.type === 'sellable') {
+        // Bought-in cost plus anything it uses. Nothing at all means no cost yet.
+        if (item.cost == null && !(item.components || []).length) error = error || 'No cost yet';
+        else if (item.cost != null) total += item.cost;
+      }
       const base = yieldUnit ? item.yieldQuantity * yieldUnit.toBase : 0;
       result = error || !base
         ? { error: error || 'Missing yield', lines, totalCost: round(total, 4) }
@@ -270,7 +313,7 @@ function withCosts(item, results, items) {
     .map((other) => ({ _id: other._id, name: other.name, required: allEquipment(other).find((line) => line.itemId === item._id)?.required }));
   if (item.type === 'equipment') return { ...item, dimension: '', unitCost: null, costError: '', usedIn };
   const out = { ...item, dimension: result.dimension || UNIT_BY_ID[unit]?.dimension || '', unitCost, costError: result.error || '', usedIn };
-  if (item.type === 'product') {
+  if (item.type === 'product' || item.type === 'sellable') {
     out.batchCost = result.error ? null : result.totalCost;
     out.lines = result.lines || [];
     const priceUnitCost = costIn(result, item.priceUnit || unit);
@@ -294,4 +337,4 @@ function createsLoop(items, id, draft) {
   return Boolean(result && result.error && result.error.includes('Loop:'));
 }
 
-module.exports = { allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };
+module.exports = { SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };

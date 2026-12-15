@@ -75,7 +75,7 @@ export function StockTable({ items, onOpen, onSaveStock }) {
           {[
             ['all', 'All'],
             ['ingredient', 'Ingredients'],
-            ['product', 'Products'],
+            ['product', 'Recipes'],
             ['out', `Out (${outCount})`]
           ].map(([id, label]) => (
             <button key={id} type="button" className={filter === id ? 'is-active' : ''} onClick={() => setFilter(id)}>
@@ -109,7 +109,7 @@ export function StockTable({ items, onOpen, onSaveStock }) {
                     </button>
                     {out ? <span className="inventory-out">Out</span> : null}
                   </td>
-                  <td>{item.type === 'product' ? 'Product' : 'Ingredient'}</td>
+                  <td>{item.type === 'product' ? 'Recipe' : 'Ingredient'}</td>
                   <td>{item.costError ? <span className="admin-overdue">Incomplete</span> : `${money(item.unitCost)} / ${itemUnit(item)}`}</td>
                   <td>
                     <OnHandCell item={item} onSave={onSaveStock} />

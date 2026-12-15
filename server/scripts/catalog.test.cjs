@@ -128,3 +128,26 @@ test('ingredients keep their brand', () => {
   const clean = catalog.cleanItem({ type: 'ingredient', name: 'Bubble gum flavor', brand: '  LorAnn Oils ', cost: '', quantity: 1, unit: 'tsp' }, []);
   assert.equal(clean.brand, 'LorAnn Oils');
 });
+
+test('products for sale use recipes, ingredients and a bought-in cost', () => {
+  const base = { _id: 'base', type: 'ingredient', name: 'Cream', cost: 16, quantity: 1, unit: 'gallon' };
+  const cup = { _id: 'cup', type: 'ingredient', name: 'Pint cup', cost: 0.5, quantity: 1, unit: 'each' };
+  const choc = { _id: 'choc', type: 'product', name: 'Chocolate', yieldQuantity: 1, yieldUnit: 'gallon', components: [{ itemId: 'base', quantity: 1, unit: 'gallon' }] };
+  const items = [base, cup, choc];
+  const pint = { _id: 'pint', ...catalog.cleanItem({ type: 'sellable', kind: 'ice-cream', name: 'Chocolate Pint', price: 7.95, components: [{ itemId: 'choc', quantity: 1, unit: 'pint' }, { itemId: 'cup', quantity: 1, unit: 'each' }] }, items) };
+  assert.equal(pint.kind, 'ice-cream');
+  assert.equal(pint.yieldUnit, 'each');
+  const tee = { _id: 'tee', ...catalog.cleanItem({ type: 'sellable', kind: 'merchandise', name: 'T-shirt', price: 25, cost: '9.5', sku: ' SB-TEE ' }, items) };
+  assert.equal(tee.sku, 'SB-TEE');
+  const blankSoda = { _id: 'soda', ...catalog.cleanItem({ type: 'sellable', kind: 'drink', name: 'Soda' }, items) };
+  const described = catalog.describe([...items, pint, tee, blankSoda]);
+  const byId = Object.fromEntries(described.map((item) => [item._id, item]));
+  assert.equal(byId.pint.unitCost, 2.5); // $16 a gallon = $2 a pint, plus a $0.50 cup
+  assert.equal(byId.pint.margin, Math.round(((7.95 - 2.5) / 7.95) * 10000) / 10000);
+  assert.equal(byId.tee.unitCost, 9.5);
+  assert.equal(byId.soda.costError, 'No cost yet');
+  assert.deepEqual(byId.choc.usedIn.map((x) => x.name), ['Chocolate Pint']);
+  // Recipes can't use products for sale, and products for sale can't use each other.
+  assert.throws(() => catalog.cleanItem({ type: 'product', name: 'X', yieldQuantity: 1, yieldUnit: 'each', components: [{ itemId: 'tee', quantity: 1, unit: 'each' }] }, [...items, tee]), /product for sale/);
+  assert.throws(() => catalog.cleanItem({ type: 'sellable', name: 'Y', components: [{ itemId: 'tee', quantity: 1, unit: 'each' }] }, [...items, tee]), /Choose a recipe or an ingredient/);
+});

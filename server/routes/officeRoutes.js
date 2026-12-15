@@ -1142,7 +1142,7 @@ async function saveCatalogItem(req, id) {
     const current = items.find((item) => item._id === id);
     if (!current) throw userError('Item not found.', 404);
     if (current.type !== clean.type && items.some((item) => catalog.allComponents(item).some((component) => component.itemId === id))) {
-      throw userError(`${current.name} is used in other products, so it can't switch between ingredient and product.`);
+      throw userError(`${current.name} is used in other recipes or products, so it can't change type.`);
     }
     const looping = clean.type === 'product' && clean.versions.find((version) => catalog.createsLoop(items, id, { ...clean, components: version.components, yieldUnit: version.yieldUnit, yieldQuantity: version.yieldQuantity }));
     if (looping) {

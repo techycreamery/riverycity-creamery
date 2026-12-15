@@ -31,9 +31,9 @@ const recipeForSave = (recipe) => ({
 });
 const blankProduct = { type: 'product', name: '', category: '', versions: [{ id: '', label: 'Version 1', stage: 'published' }], vi: 0, yieldQuantity: '1', yieldUnit: 'each', price: '', priceUnit: '', components: [], equipment: [], notes: '', media: [], steps: [], onHand: '' };
 const blankEquipment = { type: 'equipment', name: '', category: '', location: '', model: '', supplierId: '', supplier: '', notes: '', media: [], steps: [] };
-const TYPE_LABEL = { ingredient: 'Ingredient', product: 'Product', equipment: 'Equipment' };
+const TYPE_LABEL = { ingredient: 'Ingredient', product: 'Recipe', equipment: 'Equipment' };
 
-function UnitSelect({ units, dimensions, value, onChange, dimension, ariaLabel }) {
+export function UnitSelect({ units, dimensions, value, onChange, dimension, ariaLabel }) {
   const groups = Object.keys(dimensions).filter((key) => !dimension || key === dimension);
   return (
     <select value={value} onChange={(event) => onChange(event.target.value)} aria-label={ariaLabel}>
@@ -52,7 +52,7 @@ function UnitSelect({ units, dimensions, value, onChange, dimension, ariaLabel }
   );
 }
 
-function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
+function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
   const equipmentMode = mode === 'equipment';
   const [items, setItems] = useState([]);
   const [units, setUnits] = useState([]);
@@ -91,7 +91,9 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
   const selected = items.find((item) => item._id === selectedId) || null;
 
   const visible = items.filter((item) => {
-    // The Equipment section lists only equipment; Products lists everything else.
+    // The Equipment section lists only equipment; Recipes lists recipes and ingredients.
+    // Products for sale have their own sections.
+    if (item.type === 'sellable') return false;
     if (equipmentMode !== (item.type === 'equipment')) return false;
     if (!equipmentMode && filter !== 'all' && item.type !== filter) return false;
     if (!equipmentMode && filter === 'product' && stageFilter !== 'all' && !(item.versions || []).some((version) => version.stage === stageFilter)) return false;
@@ -272,8 +274,8 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
     }
   };
 
-  // Items a recipe line can use: everything except this product itself.
-  const choices = items.filter((item) => item._id !== selectedId);
+  // Items a recipe line can use: everything except this recipe itself and products for sale.
+  const choices = items.filter((item) => item._id !== selectedId && item.type !== 'sellable');
   // Products that already use this one somewhere in their recipe (directly or
   // through other sub-products). Adding any of them here would make a loop.
   const loopsBack = useMemo(() => {
@@ -304,7 +306,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
   };
 
   const viewSwitch = (
-    <div className="admin-segmented inventory-views" role="tablist" aria-label="Products view">
+    <div className="admin-segmented inventory-views" role="tablist" aria-label="Recipes view">
       {[
         ['list', 'Recipes & details'],
         ['table', 'Stock table'],
@@ -322,7 +324,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
       <div className="inventory-page">
         {viewSwitch}
         <StockTable
-          items={items.filter((item) => item.type !== 'equipment')}
+          items={items.filter((item) => item.type !== 'equipment' && item.type !== 'sellable')}
           onSaveStock={saveStock}
           onOpen={(item) => {
             setView('list');
@@ -354,7 +356,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
     <div className="admin-split">
       <div className="admin-card admin-split-list">
         <div className="admin-panel-head">
-          <h2>{equipmentMode ? 'Equipment' : 'Products'}</h2>
+          <h2>{equipmentMode ? 'Equipment' : 'Recipes'}</h2>
           {canEdit ? (
             equipmentMode ? (
               <button type="button" className="admin-button admin-button-primary" onClick={() => startNew('equipment')}>
@@ -366,7 +368,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
                   + Ingredient
                 </button>
                 <button type="button" className="admin-button admin-button-primary" onClick={() => startNew('product')}>
-                  + Product
+                  + Recipe
                 </button>
               </div>
             )
@@ -377,7 +379,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
             {[
               ['all', 'All'],
               ['ingredient', 'Ingredients'],
-              ['product', 'Products']
+              ['product', 'Recipes']
             ].map(([id, label]) => (
               <button key={id} type="button" className={filter === id ? 'is-active' : ''} onClick={() => setFilter(id)}>
                 {label}
@@ -399,7 +401,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
           <p className="admin-muted">
             {equipmentMode
               ? 'No equipment yet. Add your batch freezer, dipping cabinet, scales and other tools, with photos, videos and training on how to use them.'
-              : 'Nothing here yet. Add your ingredients first (cream, sugar, cones), then build products from them.'}
+              : 'Nothing here yet. Add your ingredients first (cream, sugar, cones), then build recipes from them.'}
           </p>
         ) : null}
         <div className="admin-rows">
@@ -414,7 +416,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
                   {item.type === 'product' && item.stage && item.stage !== 'published' ? <span className={`recipe-stage recipe-stage-${item.stage}`}>{STAGE_LABEL[item.stage]}</span> : null}
                 </strong>
                 <span>
-                  {item.type === 'ingredient' ? `Ingredient${item.brand ? ` · ${item.brand}` : ''}` : item.type === 'equipment' ? `Equipment${item.location ? ` · ${item.location}` : ''}` : `Product · makes ${item.yieldQuantity} ${item.yieldUnit}${(item.versions || []).length > 1 ? ` · ${item.versions.length} versions` : ''}`}
+                  {item.type === 'ingredient' ? `Ingredient${item.brand ? ` · ${item.brand}` : ''}` : item.type === 'equipment' ? `Equipment${item.location ? ` · ${item.location}` : ''}` : `Recipe · makes ${item.yieldQuantity} ${item.yieldUnit}${(item.versions || []).length > 1 ? ` · ${item.versions.length} versions` : ''}`}
                   {item.category ? ` · ${item.category}` : ''}
                 </span>
               </span>
@@ -455,19 +457,20 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
               Add each piece of equipment with where it is, its make and model, and photos or videos. Under <strong>Training</strong>, write step-by-step instructions for
               using, cleaning and caring for it; each step can have its own photos and videos.
             </p>
-            <p className="admin-muted">Then list it on the recipes that need it (in Products), marked Required or optional.</p>
+            <p className="admin-muted">Then list it on the recipes that need it (in Recipes), marked Required or optional.</p>
           </div>
         ) : !form ? (
           <div>
-            <h2>Products and ingredients</h2>
+            <h2>Recipes and ingredients</h2>
             <p className="admin-muted">
               <strong>Ingredients</strong> are what you buy: enter what you paid and how much it bought (for example $14.00 for 1 gallon of cream), and it works out the cost per unit.
             </p>
             <p className="admin-muted">
-              <strong>Products</strong> are what you make. Build a recipe from ingredients and other products (for example a cake uses a batch of vanilla ice cream, which is itself a product), say how much it makes, and it works out the cost.
+              <strong>Recipes</strong> are what you make. Build one from ingredients and other recipes (for example a cake uses a batch of vanilla ice cream, which is itself a recipe), say how much it makes, and it works out the cost.
             </p>
             <p className="admin-muted">
-              <strong>Equipment</strong> has its own section in the menu. Once it's added there, list it on each recipe that needs it.
+              <strong>Products</strong> (what you sell) and <strong>Merchandise</strong> have their own sections in the menu, and can use these recipes.{' '}
+              <strong>Equipment</strong> has its own section too. Once it's added there, list it on each recipe that needs it.
             </p>
           </div>
         ) : (
@@ -622,14 +625,14 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
 
                 <div className="admin-recipe">
                   <h3>Recipe</h3>
-                  {!form.components.length ? <p className="admin-muted">Add the ingredients and sub-products that go into one batch.</p> : null}
+                  {!form.components.length ? <p className="admin-muted">Add the ingredients and other recipes that go into one batch.</p> : null}
                   {form.components.map((line, index) => {
                     const used = itemById[line.itemId];
                     const dimension = used ? used.dimension : '';
                     const lineCost = preview?.lines?.[index]?.cost;
                     return (
                       <div className="admin-recipe-line" key={index}>
-                        <select value={line.itemId} onChange={(event) => pickLineItem(index, event.target.value)} aria-label="Ingredient or product" disabled={!canEdit}>
+                        <select value={line.itemId} onChange={(event) => pickLineItem(index, event.target.value)} aria-label="Ingredient or recipe" disabled={!canEdit}>
                           <option value="">Choose...</option>
                           <optgroup label="Ingredients">
                             {choices.filter((item) => item.type === 'ingredient').map((item) => (
@@ -638,11 +641,11 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
                               </option>
                             ))}
                           </optgroup>
-                          <optgroup label="Products (sub-products)">
+                          <optgroup label="Recipes">
                             {choices.filter((item) => item.type === 'product').map((item) => (
                               <option key={item._id} value={item._id} disabled={loopsBack.has(item._id)}>
                                 {item.name}
-                                {loopsBack.has(item._id) ? ` (uses ${form.name || 'this product'})` : ''}
+                                {loopsBack.has(item._id) ? ` (uses ${form.name || 'this recipe'})` : ''}
                               </option>
                             ))}
                           </optgroup>
@@ -660,7 +663,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
                   })}
                   {canEdit ? (
                     <button type="button" className="admin-button" onClick={addLine} disabled={!items.length}>
-                      + Add ingredient or product
+                      + Add ingredient or recipe
                     </button>
                   ) : null}
                 </div>
@@ -820,7 +823,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'products' }) {
                 ) : null}
               </div>
             ) : (
-              <p className="admin-muted">Only owners and managers can change products.</p>
+              <p className="admin-muted">Only owners and managers can change these.</p>
             )}
             {note ? <p className="admin-success">{note}</p> : null}
           </form>

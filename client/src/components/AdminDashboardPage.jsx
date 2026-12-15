@@ -13,6 +13,7 @@ import MailingListPanel from './admin/MailingListPanel';
 import UsersPanel from './admin/UsersPanel';
 import { CampaignsPanel } from './admin/ProductsCampaignsPanels';
 import CatalogPanel from './admin/CatalogPanel';
+import SellablePanel from './admin/SellablePanel';
 import TeamChatPanel from './admin/TeamChatPanel';
 import GroupsPanel from './admin/GroupsPanel';
 import SubscriptionsPanel from './admin/SubscriptionsPanel';
@@ -39,8 +40,10 @@ const TABS = [
   { id: 'Texts', group: 'Marketing', roles: MANAGERS },
   { id: 'Campaigns', group: 'Marketing', roles: MANAGERS },
   { id: 'Socials', group: 'Marketing', roles: MANAGERS },
-  { id: 'Products', group: 'Kitchen', roles: ALL },
-  { id: 'Equipment', group: 'Kitchen', roles: ALL },
+  { id: 'Products', group: 'Products', roles: ALL },
+  { id: 'Recipes', group: 'Products', roles: ALL },
+  { id: 'Merchandise', group: 'Products', roles: ALL },
+  { id: 'Equipment', group: 'Products', roles: ALL },
   { id: 'Stores', group: 'Settings', roles: ALL },
   { id: 'Users', group: 'Settings', roles: ['owner'] },
   { id: 'Notifications', group: 'Settings', roles: ALL },
@@ -48,7 +51,7 @@ const TABS = [
   { id: 'Site Setup', group: 'Settings', roles: ['owner'] },
   { id: 'Groups', group: 'Settings', roles: MANAGERS }
 ];
-const GROUPS = ['Work', 'Customers', 'Kitchen', 'Marketing', 'Settings'];
+const GROUPS = ['Work', 'Customers', 'Products', 'Marketing', 'Settings'];
 
 function readTab() {
   const hash = decodeURIComponent(window.location.hash.replace('#', ''));
@@ -271,7 +274,9 @@ function AdminDashboardPage() {
           {activeTab === 'Discounts' ? <AdminDiscountsPanel authHeaders={authHeaders} /> : null}
           {activeTab === 'Texts' ? <AdminSmsPanel authHeaders={authHeaders} /> : null}
           {activeTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
-          {activeTab === 'Products' ? <CatalogPanel key="products" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
+          {activeTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
+          {activeTab === 'Merchandise' ? <SellablePanel key="merchandise" mode="merchandise" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
+          {activeTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Users' ? <UsersPanel request={request} users={users} groups={groups} currentUser={session.admin} onChanged={loadUsers} onCompose={setDraft} /> : null}
           {activeTab === 'Stores' ? <StoresPanel request={request} canEdit={role !== 'staff'} /> : null}

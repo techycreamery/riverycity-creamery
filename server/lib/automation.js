@@ -186,8 +186,8 @@ function describeEvent(event, context) {
           : '';
     return {
       key: `stock:${item._id}`,
-      vars: { item: item.name, action: item.type === 'product' ? 'Make more' : 'Order more', unit: item.type === 'product' ? item.yieldUnit : item.unit, supplier: supplierLines },
-      link: { tab: 'Products', itemId: item._id },
+      vars: { item: item.name, action: item.type === 'product' || (item.type === 'sellable' && (item.components || []).length) ? 'Make more' : 'Order more', unit: item.type === 'product' ? item.yieldUnit : item.type === 'sellable' ? 'each' : item.unit, supplier: supplierLines },
+      link: { tab: item.type === 'sellable' ? (item.kind === 'merchandise' ? 'Merchandise' : 'Products') : 'Recipes', itemId: item._id },
       extra: { catalogItemId: item._id }
     };
   }

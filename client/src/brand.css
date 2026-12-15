@@ -262,3 +262,72 @@ h3 {
 .footer .sb-band {
   margin-bottom: 28px;
 }
+
+/* ---------- Back office: one plain, very readable face everywhere ----------
+   Inter is built for screens, with clear numbers (tabular in tables) and
+   distinct I/l/1 and O/0, so long lists, prices and amounts read easily. */
+.admin-shell,
+.live-orders-page,
+.party-orders-page {
+  --admin-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--admin-font);
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+.admin-shell :is(h1, h2, h3, h4, p, span, label, a, button, input, select, textarea, td, th, li, strong, small, .button, .eyebrow),
+.live-orders-page :is(h1, h2, h3, h4, p, span, label, a, button, input, select, textarea, td, th, li, strong, small, .button, .eyebrow),
+.party-orders-page :is(h1, h2, h3, h4, p, span, label, a, button, input, select, textarea, td, th, li, strong, small, .button, .eyebrow) {
+  font-family: var(--admin-font);
+}
+
+.admin-shell :is(h1, h2, h3),
+.live-orders-page :is(h1, h2, h3),
+.party-orders-page :is(h1, h2, h3) {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.admin-shell :is(.button, .eyebrow, button),
+.live-orders-page :is(.button, .eyebrow, button),
+.party-orders-page :is(.button, .eyebrow, button) {
+  letter-spacing: normal;
+}
+
+.admin-shell :is(table, .admin-row-side, .admin-recipe-cost, .admin-cost-callout),
+.live-orders-page table,
+.party-orders-page table {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Filters that wrap onto a second line instead of being cut off */
+.admin-segmented.admin-segmented-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.admin-segmented.admin-segmented-wrap button {
+  border: 1px solid rgba(7, 58, 80, 0.25);
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+
+/* Recipe and "made with" lines: when the detail panel is narrow, put the
+   recipe/ingredient picker on its own line so it isn't squeezed. */
+.admin-split-detail {
+  container-type: inline-size;
+}
+
+@container (max-width: 560px) {
+  .admin-recipe-line {
+    grid-template-columns: 72px minmax(0, 1fr) auto auto;
+  }
+
+  .admin-recipe-line > select:first-child {
+    grid-column: 1 / -1;
+  }
+}
