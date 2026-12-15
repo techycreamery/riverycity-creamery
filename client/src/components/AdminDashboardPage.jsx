@@ -40,10 +40,10 @@ const TABS = [
   { id: 'Texts', group: 'Marketing', roles: MANAGERS },
   { id: 'Campaigns', group: 'Marketing', roles: MANAGERS },
   { id: 'Socials', group: 'Marketing', roles: MANAGERS },
-  { id: 'Products', group: 'Products', roles: ALL },
-  { id: 'Recipes', group: 'Products', roles: ALL },
-  { id: 'Merchandise', group: 'Products', roles: ALL },
-  { id: 'Equipment', group: 'Products', roles: ALL },
+  { id: 'Products', group: 'Inventory', roles: ALL },
+  { id: 'Recipes', group: 'Inventory', roles: ALL },
+  { id: 'Merchandise', group: 'Inventory', roles: ALL },
+  { id: 'Equipment', group: 'Inventory', roles: ALL },
   { id: 'Stores', group: 'Settings', roles: ALL },
   { id: 'Users', group: 'Settings', roles: ['owner'] },
   { id: 'Notifications', group: 'Settings', roles: ALL },
@@ -51,7 +51,7 @@ const TABS = [
   { id: 'Site Setup', group: 'Settings', roles: ['owner'] },
   { id: 'Groups', group: 'Settings', roles: MANAGERS }
 ];
-const GROUPS = ['Work', 'Customers', 'Products', 'Marketing', 'Settings'];
+const GROUPS = ['Work', 'Customers', 'Inventory', 'Marketing', 'Settings'];
 
 function readTab() {
   const hash = decodeURIComponent(window.location.hash.replace('#', ''));
