@@ -762,6 +762,11 @@ function OrderSection({
     }
 
     if (product.id === 'ice-cream-sandwiches') {
+      // Phones: same bottom sheet as the waffle cones.
+      if (window.matchMedia('(max-width: 720px)').matches) {
+        setSizeSheet({ ...product, sheetImage: getProductImages(product).defaultImage });
+        return;
+      }
       if (openIceCreamSandwichesBuilder) {
         openIceCreamSandwichesBuilder();
       }
