@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import textLogo from '../assets/steel-barrel-wordmark.svg';
+import textLogo from '../assets/steel-barrel-lockup.svg';
 import { describeChoices, describeItem, partyOrdersCsv, readPartyOrders } from '../lib/partyOrders';
 
 function currency(value) {
@@ -29,7 +29,7 @@ function PartyOrdersPage() {
       <div className="section">
         <div className="checkout-bar">
           <a className="brand" href="/">
-            <img className="brand-wordmark" src={textLogo} alt="Steel Barrel Creamery" />
+            <img className="brand-wordmark brand-lockup" src={textLogo} alt="Steel Barrel Creamery" />
           </a>
           <a className="confirmation-menu-link" href="/order">Back to menu</a>
         </div>

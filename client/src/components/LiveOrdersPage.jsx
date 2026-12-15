@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import textLogo from '../assets/steel-barrel-wordmark.svg';
+import textLogo from '../assets/steel-barrel-lockup.svg';
 import { describeChoices } from '../lib/partyOrders';
 import { emailShortcut } from '../lib/manualEmail';
 
@@ -54,7 +54,7 @@ function LiveOrdersPage() {
       <div className="section">
         <div className="checkout-bar">
           <a className="brand" href="/">
-            <img className="brand-wordmark" src={textLogo} alt="Steel Barrel Creamery" />
+            <img className="brand-wordmark brand-lockup" src={textLogo} alt="Steel Barrel Creamery" />
           </a>
           <a className="confirmation-menu-link" href="/order">Back to menu</a>
         </div>

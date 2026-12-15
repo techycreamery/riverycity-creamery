@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import textLogo from '../assets/steel-barrel-wordmark.svg';
+import textLogo from '../assets/steel-barrel-lockup.svg';
 import PasswordInput from './PasswordInput';
 import GoogleSignInButton from './GoogleSignInButton';
 
@@ -44,7 +44,7 @@ function AdminLoginPage() {
     <section className="admin-shell">
       <div className="section">
         <div className="admin-login-card">
-          <img className="brand-wordmark admin-login-logo" src={textLogo} alt="Steel Barrel Creamery" />
+          <img className="brand-wordmark brand-lockup admin-login-logo" src={textLogo} alt="Steel Barrel Creamery" />
           <div className="admin-login-copy">
             <span className="eyebrow">Admin</span>
             <h1>Orders, customers, chats and tasks in one place.</h1>

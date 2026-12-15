@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import textLogo from '../assets/steel-barrel-wordmark.svg';
+import textLogo from '../assets/steel-barrel-lockup.svg';
 import PasswordInput from './PasswordInput';
 
 // Opened from a staff invite link: /admin/setup?token=...
@@ -52,7 +52,7 @@ function AdminSetupPage() {
     <section className="admin-shell">
       <div className="section">
         <div className="admin-login-card">
-          <img className="brand-wordmark admin-login-logo" src={textLogo} alt="Steel Barrel Creamery" />
+          <img className="brand-wordmark brand-lockup admin-login-logo" src={textLogo} alt="Steel Barrel Creamery" />
           <div className="admin-login-copy">
             <span className="eyebrow">Back office</span>
             <h1>{invite ? `Welcome, ${invite.name || invite.email}` : 'Set up your login'}</h1>

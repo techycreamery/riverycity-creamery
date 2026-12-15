@@ -1,0 +1,16 @@
+<svg viewBox="4 0 60 72" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Steel Barrel Creamery pail">
+<path d="M11 30 L14 63 C14 66 50 66 50 63 L53 30 Z" fill="#C97B47" transform="translate(4 3)"/>
+<path d="M11 30 L14 63 C14 66 50 66 50 63 L53 30 Z" fill="#FAF6EE"/>
+<path d="M11 30 A21 5.5 0 0 0 53 30 A21 5.5 0 0 0 11 30 Z" fill="#E4DDD0"/>
+<g fill="none" stroke="#073a50" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11 30 L14 63 C14 66 50 66 50 63 L53 30"/>
+<path d="M11 30 A21 5.5 0 0 0 53 30 A21 5.5 0 0 0 11 30 Z"/>
+<path d="M12 30 C9 24 14 18 20 19.5 C22 11 42 11 44 19.5 C50 18 55 24 52 30 C45 33 19 33 12 30 Z" fill="#F0A5B5"/>
+<path d="M23 22 C24 20 26 19.5 28 20"/>
+<path d="M9.5 33 L9.5 38 L13 38 M54.5 33 L54.5 38 L51 38"/>
+<path d="M9.5 35.5 C7 2 57 -1 54.5 35.5" stroke-width="2.2"/>
+</g>
+<path d="M41 28.5 L41 40 C41 44 46.5 44 46.5 40 L46.5 28 Z" fill="#F0A5B5"/>
+<path d="M41 31.2 L41 40 C41 44 46.5 44 46.5 40 L46.5 30.8" fill="none" stroke="#073a50" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="9.5" cy="35.5" r="1.7" fill="#073a50"/><circle cx="54.5" cy="35.5" r="1.7" fill="#073a50"/>
+</svg>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { loadStripe } from '@stripe/stripe-js';
-import textLogo from '../assets/steel-barrel-wordmark.svg';
+import textLogo from '../assets/steel-barrel-lockup.svg';
 import Footer from './Footer';
 import TimeSlotPicker from './TimeSlotPicker';
 import { useStores, addressLine } from './storeChoice';
@@ -880,7 +880,7 @@ function CheckoutPage({ onOrderComplete }) {
         <div className="section">
           <div className="checkout-bar">
             <a className="brand" href="/">
-              <img className="brand-wordmark" src={textLogo} alt="Steel Barrel Creamery" />
+              <img className="brand-wordmark brand-lockup" src={textLogo} alt="Steel Barrel Creamery" />
             </a>
             <div className="checkout-links">
               <a href="/order">Back to Order</a>

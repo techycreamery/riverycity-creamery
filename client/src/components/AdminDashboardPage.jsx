@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import textLogo from '../assets/steel-barrel-wordmark.svg';
+import textLogo from '../assets/steel-barrel-lockup.svg';
 import AdminSmsPanel from './AdminSmsPanel';
 import AdminDiscountsPanel from './AdminDiscountsPanel';
 import { currency, logoutAdmin, useAdminApi } from './admin/adminApi';
@@ -173,7 +173,7 @@ function AdminDashboardPage() {
     <section className="admin-shell">
       <div className="section admin-section">
         <div className="admin-topbar">
-          <img className="brand-wordmark" src={textLogo} alt="Steel Barrel Creamery" />
+          <img className="brand-wordmark brand-lockup" src={textLogo} alt="Steel Barrel Creamery" />
           <div className="admin-topbar-actions">
             <NotificationBell request={request} onOpen={follow} />
             <span>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import cartIcon from '../assets/cart_icon.png';
 import textLogo from '../assets/steel-barrel-wordmark.svg';
+import pailLogo from '../assets/steel-barrel-logo.svg';
 import PrimaryNav from './PrimaryNav';
 
 function SiteHeader({
@@ -46,6 +47,7 @@ function SiteHeader({
   return (
     <div className={`topbar${mobileMenuOpen ? ' topbar-mobile-open' : ''}`}>
       <a className="brand" href={brandHref} onClick={closeMobileMenu}>
+        <img className="brand-mark" src={pailLogo} alt="" aria-hidden="true" />
         <img className="brand-wordmark" src={textLogo} alt="Steel Barrel Creamery" />
       </a>
 
