@@ -222,10 +222,11 @@ async function services() {
   if (!has('TWILIO_ACCOUNT_SID') || !twilioAuth) twilioTodo.push('Add TWILIO_ACCOUNT_SID and an API key (TWILIO_API_KEY_SID + TWILIO_API_KEY_SECRET).');
   if (!has('TWILIO_MESSAGING_SERVICE_SID') && !has('TWILIO_FROM_NUMBER')) twilioTodo.push('Add the Messaging Service SID (TWILIO_MESSAGING_SERVICE_SID) once your A2P 10DLC campaign is approved. Texts can’t send without it.');
   if (!has('TWILIO_INBOUND_WEBHOOK_URL')) twilioTodo.push('Set the incoming-message webhook so STOP and HELP replies are handled.');
+  if (!has('TWILIO_AUTH_TOKEN')) twilioTodo.push('Add TWILIO_AUTH_TOKEN. Twilio signs STOP/HELP replies and delivery reports with it; without it they are refused.');
   list.push(item({
     id: 'twilio', group: 'Messaging', name: 'Texts (Twilio)',
     status: !has('TWILIO_ACCOUNT_SID') ? 'todo' : twilioTodo.length ? 'warning' : 'ready',
-    details: [has('TWILIO_ACCOUNT_SID') && twilioAuth ? 'Account and API key added.' : 'Account not connected.', has('TWILIO_MESSAGING_SERVICE_SID') ? 'Messaging Service added.' : has('TWILIO_FROM_NUMBER') ? 'Sending number added.' : 'No sending number or Messaging Service.'],
+    details: [has('TWILIO_ACCOUNT_SID') && twilioAuth ? 'Account and API key added.' : 'Account not connected.', has('TWILIO_MESSAGING_SERVICE_SID') ? 'Messaging Service added.' : has('TWILIO_FROM_NUMBER') ? 'Sending number added.' : 'No sending number or Messaging Service.', `Delivery reports: ${require('./smsDelivery').statusUrl()} (Messaging Service → Integration → Delivery Status Callback).`],
     todo: twilioTodo,
     links: [{ label: 'Twilio console', url: 'https://console.twilio.com' }]
   }));

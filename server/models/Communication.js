@@ -20,6 +20,8 @@ const Message = mongoose.model('CommunicationMessage', new mongoose.Schema({
   category: String, campaignId: String, body: String, reason: String,
   sendAfter: Date, expiresAt: Date, sentAt: Date,
   status: { type: String, default: 'queued' }, providerId: String,
-  error: String, acceptedAt: Date, deliveryStatus: String
+  error: String, acceptedAt: Date, deliveryStatus: String,
+  // Text delivery reports from Twilio's status callback.
+  deliveryErrorCode: String, deliveryReason: String, deliveryAt: Date
 }, { timestamps: true }).index({ status: 1, sendAfter: 1, createdAt: 1 }));
 module.exports = { Preference, Suppression, Message };

@@ -46,7 +46,7 @@ function MessagesPanel({ request, onOpenOrder, refreshKey }) {
               <span className="admin-message-body">{message.body}</span>
             </span>
             <span className="admin-row-side">
-              <span className="admin-pill">{message.status}</span>
+              <span className={`admin-pill${message.failed ? ' admin-pill-awaiting-payment' : String(message.status).startsWith('Delivered') ? ' admin-pill-ready' : ''}`}>{message.status}</span>
               <span>
                 {shortDate(message.createdAt)} · {message.sentBy}
               </span>

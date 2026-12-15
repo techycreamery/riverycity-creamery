@@ -56,7 +56,7 @@ function MessageHistory({ request, onCompose, entries, onChanged, empty = 'Nothi
               {open === entry.id ? <span className="admin-message-body">{entry.body}</span> : null}
             </span>
             <span className="admin-row-side">
-              <span className="admin-pill">{entry.status}</span>
+              <span className={`admin-pill${entry.failed ? ' admin-pill-awaiting-payment' : entry.status.startsWith('Delivered') ? ' admin-pill-ready' : ''}`}>{entry.status}</span>
               {entry.resendable ? (
                 <button type="button" className="admin-button" onClick={() => resend(entry)} disabled={busyId === entry.id}>
                   {busyId === entry.id ? 'Resending...' : 'Resend'}

@@ -5,6 +5,7 @@ const { Preference, Suppression, Message } = require('../models/Communication');
 const { emailAddress, verifyToken, verifyTwilio, verifySendGrid, VERSION } = require('../lib/communicationSecurity');
 const { enabled, emailConfigured, record, queue, handleInboundSms } = require('../lib/communications');
 const commStore = require('../lib/communicationStore');
+const smsDelivery = require('../lib/smsDelivery');
 const mailingList = require('../lib/store').collection('mailing_list');
 const router = express.Router();
 const requests = new Map();
@@ -119,6 +120,14 @@ router.post('/twilio', express.urlencoded({ extended: false, limit: '64kb' }), w
   if (process.env.TWILIO_ACCOUNT_SID && req.body.AccountSid && req.body.AccountSid !== process.env.TWILIO_ACCOUNT_SID) return res.sendStatus(403);
   const { reply } = await handleInboundSms(req.body);
   res.type('text/xml').send(reply ? `<Response><Message>${xml(reply)}</Message></Response>` : '<Response/>');
+}));
+// Delivery reports for texts (Messaging Service → Delivery Status Callback). Signed by
+// Twilio for the exact public URL, like the inbound webhook above.
+router.post('/twilio/status', express.urlencoded({ extended: false, limit: '64kb' }), wrap(async (req, res) => {
+  if (!verifyTwilio(smsDelivery.statusUrl(), req.body, req.get('X-Twilio-Signature'))) return res.sendStatus(403);
+  if (process.env.TWILIO_ACCOUNT_SID && req.body.AccountSid && req.body.AccountSid !== process.env.TWILIO_ACCOUNT_SID) return res.sendStatus(403);
+  await smsDelivery.applyReport(req.body);
+  res.sendStatus(204);
 }));
 router.post('/sendgrid', ready, wrap(async (req, res) => {
   if (!verifySendGrid(req.rawBody || Buffer.alloc(0), req.get('X-Twilio-Email-Event-Webhook-Timestamp'), req.get('X-Twilio-Email-Event-Webhook-Signature'))) return res.sendStatus(403);

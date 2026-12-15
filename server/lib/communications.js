@@ -192,6 +192,8 @@ async function sendSms(phone, text, category = 'transactional') {
   if (!/^AC[0-9a-fA-F]{32}$/.test(sid || '') || !password || !(service || from) || !phone) throw new Error('SMS sender or recipient is not configured.');
   const params = new URLSearchParams({ To: phone, Body: text });
   if (service) params.set('MessagingServiceSid', service); else params.set('From', from);
+  // Delivery reports come back to /api/communications/twilio/status (see smsDelivery.js).
+  if (/^https:\/\//.test(require('./smsDelivery').statusUrl())) params.set('StatusCallback', require('./smsDelivery').statusUrl());
   const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
     method: 'POST', headers: { Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: params, signal: AbortSignal.timeout(15000)

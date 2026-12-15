@@ -16,6 +16,7 @@ const payments = require('../lib/orderPayments');
 const router = express.Router();
 
 const stores = require('../lib/stores');
+const smsDelivery = require('../lib/smsDelivery');
 const anyone = requireAdmin();
 const managers = requireAdmin('owner', 'manager');
 const owners = requireAdmin('owner');
@@ -415,7 +416,13 @@ router.post('/orders/:id/schedule-link', anyone, handle(async (req, res) => {
 
 // ---- Messages to customers ----
 router.get('/messages', anyone, handle(async (req, res) => {
-  res.json({ messages: (await messages.list()).sort(byNewest) });
+  res.json({
+    messages: (await messages.list()).sort(byNewest).map((message) => ({
+      ...message,
+      status: smsDelivery.deliveryLabel(message) || message.status,
+      failed: ['undelivered', 'failed'].includes(message.deliveryStatus)
+    }))
+  });
 }));
 
 router.post('/messages', anyone, handle(async (req, res) => {
@@ -435,9 +442,10 @@ router.post('/messages', anyone, handle(async (req, res) => {
 
   let status = 'Ready to send from your app';
   let error = '';
+  let providerId = '';
   if (liveSendingOn(channel)) {
     try {
-      if (channel === 'Text') await communications.sendSms(phoneDigits(recipient.phone), String(body));
+      if (channel === 'Text') providerId = (await communications.sendSms(phoneDigits(recipient.phone), String(body))) || '';
       else await communications.sendEmail(recipient.email, String(subject || 'Steel Barrel Creamery'), String(body), purpose);
       status = 'Sent';
     } catch (sendError) {
@@ -455,6 +463,7 @@ router.post('/messages', anyone, handle(async (req, res) => {
     kind,
     status,
     error,
+    providerId,
     sentBy: actorName(req)
   });
 
@@ -557,7 +566,8 @@ async function messageHistory({ email = '', phoneKey = '', orderId = '', sent = 
       to: message.channel === 'Text' ? message.to?.phone : message.to?.email,
       subject: message.subject,
       body: message.body,
-      status: message.status,
+      status: smsDelivery.deliveryLabel(message) || message.status,
+      failed: ['undelivered', 'failed'].includes(message.deliveryStatus),
       by: message.sentBy,
       orderId: message.orderId || '',
       resendable: true
@@ -585,7 +595,8 @@ async function messageHistory({ email = '', phoneKey = '', orderId = '', sent = 
       to: isText ? message.phone : message.email,
       subject: message.subject || '',
       body: message.body || message.text || '',
-      status: (AUTOMATIC_STATUS[message.status] || message.status) + (message.status === 'suppressed' && message.reason ? ` (${String(message.reason).replace(/-/g, ' ')})` : ''),
+      status: smsDelivery.deliveryLabel(message) || (AUTOMATIC_STATUS[message.status] || message.status) + (message.status === 'suppressed' && message.reason ? ` (${String(message.reason).replace(/-/g, ' ')})` : ''),
+      failed: ['undelivered', 'failed', 'bounce', 'dropped'].includes(message.deliveryStatus),
       by: 'Automatic',
       orderId: message.orderId || '',
       resendable: ['email', 'sms', 'sms-reminder'].includes(message.kind) && Boolean(message.orderId)
