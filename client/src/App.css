@@ -5973,3 +5973,146 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
     grid-template-columns: 1fr auto;
   }
 }
+
+/* ---- Order page on phones: "+ Add" pill and size sheet ---- */
+.flavor-phone-add {
+  display: none;
+}
+.size-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(12, 41, 64, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.size-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 22px 22px 0 0;
+  padding: 22px 18px calc(18px + env(safe-area-inset-bottom));
+  box-shadow: 0 -10px 30px rgba(12, 41, 64, 0.2);
+  animation: size-sheet-up 0.22s ease-out;
+}
+@keyframes size-sheet-up {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.size-sheet-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: #eef3f6;
+  color: var(--navy);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.size-sheet-head {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-right: 30px;
+}
+.size-sheet-tub {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  background: linear-gradient(180deg, #f6f1ea 0%, #ece4d8 100%);
+  border-radius: 14px;
+  padding: 8px;
+  box-sizing: border-box;
+}
+.size-sheet-head h3 {
+  margin: 4px 0 6px;
+  font-size: 1.25rem;
+  color: var(--navy);
+}
+.size-sheet-head p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: #4a5b68;
+}
+.size-sheet .gluten-free-toggle {
+  margin: 4px 0;
+}
+.size-sheet-options {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.size-sheet-option {
+  display: grid;
+  grid-template-columns: 34px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #d5e2e9;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.size-sheet-option:active {
+  background: #eff8fc;
+}
+.size-sheet-option img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+.size-sheet-option-name {
+  font-weight: 700;
+}
+.size-sheet-option-price {
+  font-weight: 600;
+}
+.size-sheet-option-add {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+@media (max-width: 720px) {
+  .take-home-image-frame .take-home-selector-panel {
+    display: none;
+  }
+  .flavor-phone-add {
+    display: block;
+    align-self: center;
+    margin: 0 auto 12px;
+    padding: 8px 22px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--navy);
+    color: #fff;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(12, 41, 64, 0.18);
+  }
+  .flavor-phone-add:active {
+    transform: scale(0.97);
+  }
+}
+body.size-sheet-open .order-support-launcher {
+  display: none;
+}

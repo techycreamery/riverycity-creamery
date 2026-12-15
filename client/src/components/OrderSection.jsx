@@ -70,6 +70,7 @@ import { takeHomeFlavors } from './flavorCatalog';
 import pupTraxIllustration from '../assets/illustrations/pup_trax.svg';
 import kitTraxIllustration from '../assets/illustrations/kit_trax.svg';
 import { getContainerImage, getScoopImage } from './containerImages';
+import { flavorDescription } from './flavorDescriptions';
 import cakeIllustration from '../assets/illustrations/ice_cream_cake.svg';
 import partyBoxIllustration from '../assets/illustrations/party_in_a_box.svg';
 import { isHiddenOrderFilter, isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
@@ -586,6 +587,24 @@ function OrderSection({
   const [activeQuickFilter, setActiveQuickFilter] = useState(initialFilter);
   const [glutenFreeSelections, setGlutenFreeSelections] = useState({});
   const [veganSelections, setVeganSelections] = useState({});
+  // Phones: the flavor whose size sheet is open.
+  const [sizeSheet, setSizeSheet] = useState(null);
+
+  useEffect(() => {
+    if (!sizeSheet) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setSizeSheet(null);
+    };
+    window.addEventListener('keydown', onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.body.classList.add('size-sheet-open');
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+      document.body.classList.remove('size-sheet-open');
+    };
+  }, [sizeSheet]);
   const showcaseProducts = useMemo(() => {
     const takeHomeProducts = takeHomeFlavors.map((flavor) => ({
       ...flavor,
@@ -915,6 +934,12 @@ function OrderSection({
                       {productImages.phoneImage ? (
                         <img className="flavor-showcase-image flavor-showcase-image-phone" src={productImages.phoneImage} alt="" aria-hidden="true" loading="lazy" decoding="async" />
                       ) : null}
+                      {product.kind === 'take-home' && !soldOut ? (
+                        // Phones only: opens the size sheet (hidden on desktop, which uses hover).
+                        <button type="button" className="flavor-phone-add" onClick={() => setSizeSheet(product)} aria-label={`Add ${product.name}`}>
+                          + Add
+                        </button>
+                      ) : null}
                       {product.holidayFlavor ? (
                         <div className="holiday-frame" aria-hidden="true">
                           <img className="holiday-frame-holly holiday-frame-holly-left" src={hollySprig} alt="" />
@@ -1053,6 +1078,62 @@ function OrderSection({
             <p className="empty-state">No products match that filter yet.</p>
           ) : null}
         </section>
+
+        {sizeSheet ? (
+          <div className="size-sheet-backdrop" onClick={() => setSizeSheet(null)}>
+            <div className="size-sheet" role="dialog" aria-modal="true" aria-label={`Choose a size for ${sizeSheet.name}`} onClick={(event) => event.stopPropagation()}>
+              <button type="button" className="size-sheet-close" onClick={() => setSizeSheet(null)} aria-label="Close">
+                ×
+              </button>
+              <div className="size-sheet-head">
+                <img src={getContainerImage(sizeSheet.name) || getScoopImage(sizeSheet.name)} alt={`${sizeSheet.name} container`} className="size-sheet-tub" />
+                <div>
+                  <span className="flavor-showcase-badge">{sizeSheet.badge}</span>
+                  <h3>{sizeSheet.name}</h3>
+                  <p>{flavorDescription(sizeSheet.name)}</p>
+                </div>
+              </div>
+              {sizeSheet.glutenFreeOption ? (
+                <label className="gluten-free-toggle">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(glutenFreeSelections[sizeSheet.name])}
+                    onChange={(event) => setGlutenFreeSelections((current) => ({ ...current, [sizeSheet.name]: event.target.checked }))}
+                  />
+                  Make it gluten-free
+                </label>
+              ) : null}
+              {sizeSheet.veganOption ? (
+                <label className="gluten-free-toggle">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(veganSelections[sizeSheet.name])}
+                    onChange={(event) => setVeganSelections((current) => ({ ...current, [sizeSheet.name]: event.target.checked }))}
+                  />
+                  Make it vegan
+                </label>
+              ) : null}
+              <div className="size-sheet-options">
+                {takeHomeSizes.map((size) => (
+                  <button
+                    key={size.name}
+                    type="button"
+                    className="size-sheet-option"
+                    onClick={() => {
+                      addFlavorCardItem(sizeSheet, size.name);
+                      setSizeSheet(null);
+                    }}
+                  >
+                    <img src={size.icon} alt="" aria-hidden="true" />
+                    <span className="size-sheet-option-name">{size.name}</span>
+                    <span className="size-sheet-option-price">{currency(size.price)}</span>
+                    <span className="size-sheet-option-add">Add</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
 
       </div>
     </section>
