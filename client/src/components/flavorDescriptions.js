@@ -159,7 +159,10 @@ const allergens = {
   'Blueberry Buckle': ['Milk', 'Eggs', 'Wheat'],
   'Coffee Cake': ['Milk', 'Eggs', 'Wheat'],
   'Cinnamon Roll Swirl': ['Milk', 'Wheat', 'Soy'],
-  'Kit Trax': ['Milk']
+  'Kit Trax': ['Milk'],
+  // estimate: packs (keyed by product id)
+  'ice-cream-sandwiches': ['Milk', 'Eggs', 'Wheat', 'Soy'],
+  'homemade-waffle-cones': ['Milk', 'Eggs', 'Wheat', 'Soy']
 };
 
 // Allergens for a flavor; the vegan and gluten-free versions drop milk and wheat.

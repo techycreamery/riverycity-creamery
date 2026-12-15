@@ -934,6 +934,12 @@ function OrderSection({
                       {productImages.phoneImage ? (
                         <img className="flavor-showcase-image flavor-showcase-image-phone" src={productImages.phoneImage} alt="" aria-hidden="true" loading="lazy" decoding="async" />
                       ) : null}
+                      {(product.id === 'ice-cream-sandwiches' || product.id === 'homemade-waffle-cones') && !soldOut ? (
+                        // Phones only: the pack choices open in the bottom sheet.
+                        <button type="button" className="flavor-phone-add flavor-phone-add-pack" onClick={(event) => { event.stopPropagation(); setSizeSheet({ ...product, sheetImage: productImages.defaultImage }); }} aria-label={`Add ${product.title}`}>
+                          + Add
+                        </button>
+                      ) : null}
                       {product.kind === 'take-home' && !soldOut ? (
                         // Phones only: opens the size sheet (hidden on desktop, which uses hover).
                         <button type="button" className="flavor-phone-add" onClick={() => setSizeSheet(product)} aria-label={`Add ${product.name}`}>
@@ -1093,16 +1099,16 @@ function OrderSection({
                 ×
               </button>
               <div className="size-sheet-head">
-                <img src={getContainerImage(sizeSheet.name) || getScoopImage(sizeSheet.name)} alt={`${sizeSheet.name} container`} className="size-sheet-tub" />
+                <img src={sizeSheet.sheetImage || getContainerImage(sizeSheet.name) || getScoopImage(sizeSheet.name)} alt={sizeSheet.sheetImage ? sizeSheet.title : `${sizeSheet.name} container`} className={`size-sheet-tub${sizeSheet.sheetImage ? ' size-sheet-photo' : ''}`} />
                 <div>
-                  <span className="flavor-showcase-badge">{sizeSheet.badge}</span>
-                  <h3>{sizeSheet.name}</h3>
-                  <p>{flavorDescription(sizeSheet.name)}</p>
+                  <span className="flavor-showcase-badge">{sizeSheet.badge || sizeSheet.quickFilter}</span>
+                  <h3>{sizeSheet.title || sizeSheet.name}</h3>
+                  <p>{sizeSheet.kind === 'take-home' ? flavorDescription(sizeSheet.name) : sizeSheet.description}</p>
                 </div>
               </div>
               <p className="size-sheet-allergens">
                 <strong>Allergens:</strong>{' '}
-                {flavorAllergens(sizeSheet.name, {
+                {flavorAllergens(sizeSheet.kind === 'take-home' ? sizeSheet.name : sizeSheet.id, {
                   vegan: Boolean(sizeSheet.veganOption && veganSelections[sizeSheet.name]),
                   glutenFree: Boolean(sizeSheet.glutenFreeOption && glutenFreeSelections[sizeSheet.name])
                 }).join(', ') || 'None of the major allergens'}
@@ -1134,6 +1140,49 @@ function OrderSection({
                   Make it vegan
                 </label>
               ) : null}
+              {sizeSheet.id === 'ice-cream-sandwiches' ? (
+                <div className="size-sheet-options">
+                  {sandwichFlavorOptions.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      className="size-sheet-option size-sheet-option-pack"
+                      onClick={() => {
+                        addIceCreamSandwichPack(sizeSheet, option);
+                        setSizeSheet(null);
+                      }}
+                    >
+                      <span className="size-sheet-option-name">
+                        {option}
+                        <small>{option.includes(' and ') ? '3 of each' : 'Pack of 6'}</small>
+                      </span>
+                      <span className="size-sheet-option-price">{currency(sandwichPackPrice)}</span>
+                      <span className="size-sheet-option-add">Add</span>
+                    </button>
+                  ))}
+                </div>
+              ) : sizeSheet.id === 'homemade-waffle-cones' ? (
+                <div className="size-sheet-options">
+                  {waffleConeOptions.map((option) => (
+                    <button
+                      key={option.flavor}
+                      type="button"
+                      className="size-sheet-option size-sheet-option-pack"
+                      onClick={() => {
+                        addWaffleConePack(sizeSheet, option);
+                        setSizeSheet(null);
+                      }}
+                    >
+                      <span className="size-sheet-option-name">
+                        {option.flavor}
+                        <small>{option.flavor.includes(' and ') ? '3 of each' : 'Pack of 6'}</small>
+                      </span>
+                      <span className="size-sheet-option-price">{currency(option.price)}</span>
+                      <span className="size-sheet-option-add">Add</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
               <div className="size-sheet-options">
                 {takeHomeSizes.map((size) => (
                   <button
@@ -1152,6 +1201,7 @@ function OrderSection({
                   </button>
                 ))}
               </div>
+              )}
             </div>
           </div>
         ) : null}
