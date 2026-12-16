@@ -1,5 +1,5 @@
 import waffleConesPhoto from '../assets/waffle_cones.jpg';
-import { MarkLast, RivetBand } from './BrandBits';
+import { MarkLast, ScoopBand } from './BrandBits';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import pintPhoto from '../assets/containers/chocolate.png';
 import cakePhoto from '../assets/illustrations/ice_cream_cake.svg';
@@ -305,7 +305,7 @@ function Carousel({ label, autoPlay = false, interval = 3500, children }) {
 function HomeSalesSections() {
   return (
     <>
-      <RivetBand />
+      <ScoopBand />
       <section className="jh-statement">
         <div className="section">
           <h2 className="jh-display"><MarkLast text="60+ flavors, all made here" /></h2>

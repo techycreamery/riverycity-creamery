@@ -331,3 +331,39 @@ h3 {
     grid-column: 1 / -1;
   }
 }
+
+/* ---------- Scoop ticker: every scoop rolling across the riveted band ---------- */
+.sb-scoop-band {
+  padding: 14px 0;
+}
+
+.sb-scoop-band .sb-band-track {
+  animation-duration: 120s;
+}
+
+.sb-scoop-band .sb-band-run {
+  align-items: center;
+  gap: 26px;
+  padding-right: 26px;
+}
+
+.sb-scoop-band img {
+  display: block;
+  height: 64px;
+  width: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.18));
+}
+
+.sb-scoop-band .sb-scoop-tilt-left { transform: rotate(-7deg); }
+.sb-scoop-band .sb-scoop-tilt-right { transform: rotate(6deg) translateY(3px); }
+
+@media (max-width: 640px) {
+  .sb-scoop-band img { height: 48px; width: 48px; }
+  .sb-scoop-band .sb-band-run { gap: 18px; padding-right: 18px; }
+}
+
+/* Carousel arrows sit slightly past the edge; never let them make the page scroll sideways */
+body {
+  overflow-x: clip;
+}
