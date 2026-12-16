@@ -40,7 +40,7 @@ const pintFlavors = [
 
 const occasionProducts = [
   {
-    title: 'Take-Home Pints',
+    title: 'Ice Cream in Your Freezer',
     copy: 'Packed by the pint, quart, or half gallon.',
     price: 'From $7.95',
     image: pintPhoto,
