@@ -143,3 +143,26 @@ test('plans, signup, billing and changes go through Stripe', async () => {
   assert.equal(dropped.signupToken, null);
   stripeModule.setStripeClientForTests(null);
 });
+
+test('plans keep separate Stripe IDs for test and live keys', async () => {
+  const saved = process.env.STRIPE_SECRET_KEY;
+  try {
+    stripeModule.setStripeClientForTests(fake);
+    process.env.STRIPE_SECRET_KEY = 'sk_test_example';
+    const plan = await subscriptions.createPlan({ name: 'Mode plan', price: 25, interval: 'month' }, 'Test');
+    assert.equal(stripeModule.stripeMode(), 'test');
+    assert.ok(plan.stripeIds.test.priceId);
+    process.env.STRIPE_SECRET_KEY = 'rk_live_example';
+    assert.equal(stripeModule.stripeMode(), 'live');
+    const listed = (await subscriptions.listPlans()).find((entry) => entry._id === plan._id);
+    assert.equal(listed.stripeSync, 'Not synced (live mode)');
+    const live = await subscriptions.syncPlan(plan);
+    assert.ok(live.stripeIds.live.priceId);
+    assert.notEqual(live.stripeIds.live.productId, plan.stripeIds.test.productId);
+    assert.deepEqual(live.stripeIds.test, plan.stripeIds.test);
+    process.env.STRIPE_SECRET_KEY = 'sk_test_example';
+    assert.equal((await subscriptions.syncPlan(live)).stripeIds.test.productId, plan.stripeIds.test.productId);
+  } finally {
+    if (saved === undefined) delete process.env.STRIPE_SECRET_KEY; else process.env.STRIPE_SECRET_KEY = saved;
+  }
+});

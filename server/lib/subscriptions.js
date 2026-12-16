@@ -8,7 +8,7 @@ const store = require('./store');
 const { formatName, formatFullName } = require('./names');
 const auth = require('./auth');
 const orders = require('./orders');
-const { getStripeClient } = require('./stripe');
+const { getStripeClient, stripeMode } = require('./stripe');
 
 const plans = store.collection('subscription_plans');
 const subs = store.collection('subscriptions');
@@ -52,20 +52,33 @@ function everyLabel(plan) {
   return `every ${unit}`;
 }
 
+// A plan keeps separate Stripe IDs for test and live mode (stripeIds.test / .live),
+// so switching keys never reuses an ID the other mode can't see. Older plans saved
+// their IDs at the top level; those count as test mode.
+function stripeIdsFor(plan) {
+  const mode = stripeMode();
+  if (plan.stripeIds?.[mode]) return plan.stripeIds[mode];
+  if (mode === 'test' && !plan.stripeIds?.test && plan.stripeProductId) {
+    return { productId: plan.stripeProductId, priceId: plan.stripePriceId, priceFor: plan.stripePriceFor };
+  }
+  return {};
+}
+
 // Makes sure the plan has a Stripe product and a Stripe price for its current
 // amount and interval. Stripe prices can't change, so a new one replaces the old.
 async function syncPlan(plan) {
   const stripe = stripeOrNull();
   if (!stripe) return plans.update(plan._id, { stripeSync: 'Not connected' });
-  let productId = plan.stripeProductId;
+  const saved = stripeIdsFor(plan);
+  let productId = saved.productId;
   if (!productId) {
     const product = await stripe.products.create({ name: plan.name, description: plan.description || undefined, metadata: { planId: String(plan._id) } });
     productId = product.id;
   } else {
     await stripe.products.update(productId, { name: plan.name, description: plan.description || '', active: plan.active });
   }
-  let priceId = plan.stripePriceId;
-  const same = plan.stripePriceFor === `${plan.priceCents}/${plan.interval}/${plan.intervalCount}`;
+  let priceId = saved.priceId;
+  const same = saved.priceFor === `${plan.priceCents}/${plan.interval}/${plan.intervalCount}`;
   if (!priceId || !same) {
     const price = await stripe.prices.create({
       product: productId,
@@ -77,10 +90,13 @@ async function syncPlan(plan) {
     if (priceId) await stripe.prices.update(priceId, { active: false });
     priceId = price.id;
   }
+  const priceFor = `${plan.priceCents}/${plan.interval}/${plan.intervalCount}`;
   return plans.update(plan._id, {
+    stripeIds: { ...(plan.stripeIds || {}), [stripeMode()]: { productId, priceId, priceFor } },
+    stripeMode: stripeMode(),
     stripeProductId: productId,
     stripePriceId: priceId,
-    stripePriceFor: `${plan.priceCents}/${plan.interval}/${plan.intervalCount}`,
+    stripePriceFor: priceFor,
     stripeSync: 'Synced',
     stripeSyncedAt: new Date().toISOString()
   });
@@ -114,6 +130,8 @@ async function listPlans() {
       ...plan,
       every: everyLabel(plan),
       price: plan.priceCents / 100,
+      // Synced in the other mode only: show it needs syncing for the current keys.
+      stripeSync: plan.stripeSync === 'Synced' && !stripeIdsFor(plan).priceId ? `Not synced (${stripeMode()} mode)` : plan.stripeSync,
       activeCount: everyone.filter((sub) => sub.planId === plan._id && ['active', 'past_due', 'paused'].includes(sub.status)).length
     }))
     .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
@@ -188,11 +206,11 @@ async function checkoutUrl(sub, base) {
   if (sub.status !== 'pending') throw fail('This subscription is already set up.');
   let plan = await plans.get(sub.planId);
   if (!plan) throw fail('This plan is no longer offered. Please contact the creamery.');
-  if (!plan.stripePriceId) plan = await syncPlan(plan);
+  if (!stripeIdsFor(plan).priceId) plan = await syncPlan(plan);
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
     customer_email: sub.email,
-    line_items: [{ price: plan.stripePriceId, quantity: 1 }],
+    line_items: [{ price: stripeIdsFor(plan).priceId, quantity: 1 }],
     metadata: { subscriptionRecordId: String(sub._id) },
     subscription_data: { metadata: { subscriptionRecordId: String(sub._id), planId: String(plan._id) } },
     success_url: `${base}/subscribe/${sub.signupToken}?session_id={CHECKOUT_SESSION_ID}`,

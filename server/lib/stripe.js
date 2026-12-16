@@ -16,6 +16,12 @@ function getStripeClient() {
   return stripeClient;
 }
 
+// 'live' or 'test', from the secret key. Test and live Stripe objects (products,
+// prices, checkout sessions) can't see each other.
+function stripeMode() {
+  return /^(sk|rk)_live_/.test(String(process.env.STRIPE_SECRET_KEY || '').trim()) ? 'live' : 'test';
+}
+
 // Tests only: stand in a fake Stripe client (pass null to remove it).
 function setStripeClientForTests(client) {
   testClient = client;
@@ -23,5 +29,6 @@ function setStripeClientForTests(client) {
 
 module.exports = {
   getStripeClient,
-  setStripeClientForTests
+  setStripeClientForTests,
+  stripeMode
 };

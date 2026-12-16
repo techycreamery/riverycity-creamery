@@ -83,7 +83,15 @@ async function createCheckout(order, base) {
 async function confirmCheckout(order, sessionId) {
   const stripe = getStripeClient();
   if (!stripe || !sessionId) return { order, paid: order.paymentStatus === 'paid' };
-  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  let session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(sessionId);
+  } catch (error) {
+    // A session from the other mode (e.g. a test link after switching to live keys)
+    // doesn't exist for these keys: treat it as not paid, and a new one is made.
+    if (error?.code === 'resource_missing' || error?.statusCode === 404) return { order, paid: false };
+    throw error;
+  }
   if (session.metadata?.orderId !== String(order._id)) return { order, paid: order.paymentStatus === 'paid' };
   if (session.payment_status === 'paid') {
     const updated = await markPaid(order, { method: 'card, online', by: 'Customer', sessionId: session.id, amountCents: session.amount_total });
