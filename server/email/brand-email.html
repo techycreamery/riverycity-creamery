@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
+    <title>{{title}}</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&amp;family=DM+Sans:wght@400;700&amp;family=Fraunces:opsz,wght@9..144,700;9..144,800&amp;display=swap" rel="stylesheet" />
+    <style>
+      body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }
+      table { border-collapse: collapse; }
+      img { border: 0; display: block; }
+      a { color: #073a50; }
+      @media only screen and (max-width: 620px) {
+        .page-padding { padding: 14px 8px 28px !important; }
+        .content-padding { padding-left: 22px !important; padding-right: 22px !important; }
+        .headline { font-size: 34px !important; line-height: 40px !important; }
+        .product-image { width: 64px !important; }
+        .product-image-cell { width: 76px !important; }
+        .product-name { font-size: 15px !important; }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:0;background-color:#efe8da;font-family:'DM Sans',Arial,Helvetica,sans-serif;color:#073a50;">
+    <div style="display:none;font-size:1px;color:#efe8da;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{{preheader}}</div>
+    <table role="presentation" width="100%" style="width:100%;background-color:#efe8da;">
+      <tr>
+        <td align="center" class="page-padding" style="padding:32px 20px 48px;">
+          <table role="presentation" width="600" style="width:100%;max-width:600px;background-color:#faf6ee;border:2px solid #073a50;">
+            <tr>
+              <td align="center" style="padding:30px 24px 24px;">
+                <img src="{{logo}}" width="300" alt="Steel Barrel Creamery" style="width:300px;max-width:82%;height:auto;" />
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:10px 12px;background-color:#073a50;font-family:'DM Mono','Courier New',Courier,monospace;font-size:11px;line-height:16px;letter-spacing:2px;color:#faf6ee;">STEEL BARREL CREAMERY &nbsp;&#10022;&nbsp; SCOOPING HAPPINESS. &nbsp;&#10022;&nbsp; MISSOULA, MT</td>
+            </tr>
+            <tr>
+              <td align="center" class="content-padding" style="padding:36px 48px 36px;background-color:{{heroBg}};border-bottom:2px solid #073a50;">
+                <table role="presentation" style="margin:0 auto;">
+                  <tr><td style="padding:7px 14px;border:2px solid #073a50;background-color:#faf6ee;font-family:'DM Mono','Courier New',Courier,monospace;font-size:11px;line-height:16px;letter-spacing:1.5px;color:#073a50;">{{badge}}</td></tr>
+                </table>
+                <h1 class="headline" style="margin:18px 0 14px;font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:44px;line-height:50px;font-weight:800;letter-spacing:-0.5px;color:#073a50;">{{headline}}</h1>
+                <div style="font-size:16px;line-height:26px;color:#2b4f63;">{{intro}}</div>
+                {{button}}
+              </td>
+            </tr>
+            {{sections}}
+            <tr>
+              <td align="center" class="content-padding" style="padding:30px 40px 34px;">
+                <h2 style="margin:0 0 8px;font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:23px;line-height:30px;font-weight:700;color:#073a50;">Need a hand?</h2>
+                <p style="margin:0;font-size:14px;line-height:22px;color:#4a6573;">Reply to this email or call us, and mention your order number.</p>
+                <p style="margin:12px 0 0;font-family:'DM Mono','Courier New',Courier,monospace;font-size:13px;line-height:20px;letter-spacing:0.5px;"><a href="tel:+14062186410" style="color:#073a50;text-decoration:underline;">(406) 218-6410</a> &nbsp;&middot;&nbsp; <a href="mailto:info@steelbarrelcreamery.com" style="color:#073a50;text-decoration:underline;">info@steelbarrelcreamery.com</a></p>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:0;background-color:#073a50;font-size:0;line-height:0;height:6px;border-bottom:2px solid #faf6ee;">&nbsp;</td>
+            </tr>
+            <tr>
+              <td align="center" class="content-padding" style="padding:26px 40px 28px;background-color:#073a50;color:#e3f1f7;">
+                <p style="margin:0 0 8px;font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:22px;line-height:28px;font-weight:700;color:#faf6ee;">Scooping happiness.</p>
+                <p style="margin:0;font-family:'DM Mono','Courier New',Courier,monospace;font-size:11px;line-height:19px;letter-spacing:1px;">STEEL BARREL CREAMERY &nbsp;&middot;&nbsp; MISSOULA, MONTANA</p>
+                <p style="margin:12px 0 0;font-size:11px;line-height:17px;color:#a8d4e6;">&copy; {{year}} Steel Barrel, Inc.</p>
+                <p style="margin:12px 0 0;font-size:13px;line-height:21px;">{{preferences}}<a style="color:#faf6ee;text-decoration:underline;" href="{{unsubscribe}}">Unsubscribe</a></p>
+                {{notice}}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

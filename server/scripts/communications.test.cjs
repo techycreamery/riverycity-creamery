@@ -243,3 +243,25 @@ test('signed marketing unsubscribe saves audit history without disabling order e
     assert.equal(updates[1].filter['history.source'].$ne, 'sendgrid:event1');
   } finally { Preference.updateOne = old; }
 });
+test('payment and scheduling emails use the branded layout with the link as a button', () => {
+  const order = {
+    _id: 'order9', reference: 'ABC123', createdAt: '2026-12-13T03:00:00Z', fulfillmentMethod: 'pickup', pickupTime: '2026-12-19T13:00',
+    customer: { firstName: 'Sam' }, paymentStatus: 'unpaid', subtotal: 15.9, total: 15.9,
+    items: [{ name: 'Prepacked', flavor: 'Honeycomb', size: 'Pint', price: 7.95, quantity: 2 }]
+  };
+  const pay = 'https://steelbarrelcreamery.com/pay/tok_1';
+  const payment = service.linkEmail('payment-link', order, pay, `Hi <Sam>, the total is $15.90. Pay here: ${pay}`);
+  assert.equal(payment.attachments[0].filename, 'creamery-logo.png');
+  assert.match(payment.html, /PAYMENT NEEDED TO CONFIRM/);
+  assert.match(payment.html, /PAY \$15\.90 SECURELY/);
+  assert.equal((payment.html.match(/href="https:\/\/steelbarrelcreamery\.com\/pay\/tok_1"/g) || []).length, 2);
+  assert.match(payment.html, /Hi &lt;Sam&gt;, the total is \$15\.90\. Pay here:<\/p>/);
+  assert.match(payment.html, /Total due/);
+  assert.doesNotMatch(payment.html, /{{|undefined|<Sam>/);
+  const link = 'https://steelbarrelcreamery.com/schedule/tok_2';
+  const schedule = service.linkEmail('schedule-link', order, link, '');
+  assert.match(schedule.html, /CHOOSE A TIME/);
+  assert.match(schedule.html, /Currently scheduled pickup/);
+  assert.match(schedule.html, /href="https:\/\/steelbarrelcreamery\.com\/schedule\/tok_2"/);
+  assert.doesNotMatch(schedule.html, /{{|undefined|Total due/);
+});

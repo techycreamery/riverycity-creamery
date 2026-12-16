@@ -4,7 +4,7 @@ const { Preference, Suppression, Message } = require('../models/Communication');
 const { VERSION, emailAddress, phoneNumber, signToken, eligible } = require('./communicationSecurity');
 const schedule = require('./smsSchedule');
 const { siteUrl, unsubscribeUrl, withFooter } = require('./emailFooter');
-const { renderOrderEmail } = require('./orderEmail');
+const { renderOrderEmail, renderPaymentEmail, renderScheduleEmail } = require('./orderEmail');
 const { resolveDeliveryWindow } = require('../routes/deliveryWindowsRoutes');
 
 // Dietary choices a customer ticked, so the confirmation matches what the shop makes.
@@ -152,7 +152,15 @@ function orderConfirmation(order, links) {
     subtotal, deliveryFee, discounts, discountTotal, total, paymentStatus, amountPaid }, orderEmailDetails(order), links);
 }
 
-async function sendEmail(email, subject, text, purpose = 'orders', order = null) {
+// Branded HTML for the payment-link and scheduling-link emails staff send from an order.
+// `message` is the note staff wrote; its link becomes the button.
+function linkEmail(kind, order, link, message, links = {}) {
+  const render = kind === 'payment-link' ? renderPaymentEmail : renderScheduleEmail;
+  return render(order, orderEmailDetails(order), { ...links, link, message });
+}
+
+// `rich(links)` may return { html, attachments } to send alongside the plain text.
+async function sendEmail(email, subject, text, purpose = 'orders', order = null, rich = null) {
   // Preserve the original boolean marketing argument for existing callers.
   if (typeof purpose === 'boolean') purpose = purpose ? 'marketing' : 'orders';
   if (!emailConfigured(purpose)) throw new Error('Email sender is not configured.');
@@ -163,6 +171,12 @@ async function sendEmail(email, subject, text, purpose = 'orders', order = null)
   };
   if (purpose === 'orders' && order) {
     const { html, attachments } = orderConfirmation(order, { unsubscribe, preferences: preferenceLink(email) });
+    payload.content.push({ type: 'text/html', value: html });
+    payload.attachments = attachments;
+  } else if (rich) {
+    let preferences;
+    try { preferences = preferenceLink(email); } catch { preferences = undefined; }
+    const { html, attachments } = rich({ unsubscribe, preferences });
     payload.content.push({ type: 'text/html', value: html });
     payload.attachments = attachments;
   }
@@ -338,6 +352,6 @@ async function startWorker() {
 }
 module.exports = {
   enabled, siteUrl, record, queue, queueOrder, notifyOrder, orderText, orderEmailDetails, orderEmailDetailsText,
-  smsBody, helpText, emailSender, emailConfigured, orderConfirmation, sendEmail, sendSms,
+  smsBody, helpText, emailSender, emailConfigured, orderConfirmation, linkEmail, sendEmail, sendSms,
   processMessage, handleInboundSms, smsAudience, queueSmsCampaign, tick, startWorker, SMS_KINDS
 };

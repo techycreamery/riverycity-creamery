@@ -425,6 +425,19 @@ router.get('/messages', anyone, handle(async (req, res) => {
   });
 }));
 
+// Payment links, scheduling links and order confirmations go out as branded HTML
+// alongside the staff-written text. Anything else stays plain text.
+async function brandedEmail(kind, orderId, body) {
+  if (!orderId || !['payment-link', 'schedule-link', 'confirmation'].includes(kind)) return null;
+  const order = await orders.get(String(orderId));
+  if (!order) return null;
+  if (kind === 'confirmation') return (links) => communications.orderConfirmation(withLabels(order), links);
+  const pattern = kind === 'payment-link' ? /https?:\/\/\S+\/pay\/[\w-]+/ : /https?:\/\/\S+\/schedule\/[\w-]+/;
+  const link = (body.match(pattern) || [])[0];
+  if (!link) return null;
+  return (links) => communications.linkEmail(kind, withLabels(order), link, body, links);
+}
+
 router.post('/messages', anyone, handle(async (req, res) => {
   const { to = {}, channel = 'Email', subject = '', body = '', orderId = '', kind = 'message' } = req.body || {};
   if (!['Email', 'Text'].includes(channel)) throw userError('Choose Email or Text.');
@@ -446,7 +459,7 @@ router.post('/messages', anyone, handle(async (req, res) => {
   if (liveSendingOn(channel)) {
     try {
       if (channel === 'Text') providerId = (await communications.sendSms(phoneDigits(recipient.phone), String(body))) || '';
-      else await communications.sendEmail(recipient.email, String(subject || 'Steel Barrel Creamery'), String(body), purpose);
+      else await communications.sendEmail(recipient.email, String(subject || 'Steel Barrel Creamery'), String(body), purpose, null, await brandedEmail(kind, orderId, String(body)));
       status = 'Sent';
     } catch (sendError) {
       error = sendError.message;
