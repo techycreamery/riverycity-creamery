@@ -7,7 +7,7 @@ function HomePage({ openCart, cartCount = 0 }) {
   return (
     <>
       <Header openCart={openCart} cartCount={cartCount} />
-      <HomeSalesSections />
+      <HomeSalesSections openCart={openCart} />
       <Footer />
     </>
   );

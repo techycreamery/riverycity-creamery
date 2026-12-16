@@ -21,6 +21,7 @@ import cottonCandyScoop from '../assets/scoops/cotton_candy_scoop.png';
 import pistachioScoop from '../assets/scoops/pistachio_scoop.png';
 import mooseTracksScoop from '../assets/scoops/moose_tracks_scoop.png';
 import { getContainerImage } from './containerImages';
+import { isOutOfStockFlavor } from './hiddenProducts';
 
 const prepackagedHref = '/order?filter=Prepackaged';
 
@@ -37,6 +38,63 @@ const pintFlavors = [
 ]
   .map((flavor) => ({ ...flavor, image: getContainerImage(flavor.name) }))
   .filter((flavor) => flavor.image);
+
+// Adds one pint of a flavor to the cart, the same way the order page does.
+const PINT_PRICE = 7.95;
+function addPintToCart(flavorName) {
+  let cart = [];
+  try {
+    cart = JSON.parse(localStorage.getItem('riverCityCart') || '[]');
+  } catch {
+    cart = [];
+  }
+  const cartId = `take-home:Pint:${flavorName}`;
+  const existing = cart.find((item) => item.cartId === cartId);
+  const next = existing
+    ? cart.map((item) => (item.cartId === cartId ? { ...item, quantity: item.quantity + 1 } : item))
+    : [
+        ...cart,
+        {
+          id: 'take-home',
+          name: 'Prepacked',
+          description: 'Choose your size and favorite flavor for a freezer-ready prepacked order.',
+          cartId,
+          price: PINT_PRICE,
+          flavor: flavorName,
+          size: 'Pint',
+          quantity: 1
+        }
+      ];
+  localStorage.setItem('riverCityCart', JSON.stringify(next));
+  window.dispatchEvent(new Event('river-city-cart-updated'));
+}
+
+// A flavor tile: clicking it puts a pint in the cart and opens the cart.
+function FlavorTile({ flavor, className, openCart, price }) {
+  const soldOut = isOutOfStockFlavor(flavor.name);
+  const add = (event) => {
+    if (soldOut) return;
+    event.preventDefault();
+    addPintToCart(flavor.name);
+    if (openCart) openCart();
+  };
+  const href = `/order?filter=Prepackaged`;
+  return (
+    <article className={`jh-product ${className}`} role="listitem">
+      <a className={`jh-product-tile ${flavor.tileClass || ''}`} href={href} onClick={add} aria-label={soldOut ? `${flavor.name} (out of stock)` : `Add a pint of ${flavor.name} to your cart`}>
+        <img loading="lazy" decoding="async" src={flavor.image} alt="" />
+        <span className="jh-plus" aria-hidden="true">+</span>
+      </a>
+      <h3>
+        <a href={href} onClick={add}>
+          {flavor.name}
+        </a>
+      </h3>
+      <p>{flavor.copy}</p>
+      {price ? <span className="jh-price">{price}</span> : null}
+    </article>
+  );
+}
 
 const occasionProducts = [
   {
@@ -302,7 +360,7 @@ function Carousel({ label, autoPlay = false, interval = 3500, children }) {
   );
 }
 
-function HomeSalesSections() {
+function HomeSalesSections({ openCart }) {
   return (
     <>
       <ScoopBand />
@@ -352,16 +410,7 @@ function HomeSalesSections() {
           </div>
           <Carousel label="Flavors" autoPlay>
             {flavorHighlights.map((flavor) => (
-              <article className="jh-product jh-flavor" role="listitem" key={flavor.name}>
-                <a className={`jh-product-tile jh-tone-${flavor.tone}`} href={prepackagedHref}>
-                  <img loading="lazy" decoding="async" src={flavor.image} alt="" />
-                  <span className="jh-plus" aria-hidden="true">+</span>
-                </a>
-                <h3>
-                  <a href={prepackagedHref}>{flavor.name}</a>
-                </h3>
-                <p>{flavor.copy}</p>
-              </article>
+              <FlavorTile key={flavor.name} flavor={{ ...flavor, tileClass: `jh-tone-${flavor.tone}` }} className="jh-flavor" openCart={openCart} price="Pint $7.95" />
             ))}
           </Carousel>
         </div>
@@ -370,24 +419,14 @@ function HomeSalesSections() {
       <section className="jh-row" id="pints">
         <div className="section">
           <div className="jh-row-head">
-            <h2 className="jh-display"><MarkLast text="Take home a pint" /></h2>
+            <h2 className="jh-display"><MarkLast text="Take some home" /></h2>
             <a className="jh-button" href={prepackagedHref}>
-              Shop Pints
+              Shop All Flavors
             </a>
           </div>
           <Carousel label="Pints">
             {pintFlavors.map((flavor) => (
-              <article className="jh-product jh-pint" role="listitem" key={flavor.name}>
-                <a className="jh-product-tile jh-pint-tile" href={prepackagedHref}>
-                  <img loading="lazy" decoding="async" src={flavor.image} alt="" />
-                  <span className="jh-plus" aria-hidden="true">+</span>
-                </a>
-                <h3>
-                  <a href={prepackagedHref}>{flavor.name}</a>
-                </h3>
-                <p>{flavor.copy}</p>
-                <span className="jh-price">Pint $7.95</span>
-              </article>
+              <FlavorTile key={flavor.name} flavor={{ ...flavor, tileClass: 'jh-pint-tile' }} className="jh-pint" openCart={openCart} price="Pint $7.95" />
             ))}
           </Carousel>
         </div>
