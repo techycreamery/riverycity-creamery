@@ -40,7 +40,7 @@ const pintFlavors = [
 
 const occasionProducts = [
   {
-    title: 'Ice Cream in Your Freezer',
+    title: 'Ice Cream',
     copy: 'Packed by the pint, quart, or half gallon.',
     price: 'From $7.95',
     image: pintPhoto,
@@ -69,7 +69,7 @@ const occasionProducts = [
     href: '/order?filter=Ice%20Cream%20Sandwiches'
   },
   {
-    title: 'Homemade Waffle Cones',
+    title: 'Waffle Cones',
     copy: 'Baked in-house in packs of 6, plain or chocolate-dipped.',
     price: 'From $12',
     image: waffleConesPhoto,

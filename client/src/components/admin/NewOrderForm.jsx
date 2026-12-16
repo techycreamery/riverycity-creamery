@@ -9,7 +9,7 @@ import { currency } from './adminApi';
 const PRODUCTS = [
   { id: 'take-home', label: 'Pint / Quart / Half Gallon' },
   { id: 'ice-cream-sandwiches', label: 'Ice Cream Sandwiches (pack of 6)' },
-  { id: 'homemade-waffle-cones', label: 'Homemade Waffle Cones (pack of 6)' },
+  { id: 'homemade-waffle-cones', label: 'Waffle Cones (pack of 6)' },
   { id: 'ice-cream-cake', label: 'Ice Cream Cake' },
   { id: 'party-box', label: 'Ice Cream Party in a Box' },
   { id: 'custom', label: 'Custom item (you set the price)' }
@@ -49,7 +49,7 @@ function toItem(line) {
     case 'ice-cream-sandwiches':
       return { ...base, name: 'Ice Cream Sandwiches', flavor: line.flavor, size: 'Package of 6' };
     case 'homemade-waffle-cones':
-      return { ...base, name: 'Homemade Waffle Cones', flavor: line.flavor, size: 'Pack of 6' };
+      return { ...base, name: 'Waffle Cones', flavor: line.flavor, size: 'Pack of 6' };
     case 'ice-cream-cake':
       return {
         ...base,

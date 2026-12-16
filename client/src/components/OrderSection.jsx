@@ -174,7 +174,7 @@ const menu = [
       },
       {
         id: 'homemade-waffle-cones',
-        name: 'Homemade Waffle Cones',
+        name: 'Waffle Cones',
         price: 12,
         description: 'Fresh waffle cones in packs of 6: vanilla, chocolate, or 3 of each, plain or chocolate-dipped.',
         searchTags: ['cones', 'toppings', 'waffle cone', 'vanilla', 'chocolate', 'pack of 6', 'dipped', 'chocolate dipped']

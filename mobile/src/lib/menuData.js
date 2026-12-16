@@ -145,7 +145,7 @@ export const productSections = [
       {
         id: 'homemade-waffle-cones',
         type: 'simple',
-        name: 'Homemade Waffle Cones',
+        name: 'Waffle Cones',
         price: 12,
         description: 'A pack of 6 fresh vanilla waffle cones.',
         image: defaultImage

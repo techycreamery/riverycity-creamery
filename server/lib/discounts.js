@@ -32,7 +32,7 @@ const PRODUCTS = {
   'ice-cream-sandwiches': 'Ice cream sandwiches (6 pack)',
   'ice-cream-boxes': 'Ice cream box',
   'take-home-scoops': 'Take-home scoops',
-  'homemade-waffle-cones': 'Homemade waffle cones',
+  'homemade-waffle-cones': 'Waffle cones',
   'drinks-floats': 'Drinks and floats',
   affogato: 'Affogato'
 };
