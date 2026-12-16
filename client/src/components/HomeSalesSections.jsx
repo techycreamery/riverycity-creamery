@@ -405,7 +405,7 @@ function HomeSalesSections({ openCart }) {
           <div className="jh-row-head">
             <h2 className="jh-display"><MarkLast text="Crowd favorites" /></h2>
             <a className="jh-button" href={prepackagedHref}>
-              Shop All Flavors
+              Shop Favorites
             </a>
           </div>
           <Carousel label="Flavors" autoPlay>
