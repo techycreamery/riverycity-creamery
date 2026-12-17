@@ -1118,6 +1118,18 @@ function catalogFail(error) {
   throw error;
 }
 
+// Production: what open orders need, what's on hand, what's left to make and by when.
+const production = require('../lib/production');
+router.get('/production', anyone, handle(async (req, res) => {
+  const [allOrders, stockByKey, items] = await Promise.all([orders.list(), production.stockMap(), catalogItems.list()]);
+  res.json(production.buildPlan(allOrders, stockByKey, items));
+}));
+
+router.put('/production/stock', anyone, handle(async (req, res) => {
+  const entry = await production.setOnHand(String(req.body?.key || '').slice(0, 200), req.body?.onHand, req.admin?.name || req.admin?.email || 'Staff');
+  res.json({ entry });
+}));
+
 router.get('/catalog', anyone, handle(async (req, res) => {
   const [items, allOrders] = await Promise.all([catalogItems.list(), orders.list()]);
   items.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));

@@ -1,0 +1,245 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import InfoTip from './InfoTip';
+
+// "2026-12-18T12:00" -> "Fri, Dec 18 · 12 PM", plus how soon that is.
+function when(value) {
+  if (!value) return { text: 'No date', soon: '' };
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return { text: value, soon: '' };
+  const text = `${date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · ${date
+    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    .replace(':00', '')}`;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const days = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - start) / 86400000);
+  const soon = days < 0 ? 'late' : days === 0 ? 'today' : days === 1 ? 'tomorrow' : days <= 3 ? `in ${days} days` : '';
+  return { text, soon };
+}
+
+function When({ value }) {
+  const { text, soon } = when(value);
+  return (
+    <span className="production-when">
+      {text}
+      {soon ? <span className={`production-soon production-soon-${soon === 'late' ? 'late' : 'near'}`}>{soon}</span> : null}
+    </span>
+  );
+}
+
+function OnHandInput({ row, onSave }) {
+  const [value, setValue] = useState(String(row.onHand));
+  const [state, setState] = useState('');
+  useEffect(() => setValue(String(row.onHand)), [row.onHand]);
+  const commit = async () => {
+    if (value === String(row.onHand)) return;
+    setState('saving');
+    const ok = await onSave(row.key, value);
+    setState(ok ? 'saved' : 'error');
+    if (!ok) setValue(String(row.onHand));
+  };
+  return (
+    <span className="production-onhand">
+      <input
+        type="number"
+        min="0"
+        step="1"
+        inputMode="numeric"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+        aria-label={`${row.label} on hand`}
+      />
+      {state === 'saving' ? <span className="admin-muted">…</span> : state === 'saved' ? <span className="production-saved">✓</span> : null}
+    </span>
+  );
+}
+
+function ProductionPanel({ request, onOpenOrder }) {
+  const [plan, setPlan] = useState(null);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState({});
+  const [showCovered, setShowCovered] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setPlan(await request('/production'));
+      setError('');
+    } catch (loadError) {
+      setError(loadError.message);
+    }
+  }, [request]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const saveOnHand = async (key, onHand) => {
+    try {
+      await request('/production/stock', { method: 'PUT', body: { key, onHand } });
+      await load();
+      return true;
+    } catch (saveError) {
+      setError(saveError.message);
+      return false;
+    }
+  };
+
+  const rows = plan?.rows || [];
+  const toMake = rows.filter((row) => row.toMake > 0);
+  const covered = rows.filter((row) => row.toMake === 0);
+  const shown = showCovered ? rows : toMake;
+  const orderCount = new Set(rows.flatMap((row) => row.orders.map((entry) => entry.orderId))).size;
+
+  return (
+    <div className="production-page">
+      <div className="admin-card">
+        <div className="admin-panel-head">
+          <div className="info-tip-heading">
+            <h2>Production</h2>
+            <InfoTip label="About production" title="Production">
+              <span>Everything the open orders still need, added up. Orders that are Ready, Out for Delivery, Completed or Cancelled aren&rsquo;t counted.</span>
+              <span>
+                Type how many of each you already have made in <strong>On hand</strong>. They go to the earliest orders first, so <strong>Make by</strong> is when the first order that isn&rsquo;t covered is due.
+              </span>
+              <span>
+                <strong>To churn</strong> adds up the ice cream left to make by flavor, in half gallons, and in batches of that flavor&rsquo;s recipe.
+              </span>
+            </InfoTip>
+          </div>
+          <button type="button" className="admin-button" onClick={load}>
+            Refresh
+          </button>
+        </div>
+        {!plan && !error ? <p className="admin-muted">Loading…</p> : null}
+        {plan ? (
+          <div className="production-summary">
+            <span>
+              <strong>{orderCount}</strong> open order{orderCount === 1 ? '' : 's'} to make
+            </span>
+            <span>
+              <strong>{toMake.length}</strong> item{toMake.length === 1 ? '' : 's'} still to make
+            </span>
+            <span>
+              <strong>{covered.length}</strong> covered by what&rsquo;s on hand
+            </span>
+          </div>
+        ) : null}
+        {error ? <p className="account-error">{error}</p> : null}
+      </div>
+
+      {plan?.batches?.length ? (
+        <div className="admin-card">
+          <h3 className="production-title">To churn</h3>
+          <div className="production-table-wrap">
+            <table className="production-table">
+              <thead>
+                <tr>
+                  <th>Flavor</th>
+                  <th>Left to make</th>
+                  <th className="num">Half gallons</th>
+                  <th className="num">Batches</th>
+                  <th>Make by</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plan.batches.map((entry) => (
+                  <tr key={entry.flavor}>
+                    <td>
+                      <strong>{entry.flavor}</strong>
+                    </td>
+                    <td>{entry.sizes}</td>
+                    <td className="num">{entry.halfGallons}</td>
+                    <td className="num">
+                      {entry.batches != null ? (
+                        <>
+                          <strong>{entry.batches}</strong> <span className="admin-muted">× {entry.recipeYield}</span>
+                        </>
+                      ) : (
+                        <span className="admin-muted">{entry.recipeId ? 'Recipe yield isn’t a volume' : 'No recipe yet'}</span>
+                      )}
+                    </td>
+                    <td>
+                      <When value={entry.makeBy} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+
+      {plan ? (
+        <div className="admin-card">
+          <div className="admin-panel-head">
+            <h3 className="production-title">Everything the orders need</h3>
+            {covered.length ? (
+              <label className="production-toggle">
+                <input type="checkbox" checked={showCovered} onChange={(event) => setShowCovered(event.target.checked)} />
+                Show covered ({covered.length})
+              </label>
+            ) : null}
+          </div>
+          {!rows.length ? <p className="admin-muted">No open orders need anything made right now.</p> : null}
+          {rows.length && !shown.length ? <p className="admin-muted">Everything is covered by what&rsquo;s on hand.</p> : null}
+          {shown.length ? (
+            <div className="production-table-wrap">
+              <table className="production-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th className="num">Ordered</th>
+                    <th className="num">On hand</th>
+                    <th className="num">To make</th>
+                    <th>Make by</th>
+                    <th>Orders</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((row) => (
+                    <React.Fragment key={row.key}>
+                      <tr className={row.toMake ? '' : 'is-covered'}>
+                        <td>
+                          <strong>{row.label}</strong>
+                        </td>
+                        <td className="num">{row.needed}</td>
+                        <td className="num">
+                          <OnHandInput row={row} onSave={saveOnHand} />
+                        </td>
+                        <td className="num">{row.toMake ? <strong className="production-tomake">{row.toMake}</strong> : <span className="production-covered">Covered</span>}</td>
+                        <td>{row.toMake ? <When value={row.makeBy} /> : <span className="admin-muted">—</span>}</td>
+                        <td>
+                          <button type="button" className="admin-link-button" onClick={() => setOpen((current) => ({ ...current, [row.key]: !current[row.key] }))} aria-expanded={Boolean(open[row.key])}>
+                            {row.orders.length} order{row.orders.length === 1 ? '' : 's'} {open[row.key] ? '▴' : '▾'}
+                          </button>
+                        </td>
+                      </tr>
+                      {open[row.key] ? (
+                        <tr className="production-orders-row">
+                          <td colSpan={6}>
+                            <ul className="production-orders">
+                              {row.orders.map((entry, index) => (
+                                <li key={`${entry.orderId}-${index}`}>
+                                  <button type="button" className="admin-link-button" onClick={() => onOpenOrder?.(entry.orderId)}>
+                                    #{entry.reference}
+                                  </button>{' '}
+                                  {entry.customer} · {entry.quantity} · {entry.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'} <When value={entry.due} /> <span className="admin-muted">· {entry.status}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default ProductionPanel;

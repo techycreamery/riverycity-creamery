@@ -6423,3 +6423,26 @@ body.size-sheet-open .order-support-launcher {
 .unsaved-dialog h2 { margin: 0; }
 .unsaved-dialog p { margin: 0 0 6px; color: #31505f; }
 .unsaved-dialog .admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Production */
+.production-page { display: grid; gap: 16px; }
+.production-summary { display: flex; flex-wrap: wrap; gap: 8px 22px; color: #31505f; }
+.production-summary strong { font-size: 1.15rem; color: #073a50; }
+.production-title { margin: 0 0 10px; font-size: 1.05rem; }
+.production-table-wrap { overflow-x: auto; }
+.production-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.production-table th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #5b7482; padding: 6px 10px; border-bottom: 1px solid rgba(7, 58, 80, 0.15); white-space: nowrap; }
+.production-table td { padding: 8px 10px; border-bottom: 1px solid rgba(7, 58, 80, 0.08); vertical-align: middle; }
+.production-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.production-table tr.is-covered td { color: #6d8592; }
+.production-onhand { display: inline-flex; align-items: center; gap: 4px; }
+.production-onhand input { width: 4.5em; text-align: right; font: inherit; padding: 4px 6px; border: 1px solid rgba(7, 58, 80, 0.25); border-radius: 8px; }
+.production-saved { color: #2e7d4f; font-weight: 700; }
+.production-tomake { color: #b5562a; font-size: 1.05rem; }
+.production-covered { color: #2e7d4f; font-weight: 600; font-size: 0.85rem; }
+.production-when { white-space: nowrap; }
+.production-soon { margin-left: 6px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 999px; }
+.production-soon-near { background: #fdf0cf; color: #8a5a00; }
+.production-soon-late { background: #fbe0de; color: #a12a20; }
+.production-orders-row td { background: #f7fafb; }
+.production-orders { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.production-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; }

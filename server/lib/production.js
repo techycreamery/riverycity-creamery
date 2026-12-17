@@ -1,0 +1,126 @@
+// Production plan: what the open orders need, what's already made (on hand),
+// what's left to make, and the date each thing is first needed.
+const store = require('./store');
+const { UNIT_BY_ID } = require('./catalog');
+
+const stock = store.collection('production_stock');
+
+// Orders that still need something made. Ready, out for delivery, completed and
+// cancelled orders are left out.
+const NEEDS_MAKING = ['Pending', 'Awaiting Payment', 'Paid', 'In Progress'];
+const SIZE_UNIT = { Pint: 'pint', Quart: 'quart', 'Half Gallon': 'half gallon' };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const pad = (n) => String(n).padStart(2, '0');
+
+// When the order is due, as "YYYY-MM-DDTHH:mm" in shop time, or '' if unknown.
+// Pickup orders save that directly; delivery orders save the window as text
+// ("Mon, Dec 21 • 12:00 PM - 2:00 PM"), so the date and start time are read from it.
+function dueAt(order, today = new Date()) {
+  if (order.fulfillmentMethod !== 'delivery') return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(order.pickupTime || '') ? order.pickupTime.slice(0, 16) : '';
+  const match = String(order.deliveryWindow || '').match(/([A-Z][a-z]{2})\w*\.? (\d{1,2})(?:, (\d{4}))?\D+(\d{1,2}):(\d{2}) ?([AP]M)/i);
+  if (!match) return '';
+  const month = MONTHS.findIndex((name) => name.toLowerCase() === match[1].toLowerCase());
+  if (month < 0) return '';
+  let year = Number(match[3]) || today.getFullYear();
+  // No year written: a December order for a January delivery is next year.
+  if (!match[3] && month < today.getMonth() - 6) year += 1;
+  let hour = Number(match[4]) % 12;
+  if (/pm/i.test(match[6])) hour += 12;
+  return `${year}-${pad(month + 1)}-${pad(Number(match[2]))}T${pad(hour)}:${match[5]}`;
+}
+
+// One line of the plan per thing that gets made: a flavor in a size, or another item.
+function lineFor(item) {
+  if (item.flavor && SIZE_UNIT[item.size]) {
+    return { key: `${item.flavor}|${item.size}`, label: `${item.flavor} ${item.size}`, flavor: item.flavor, size: item.size, unit: SIZE_UNIT[item.size] };
+  }
+  const detail = [item.flavor, item.size].filter(Boolean).join(' · ');
+  const name = String(item.name || item.productId || 'Item').trim();
+  return { key: `${name}|${detail}`, label: detail ? `${name} (${detail})` : name, flavor: '', size: item.size || '', unit: '' };
+}
+
+const customerName = (order) => order.customer?.fullName || [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' ') || 'Customer';
+
+function buildPlan(orders, stockByKey = {}, recipes = []) {
+  const lines = new Map();
+  for (const order of orders) {
+    if (!NEEDS_MAKING.includes(order.status || 'Pending')) continue;
+    const due = dueAt(order);
+    for (const item of order.items || []) {
+      const quantity = Math.max(0, Number(item.quantity) || 0);
+      if (!quantity) continue;
+      const base = lineFor(item);
+      if (!lines.has(base.key)) lines.set(base.key, { ...base, needed: 0, dueBy: '', orders: [] });
+      const line = lines.get(base.key);
+      line.needed += quantity;
+      if (due && (!line.dueBy || due < line.dueBy)) line.dueBy = due;
+      line.orders.push({ orderId: String(order._id), reference: order.reference || String(order._id).slice(-6).toUpperCase(), customer: customerName(order), quantity, due, status: order.status, fulfillment: order.fulfillmentMethod });
+    }
+  }
+
+  const rows = [...lines.values()].map((line) => {
+    const onHand = Math.max(0, Number(stockByKey[line.key]?.onHand) || 0);
+    line.orders.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+    // To make by each due date: on hand covers the earliest orders first.
+    let left = onHand;
+    let makeBy = '';
+    for (const entry of line.orders) {
+      const covered = Math.min(left, entry.quantity);
+      left -= covered;
+      if (covered < entry.quantity && !makeBy) makeBy = entry.due;
+    }
+    return { ...line, onHand, toMake: Math.max(0, line.needed - onHand), makeBy, stockUpdatedAt: stockByKey[line.key]?.updatedAt || '' };
+  });
+  rows.sort((a, b) => (a.toMake ? 0 : 1) - (b.toMake ? 0 : 1) || (a.makeBy || a.dueBy || '9999').localeCompare(b.makeBy || b.dueBy || '9999') || a.label.localeCompare(b.label));
+
+  // Ice cream to churn, by flavor: everything left to make, in half gallons,
+  // and in batches of the flavor's recipe when it has one.
+  const plain = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const recipeByName = new Map(recipes.filter((recipe) => recipe.type === 'product').map((recipe) => [plain(recipe.name), recipe]));
+  const flavors = new Map();
+  for (const row of rows) {
+    if (!row.unit || !row.toMake) continue;
+    if (!flavors.has(row.flavor)) flavors.set(row.flavor, { flavor: row.flavor, ml: 0, makeBy: '', sizes: [] });
+    const flavor = flavors.get(row.flavor);
+    flavor.ml += row.toMake * UNIT_BY_ID[row.unit].toBase;
+    flavor.sizes.push(`${row.toMake} ${row.size.toLowerCase()}${row.toMake === 1 ? '' : 's'}`);
+    if (row.makeBy && (!flavor.makeBy || row.makeBy < flavor.makeBy)) flavor.makeBy = row.makeBy;
+  }
+  const halfGallon = UNIT_BY_ID['half gallon'].toBase;
+  const batches = [...flavors.values()]
+    .map((flavor) => {
+      const recipe = recipeByName.get(plain(flavor.flavor));
+      const yieldUnit = recipe && UNIT_BY_ID[recipe.yieldUnit];
+      const batchMl = yieldUnit && yieldUnit.dimension === 'volume' ? yieldUnit.toBase * (Number(recipe.yieldQuantity) || 1) : 0;
+      return {
+        flavor: flavor.flavor,
+        halfGallons: Math.round((flavor.ml / halfGallon) * 100) / 100,
+        sizes: flavor.sizes.join(', '),
+        makeBy: flavor.makeBy,
+        recipeId: recipe?._id || '',
+        recipeYield: recipe ? `${recipe.yieldQuantity} ${recipe.yieldUnit}` : '',
+        batches: batchMl ? Math.round((flavor.ml / batchMl) * 100) / 100 : null
+      };
+    })
+    .sort((a, b) => (a.makeBy || '9999').localeCompare(b.makeBy || '9999') || a.flavor.localeCompare(b.flavor));
+
+  return { rows, batches, statuses: NEEDS_MAKING };
+}
+
+async function stockMap() {
+  return Object.fromEntries((await stock.list()).map((entry) => [entry._id, entry]));
+}
+
+async function setOnHand(key, onHand, by) {
+  const value = Number(onHand);
+  if (!key || !Number.isFinite(value) || value < 0 || value > 100000) {
+    const error = new Error('On hand must be a number from 0 up.');
+    error.status = 400;
+    throw error;
+  }
+  const clean = Math.round(value * 100) / 100;
+  if (await stock.get(key)) return stock.update(key, { onHand: clean, updatedBy: by });
+  return stock.insert({ _id: key, onHand: clean, updatedBy: by });
+}
+
+module.exports = { dueAt, buildPlan, stockMap, setOnHand, NEEDS_MAKING };

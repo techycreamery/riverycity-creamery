@@ -14,6 +14,7 @@ import MailingListPanel from './admin/MailingListPanel';
 import UsersPanel from './admin/UsersPanel';
 import { CampaignsPanel } from './admin/ProductsCampaignsPanels';
 import CatalogPanel from './admin/CatalogPanel';
+import ProductionPanel from './admin/ProductionPanel';
 import SellablePanel from './admin/SellablePanel';
 import TeamChatPanel from './admin/TeamChatPanel';
 import GroupsPanel from './admin/GroupsPanel';
@@ -42,6 +43,7 @@ const TABS = [
   { id: 'Campaigns', group: 'Marketing', roles: MANAGERS },
   { id: 'Socials', group: 'Marketing', roles: MANAGERS },
   { id: 'Products', group: 'Inventory', roles: ALL },
+  { id: 'Production', group: 'Kitchen', roles: ALL },
   { id: 'Recipes', group: 'Kitchen', roles: ALL },
   { id: 'Merchandise', group: 'Inventory', roles: ALL },
   { id: 'Equipment', group: 'Inventory', roles: ALL },
@@ -278,6 +280,7 @@ function AdminDashboardPage() {
           {activeTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
           {activeTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Merchandise' ? <SellablePanel key="merchandise" mode="merchandise" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
+          {activeTab === 'Production' ? <ProductionPanel request={request} onOpenOrder={openOrder} /> : null}
           {activeTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Users' ? <UsersPanel request={request} users={users} groups={groups} currentUser={session.admin} onChanged={loadUsers} onCompose={setDraft} /> : null}
