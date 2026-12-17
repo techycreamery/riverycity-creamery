@@ -1,3 +1,4 @@
+import InfoTip from './InfoTip';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { amountForSave, formatAmount } from './amounts';
 import MediaManager from './MediaManager';
@@ -178,10 +179,25 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   const unitOf = (item) => (item.type === 'product' ? item.yieldUnit : item.unit);
 
   return (
-    <div className="admin-split">
+    <div className={`admin-split${form || error ? '' : ' is-single'}`}>
       <div className="admin-card admin-split-list">
         <div className="admin-panel-head">
-          <h2>{title}</h2>
+          <div className="info-tip-heading">
+            <h2>{title}</h2>
+            {merchMode ? (
+              <InfoTip label="About merchandise" title="Merchandise">
+                <span>Merchandise is anything you sell that isn&rsquo;t food: apparel, stickers, mugs, gift cards. Enter what one costs you to buy and what it sells for, and keep count of how many you have.</span>
+              </InfoTip>
+            ) : (
+              <InfoTip label="About products" title="Products">
+                <span>
+                  <strong>Products</strong> are what you sell. An ice cream product can use your <strong>recipes</strong>: a Chocolate Pint uses 1 pint of the Chocolate recipe and a pint container, and its cost is worked out from them.
+                </span>
+                <span>Drinks and merchandise you buy in (a can of soda, a T-shirt) just need what one costs you. A product can have both, such as a float made from a soda and a scoop.</span>
+                <span>The count on each one is how many have been ordered, not counting cancelled orders.</span>
+              </InfoTip>
+            )}
+          </div>
           {canEdit ? (
             <button type="button" className="admin-button admin-button-primary" onClick={() => startNew(merchMode ? 'merchandise' : 'ice-cream')}>
               + {merchMode ? 'Merchandise' : 'Product'}
@@ -264,26 +280,9 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
         </div>
       </div>
 
+      {form || error ? (
       <div className="admin-card admin-split-detail">
-        {!form ? (
-          <div>
-            <h2>{title}</h2>
-            {merchMode ? (
-              <p className="admin-muted">
-                Merchandise is anything you sell that isn&rsquo;t food: apparel, stickers, mugs, gift cards. Enter what one costs you to buy and what it sells for, and keep count of how many you have.
-              </p>
-            ) : (
-              <>
-                <p className="admin-muted">
-                  <strong>Products</strong> are what you sell. An ice cream product can use your <strong>recipes</strong>: a Chocolate Pint uses 1 pint of the Chocolate recipe and a pint container, and its cost is worked out from them.
-                </p>
-                <p className="admin-muted">
-                  Drinks and merchandise you buy in (a can of soda, a T-shirt) just need what one costs you. A product can have both, such as a float made from a soda and a scoop.
-                </p>
-              </>
-            )}
-          </div>
-        ) : (
+        {!form ? null : (
           <form className="admin-form-card" onSubmit={save}>
             <div className="admin-panel-head">
               <h2>{selectedId ? form.name || 'Edit' : `New ${merchMode ? 'merchandise' : 'product'}`}</h2>
@@ -463,6 +462,7 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
         )}
         {error ? <p className="account-error">{error}</p> : null}
       </div>
+      ) : null}
     </div>
   );
 }

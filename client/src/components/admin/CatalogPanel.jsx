@@ -2,6 +2,7 @@ import { amountForSave, formatAmount } from './amounts';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MediaManager from './MediaManager';
 import RecipeCard from './RecipeCard';
+import InfoTip from './InfoTip';
 import { StockTable, SuppliersView } from './InventoryViews';
 
 const money = (value, digits = 2) =>
@@ -376,10 +377,32 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
   return (
     <div className="inventory-page">
     {equipmentMode ? null : viewSwitch}
-    <div className="admin-split">
+    <div className={`admin-split${form || error ? '' : ' is-single'}`}>
       <div className="admin-card admin-split-list">
         <div className="admin-panel-head">
-          <h2>{equipmentMode ? 'Equipment' : 'Recipes'}</h2>
+          <div className="info-tip-heading">
+            <h2>{equipmentMode ? 'Equipment' : 'Recipes'}</h2>
+            {equipmentMode ? (
+              <InfoTip label="About equipment" title="Equipment">
+                <span>
+                  Add each piece of equipment with where it is, its make and model, and photos or videos. Under <strong>Training</strong>, write step-by-step instructions for using, cleaning and caring for it; each step can have its own photos and videos.
+                </span>
+                <span>Then list it on the recipes that need it (in Recipes), marked Required or optional.</span>
+              </InfoTip>
+            ) : (
+              <InfoTip label="About recipes and ingredients" title="Recipes and ingredients">
+                  <span>
+                    <strong>Ingredients</strong> are what you buy: enter what you paid and how much it bought (for example $14.00 for 1 gallon of cream), and it works out the cost per unit.
+                  </span>
+                  <span>
+                    <strong>Recipes</strong> are what you make. Build one from ingredients and other recipes (for example a cake uses a batch of vanilla ice cream, which is itself a recipe), say how much it makes, and it works out the cost.
+                  </span>
+                  <span>
+                    <strong>Products</strong> (what you sell) and <strong>Merchandise</strong> have their own sections in the menu, and can use these recipes. <strong>Equipment</strong> has its own section too. Once it's added there, list it on each recipe that needs it.
+                  </span>
+              </InfoTip>
+            )}
+          </div>
           {canEdit ? (
             equipmentMode ? (
               <button type="button" className="admin-button admin-button-primary" onClick={() => startNew('equipment')}>
@@ -505,31 +528,9 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
         </div>
       </div>
 
+      {form || error ? (
       <div className="admin-card admin-split-detail">
-        {!form && equipmentMode ? (
-          <div>
-            <h2>Equipment</h2>
-            <p className="admin-muted">
-              Add each piece of equipment with where it is, its make and model, and photos or videos. Under <strong>Training</strong>, write step-by-step instructions for
-              using, cleaning and caring for it; each step can have its own photos and videos.
-            </p>
-            <p className="admin-muted">Then list it on the recipes that need it (in Recipes), marked Required or optional.</p>
-          </div>
-        ) : !form ? (
-          <div>
-            <h2>Recipes and ingredients</h2>
-            <p className="admin-muted">
-              <strong>Ingredients</strong> are what you buy: enter what you paid and how much it bought (for example $14.00 for 1 gallon of cream), and it works out the cost per unit.
-            </p>
-            <p className="admin-muted">
-              <strong>Recipes</strong> are what you make. Build one from ingredients and other recipes (for example a cake uses a batch of vanilla ice cream, which is itself a recipe), say how much it makes, and it works out the cost.
-            </p>
-            <p className="admin-muted">
-              <strong>Products</strong> (what you sell) and <strong>Merchandise</strong> have their own sections in the menu, and can use these recipes.{' '}
-              <strong>Equipment</strong> has its own section too. Once it's added there, list it on each recipe that needs it.
-            </p>
-          </div>
-        ) : (
+        {!form ? null : (
           <form className="admin-form-card" onSubmit={save}>
             <div className="admin-panel-head">
               <h2>{selectedId ? form.name || 'Edit' : `New ${TYPE_LABEL[form.type].toLowerCase()}`}</h2>
@@ -894,6 +895,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
         )}
         {error ? <p className="account-error">{error}</p> : null}
       </div>
+      ) : null}
     </div>
     </div>
   );
