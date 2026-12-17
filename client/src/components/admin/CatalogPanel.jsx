@@ -69,6 +69,8 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [showCard, setShowCard] = useState(false);
+  const [usedFilter, setUsedFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('name');
   const previewTimer = useRef(null);
 
   const load = useCallback(async () => {
@@ -92,6 +94,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
   const itemById = useMemo(() => Object.fromEntries(items.map((item) => [item._id, item])), [items]);
   const selected = items.find((item) => item._id === selectedId) || null;
 
+  const typeById = new Map(items.map((item) => [item._id, item.type]));
   const visible = items.filter((item) => {
     // The Equipment section lists only equipment; Recipes lists recipes and ingredients.
     // Products for sale have their own sections.
@@ -99,9 +102,27 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
     if (equipmentMode !== (item.type === 'equipment')) return false;
     if (!equipmentMode && filter !== 'all' && item.type !== filter) return false;
     if (!equipmentMode && filter === 'product' && stageFilter !== 'all' && !(item.versions || []).some((version) => version.stage === stageFilter)) return false;
+    if (!equipmentMode && usedFilter !== 'all') {
+      const users = (item.usedIn || []).map((use) => typeById.get(use._id));
+      if (usedFilter === 'products' && !users.includes('sellable')) return false;
+      if (usedFilter === 'recipes' && !users.includes('product')) return false;
+      if (usedFilter === 'unused' && users.length) return false;
+    }
     const query = search.trim().toLowerCase();
     return !query || [item.name, item.category, item.supplier, item.brand].join(' ').toLowerCase().includes(query);
   });
+  if (!equipmentMode) {
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    const sorters = {
+      name: byName,
+      nameDesc: (a, b) => b.name.localeCompare(a.name),
+      category: (a, b) => String(a.category || '~').localeCompare(String(b.category || '~')) || byName(a, b),
+      mostUsed: (a, b) => (b.usedIn?.length || 0) - (a.usedIn?.length || 0) || byName(a, b),
+      costHigh: (a, b) => (b.unitCost ?? -1) - (a.unitCost ?? -1) || byName(a, b),
+      updated: (a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || byName(a, b)
+    };
+    visible.sort(sorters[sortBy] || byName);
+  }
 
   const startNew = (type) => {
     setSelectedId('');
@@ -398,7 +419,40 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
             ))}
           </div>
         ) : null}
-        <input className="admin-search" type="search" placeholder={equipmentMode ? 'Search name, category or location' : 'Search name, category or supplier'} value={search} onChange={(event) => setSearch(event.target.value)} />
+        {equipmentMode ? (
+          <input className="admin-search" type="search" placeholder="Search name, category or location" value={search} onChange={(event) => setSearch(event.target.value)} />
+        ) : (
+          <div className="catalog-filter-row">
+            <input className="admin-search" type="search" placeholder="Search name, category or supplier" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <select value={usedFilter} onChange={(event) => setUsedFilter(event.target.value)} aria-label="Filter by where it's used" className={usedFilter !== 'all' ? 'is-active' : ''}>
+              <option value="all">Used anywhere or not</option>
+              <option value="products">Used in products</option>
+              <option value="recipes">Used in other recipes</option>
+              <option value="unused">Not used anywhere</option>
+            </select>
+            <select value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort">
+              <option value="name">Name A–Z</option>
+              <option value="nameDesc">Name Z–A</option>
+              <option value="category">Category</option>
+              <option value="mostUsed">Most used</option>
+              <option value="costHigh">Highest cost per unit</option>
+              <option value="updated">Recently changed</option>
+            </select>
+          </div>
+        )}
+        {!equipmentMode && (usedFilter !== 'all' || search) ? (
+          <p className="admin-muted catalog-count">
+            {visible.length} shown
+            {usedFilter !== 'all' ? (
+              <>
+                {' · '}
+                <button type="button" className="admin-link-button" onClick={() => setUsedFilter('all')}>
+                  Clear filter
+                </button>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         {!visible.length && !search ? (
           <p className="admin-muted">
             {equipmentMode

@@ -6391,3 +6391,8 @@ body.size-sheet-open .order-support-launcher {
 .sellable-orphans summary { cursor: pointer; font-weight: 600; color: #8a4a22; }
 .sellable-orphans p { margin: 6px 0; }
 .sellable-orphans ul { margin: 4px 0 2px; padding-left: 18px; columns: 2; }
+.catalog-filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.catalog-filter-row .admin-search { flex: 1 1 180px; min-width: 0; }
+.catalog-filter-row select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; color: #073a50; }
+.catalog-filter-row select.is-active { border-color: #073a50; background: #e3f1f7; font-weight: 600; }
+.catalog-count { margin: -2px 0 0; font-size: 0.85rem; }
