@@ -6474,3 +6474,7 @@ body.size-sheet-open .order-support-launcher {
 .recipe-card-size { white-space: nowrap; }
 .recipe-card.is-full .recipe-card-ingredients li, .recipe-card.is-full .recipe-card-steps li, .recipe-card.is-full .recipe-card-steps p, .recipe-card.is-full .recipe-card-notes, .recipe-card.is-full .recipe-card-notes p { font-size: clamp(1.1rem, 1.6vw, 1.45rem); line-height: 1.5; }
 .recipe-card.is-full h3 { font-size: clamp(1.25rem, 1.8vw, 1.6rem); }
+.recipe-card-sublink { background: none; border: 0; padding: 0; font: inherit; color: #073a50; text-decoration: underline; text-decoration-color: #c97b47; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.recipe-card-sublink:hover, .recipe-card-sublink:focus-visible { color: #c97b47; }
+.recipe-card.is-behind { visibility: hidden; }
+@media print { body.recipe-card-open .recipe-card.is-behind, body.recipe-card-open .recipe-card.is-behind * { visibility: hidden; } }

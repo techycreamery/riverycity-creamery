@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { parseAmount, formatAmount } from './amounts';
 
@@ -58,10 +58,15 @@ export function cardFormFor(item) {
   };
 }
 
-function RecipeCard({ form, items, onClose }) {
-  const [factor, setFactor] = useState(1);
-  const [full, setFull] = useState(false);
-  const [custom, setCustom] = useState('');
+function RecipeCard({ form, items, onClose, startFull = false, startFactor = 1 }) {
+  const [factor, setFactor] = useState(startFactor);
+  const [full, setFull] = useState(startFull);
+  // A recipe used in this one, opened on top of this card.
+  const [sub, setSub] = useState(null);
+  const subOpen = useRef(false);
+  subOpen.current = Boolean(sub);
+  const closeSub = useCallback(() => setSub(null), []);
+  const [custom, setCustom] = useState(PRESETS.includes(startFactor) ? '' : scaledText(startFactor));
   const scale = (amount, unit) => {
     const value = parseAmount(amount);
     return Number.isFinite(value) ? scaledText(value * factor, unit) : amount;
@@ -73,10 +78,11 @@ function RecipeCard({ form, items, onClose }) {
   };
   useEffect(() => {
     document.body.classList.add('recipe-card-open');
-    const onKey = (event) => event.key === 'Escape' && onClose();
+    // Esc closes only the card on top.
+    const onKey = (event) => event.key === 'Escape' && !subOpen.current && onClose();
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.classList.remove('recipe-card-open');
+      if (!document.querySelector('.recipe-card')) document.body.classList.remove('recipe-card-open');
       window.removeEventListener('keydown', onKey);
     };
   }, [onClose]);
@@ -88,8 +94,9 @@ function RecipeCard({ form, items, onClose }) {
   const steps = (form.steps || []).filter((step) => String(step.text || '').trim() || (step.media || []).length);
 
   return createPortal(
-    <div className="admin-dialog-backdrop recipe-card-backdrop" role="presentation" onClick={onClose}>
-      <article className={`recipe-card${full ? ' is-full' : ''}`} role="dialog" aria-modal="true" aria-label={`${form.name} recipe`} onClick={(event) => event.stopPropagation()}>
+    <div className="admin-dialog-backdrop recipe-card-backdrop" role="presentation" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      {sub ? <RecipeCard form={cardFormFor(sub)} items={items} onClose={closeSub} startFull={full} startFactor={factor} /> : null}
+      <article className={`recipe-card${full ? ' is-full' : ''}${sub ? ' is-behind' : ''}`} role="dialog" aria-modal="true" aria-label={`${form.name} recipe`} onClick={(event) => event.stopPropagation()}>
         <header className="recipe-card-head">
           <div>
             <p className="recipe-card-kicker">
@@ -144,7 +151,13 @@ function RecipeCard({ form, items, onClose }) {
                       {scale(line.quantity, line.unit)} {line.unit}
                     </span>
                     <span>
-                      {item?.name || 'Missing item'}
+                      {item?.type === 'product' ? (
+                        <button type="button" className="recipe-card-sublink" onClick={() => setSub(item)} title={`View the ${item.name} recipe`}>
+                          {item.name}
+                        </button>
+                      ) : (
+                        item?.name || 'Missing item'
+                      )}
                       {item?.type === 'product' ? <em className="recipe-card-sub"> (recipe)</em> : null}
                       {item?.brand ? <em className="recipe-card-sub"> · {item.brand}</em> : null}
                     </span>
