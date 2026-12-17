@@ -1121,8 +1121,19 @@ function catalogFail(error) {
 // Production: what open orders need, what's on hand, what's left to make and by when.
 const production = require('../lib/production');
 router.get('/production', anyone, handle(async (req, res) => {
-  const [allOrders, stockByKey, items] = await Promise.all([orders.list(), production.stockMap(), catalogItems.list()]);
-  res.json(production.buildPlan(allOrders, stockByKey, items));
+  const [allOrders, stockByKey, items, settings] = await Promise.all([orders.list(), production.stockMap(), catalogItems.list(), production.getSettings()]);
+  res.json(production.buildPlan(allOrders, stockByKey, items, settings));
+}));
+
+router.put('/production/settings', anyone, handle(async (req, res) => {
+  await production.setIncludeUnpaid(req.body?.includeUnpaid);
+  res.json({ ok: true });
+}));
+
+router.put('/production/orders/:id', anyone, handle(async (req, res) => {
+  const included = typeof req.body?.included === 'boolean' ? req.body.included : null;
+  await production.pickOrder(req.params.id, included);
+  res.json({ ok: true });
 }));
 
 router.put('/production/stock', anyone, handle(async (req, res) => {

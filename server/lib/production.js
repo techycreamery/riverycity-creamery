@@ -4,6 +4,9 @@ const store = require('./store');
 const { UNIT_BY_ID } = require('./catalog');
 
 const stock = store.collection('production_stock');
+const settingsStore = store.collection('production_settings');
+const SETTINGS_ID = 'settings';
+const DEFAULT_SETTINGS = { includeUnpaid: false, picks: {} };
 
 // Orders that still need something made. Ready, out for delivery, completed and
 // cancelled orders are left out.
@@ -39,13 +42,51 @@ function lineFor(item) {
   return { key: `${name}|${detail}`, label: detail ? `${name} (${detail})` : name, flavor: '', size: item.size || '', unit: '' };
 }
 
+// Paid in full: nothing left to collect.
+const cents = (value) => Math.round(Number(value || 0) * 100);
+const amountDue = (order) => (order.paymentStatus === 'paid' ? 0 : Math.max(0, cents(order.total) - cents(order.amountPaid)) / 100);
+
 const customerName = (order) => order.customer?.fullName || [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' ') || 'Customer';
 
-function buildPlan(orders, stockByKey = {}, recipes = []) {
+// Which open orders are in the schedule: paid ones, plus unpaid ones when the
+// setting says so, then any order staff added or left out by hand.
+function scheduleOrders(orders, settings = DEFAULT_SETTINGS) {
+  const picks = settings.picks || {};
+  return orders
+    .filter((order) => NEEDS_MAKING.includes(order.status || 'Pending'))
+    .map((order) => {
+      const id = String(order._id);
+      const owed = amountDue(order);
+      const paid = owed === 0;
+      const byDefault = paid || Boolean(settings.includeUnpaid);
+      const picked = typeof picks[id] === 'boolean';
+      return {
+        order,
+        summary: {
+          orderId: id,
+          reference: order.reference || id.slice(-6).toUpperCase(),
+          customer: customerName(order),
+          due: dueAt(order),
+          status: order.status || 'Pending',
+          fulfillment: order.fulfillmentMethod,
+          paid,
+          amountDue: owed,
+          total: Number(order.total) || 0,
+          items: (order.items || []).map((item) => `${item.quantity || 1} × ${lineFor(item).label}`).join(', '),
+          included: picked ? picks[id] : byDefault,
+          byHand: picked && picks[id] !== byDefault
+        }
+      };
+    })
+    .sort((a, b) => (a.summary.due || '9999').localeCompare(b.summary.due || '9999'));
+}
+
+function buildPlan(orders, stockByKey = {}, recipes = [], settings = DEFAULT_SETTINGS) {
+  const candidates = scheduleOrders(orders, settings);
   const lines = new Map();
-  for (const order of orders) {
-    if (!NEEDS_MAKING.includes(order.status || 'Pending')) continue;
-    const due = dueAt(order);
+  for (const { order, summary } of candidates) {
+    if (!summary.included) continue;
+    const due = summary.due;
     for (const item of order.items || []) {
       const quantity = Math.max(0, Number(item.quantity) || 0);
       if (!quantity) continue;
@@ -104,7 +145,13 @@ function buildPlan(orders, stockByKey = {}, recipes = []) {
     })
     .sort((a, b) => (a.makeBy || '9999').localeCompare(b.makeBy || '9999') || a.flavor.localeCompare(b.flavor));
 
-  return { rows, batches, statuses: NEEDS_MAKING };
+  return {
+    rows,
+    batches,
+    statuses: NEEDS_MAKING,
+    includeUnpaid: Boolean(settings.includeUnpaid),
+    orders: candidates.map((entry) => entry.summary)
+  };
 }
 
 async function stockMap() {
@@ -123,4 +170,34 @@ async function setOnHand(key, onHand, by) {
   return stock.insert({ _id: key, onHand: clean, updatedBy: by });
 }
 
-module.exports = { dueAt, buildPlan, stockMap, setOnHand, NEEDS_MAKING };
+async function getSettings() {
+  return { ...DEFAULT_SETTINGS, ...((await settingsStore.get(SETTINGS_ID)) || {}) };
+}
+
+async function saveSettings(changes) {
+  if (await settingsStore.get(SETTINGS_ID)) return settingsStore.update(SETTINGS_ID, changes);
+  return settingsStore.insert({ _id: SETTINGS_ID, ...DEFAULT_SETTINGS, ...changes });
+}
+
+// Paid only, or paid and unpaid. Changing it clears the by-hand picks, so the
+// schedule starts again from the new rule.
+async function setIncludeUnpaid(includeUnpaid) {
+  return saveSettings({ includeUnpaid: Boolean(includeUnpaid), picks: {} });
+}
+
+// Add an order to the schedule (true), leave it out (false), or go back to the rule (null).
+async function pickOrder(orderId, included) {
+  const id = String(orderId || '').slice(0, 100);
+  if (!id) {
+    const error = new Error('Choose an order.');
+    error.status = 400;
+    throw error;
+  }
+  const settings = await getSettings();
+  const picks = { ...(settings.picks || {}) };
+  if (typeof included === 'boolean') picks[id] = included;
+  else delete picks[id];
+  return saveSettings({ picks });
+}
+
+module.exports = { dueAt, buildPlan, scheduleOrders, stockMap, setOnHand, getSettings, setIncludeUnpaid, pickOrder, NEEDS_MAKING };

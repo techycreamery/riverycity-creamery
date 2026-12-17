@@ -84,11 +84,31 @@ function ProductionPanel({ request, onOpenOrder }) {
     }
   };
 
+  const setIncludeUnpaid = async (includeUnpaid) => {
+    if (includeUnpaid === plan?.includeUnpaid) return;
+    try {
+      await request('/production/settings', { method: 'PUT', body: { includeUnpaid } });
+      await load();
+    } catch (saveError) {
+      setError(saveError.message);
+    }
+  };
+
+  const pickOrder = async (orderId, included) => {
+    try {
+      await request(`/production/orders/${encodeURIComponent(orderId)}`, { method: 'PUT', body: { included } });
+      await load();
+    } catch (saveError) {
+      setError(saveError.message);
+    }
+  };
+
   const rows = plan?.rows || [];
   const toMake = rows.filter((row) => row.toMake > 0);
   const covered = rows.filter((row) => row.toMake === 0);
   const shown = showCovered ? rows : toMake;
-  const orderCount = new Set(rows.flatMap((row) => row.orders.map((entry) => entry.orderId))).size;
+  const candidates = plan?.orders || [];
+  const orderCount = candidates.filter((entry) => entry.included).length;
 
   return (
     <div className="production-page">
@@ -97,7 +117,7 @@ function ProductionPanel({ request, onOpenOrder }) {
           <div className="info-tip-heading">
             <h2>Production</h2>
             <InfoTip label="About production" title="Production">
-              <span>Everything the open orders still need, added up. Orders that are Ready, Out for Delivery, Completed or Cancelled aren&rsquo;t counted.</span>
+              <span>Everything the orders in the schedule still need, added up. Choose <strong>Paid orders only</strong> or <strong>Paid and unpaid</strong>, then tick or untick single orders under <strong>Orders</strong>. Orders that are Ready, Out for Delivery, Completed or Cancelled aren&rsquo;t listed.</span>
               <span>
                 Type how many of each you already have made in <strong>On hand</strong>. They go to the earliest orders first, so <strong>Make by</strong> is when the first order that isn&rsquo;t covered is due.
               </span>
@@ -112,9 +132,21 @@ function ProductionPanel({ request, onOpenOrder }) {
         </div>
         {!plan && !error ? <p className="admin-muted">Loading…</p> : null}
         {plan ? (
+          <div className="admin-segmented production-mode" role="radiogroup" aria-label="Orders to include">
+            {[
+              [false, 'Paid orders only'],
+              [true, 'Paid and unpaid']
+            ].map(([value, label]) => (
+              <button key={label} type="button" role="radio" aria-checked={plan.includeUnpaid === value} className={plan.includeUnpaid === value ? 'is-active' : ''} onClick={() => setIncludeUnpaid(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {plan ? (
           <div className="production-summary">
             <span>
-              <strong>{orderCount}</strong> open order{orderCount === 1 ? '' : 's'} to make
+              <strong>{orderCount}</strong> of {candidates.length} open order{candidates.length === 1 ? '' : 's'} in the schedule
             </span>
             <span>
               <strong>{toMake.length}</strong> item{toMake.length === 1 ? '' : 's'} still to make
@@ -126,6 +158,46 @@ function ProductionPanel({ request, onOpenOrder }) {
         ) : null}
         {error ? <p className="account-error">{error}</p> : null}
       </div>
+
+      {candidates.length ? (
+        <div className="admin-card">
+          <h3 className="production-title">Orders</h3>
+          <p className="admin-muted production-note">Tick an order to add it to the schedule, or untick it to leave it out.</p>
+          <ul className="production-pick-list">
+            {candidates.map((entry) => (
+              <li key={entry.orderId} className={entry.included ? 'is-included' : ''}>
+                <label className="production-pick">
+                  <input type="checkbox" checked={entry.included} onChange={(event) => pickOrder(entry.orderId, event.target.checked)} aria-label={`Include order #${entry.reference} for ${entry.customer} in the schedule`} />
+                  <span className="production-pick-body">
+                    <span className="production-pick-head">
+                      <strong>#{entry.reference}</strong> {entry.customer}
+                      {entry.paid ? <span className="production-pay production-pay-paid">Paid</span> : <span className="production-pay production-pay-unpaid">Unpaid · ${entry.amountDue.toFixed(2)} due</span>}
+                      <span className="admin-muted">{entry.status}</span>
+                    </span>
+                    <span className="production-pick-meta">
+                      {entry.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'} <When value={entry.due} />
+                    </span>
+                    <span className="production-pick-items">{entry.items}</span>
+                  </span>
+                </label>
+                <span className="production-pick-side">
+                  {entry.byHand ? (
+                    <>
+                      <span className="admin-muted">{entry.included ? 'Added by hand' : 'Left out by hand'}</span>
+                      <button type="button" className="admin-link-button" onClick={() => pickOrder(entry.orderId, null)}>
+                        Undo
+                      </button>
+                    </>
+                  ) : null}
+                  <button type="button" className="admin-link-button" onClick={() => onOpenOrder?.(entry.orderId)}>
+                    Open
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {plan?.batches?.length ? (
         <div className="admin-card">
@@ -180,7 +252,7 @@ function ProductionPanel({ request, onOpenOrder }) {
               </label>
             ) : null}
           </div>
-          {!rows.length ? <p className="admin-muted">No open orders need anything made right now.</p> : null}
+          {!rows.length ? <p className="admin-muted">{candidates.length ? 'No orders are in the schedule. Tick orders above to add them.' : 'No open orders need anything made right now.'}</p> : null}
           {rows.length && !shown.length ? <p className="admin-muted">Everything is covered by what&rsquo;s on hand.</p> : null}
           {shown.length ? (
             <div className="production-table-wrap">

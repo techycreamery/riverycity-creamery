@@ -37,3 +37,18 @@ test('the plan totals open orders, subtracts on hand from the earliest orders, a
   assert.equal(chocolate.batches, 0.75);
   assert.equal(chocolate.makeBy, '2026-12-20T12:00');
 });
+
+test('paid only by default; unpaid can be included, and orders can be added or left out by hand', () => {
+  const orders = [
+    { _id: 'p1', status: 'Paid', paymentStatus: 'paid', total: 7.95, pickupTime: '2026-12-20T12:00', fulfillmentMethod: 'pickup', items: [{ flavor: 'Vanilla', size: 'Pint', quantity: 1 }] },
+    { _id: 'u1', status: 'Awaiting Payment', total: 7.95, amountPaid: 0, pickupTime: '2026-12-19T12:00', fulfillmentMethod: 'pickup', items: [{ flavor: 'Vanilla', size: 'Pint', quantity: 2 }] }
+  ];
+  const need = (plan) => plan.rows.find((row) => row.key === 'Vanilla|Pint')?.needed || 0;
+  const paidOnly = buildPlan(orders, {}, [], { includeUnpaid: false, picks: {} });
+  assert.equal(need(paidOnly), 1);
+  assert.deepEqual(paidOnly.orders.map((o) => [o.orderId, o.paid, o.included]), [['u1', false, false], ['p1', true, true]]);
+  assert.equal(need(buildPlan(orders, {}, [], { includeUnpaid: true, picks: {} })), 3);
+  const picked = buildPlan(orders, {}, [], { includeUnpaid: false, picks: { u1: true, p1: false } });
+  assert.equal(need(picked), 2);
+  assert.equal(picked.orders.find((o) => o.orderId === 'u1').byHand, true);
+});
