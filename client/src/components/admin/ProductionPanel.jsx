@@ -36,6 +36,8 @@ function OnHandInput({ row, onSave }) {
     setState('saving');
     const ok = await onSave(row.key, value);
     setState(ok ? 'saved' : 'error');
+    // The saved tick is a brief confirmation, not a lasting mark.
+    if (ok) setTimeout(() => setState((current) => (current === 'saved' ? '' : current)), 2000);
     if (!ok) setValue(String(row.onHand));
   };
   return (
