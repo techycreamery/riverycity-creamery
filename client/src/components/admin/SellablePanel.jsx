@@ -1,4 +1,5 @@
 import InfoTip from './InfoTip';
+import { useUnsavedChanges } from './UnsavedChanges';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { amountForSave, formatAmount } from './amounts';
 import MediaManager from './MediaManager';
@@ -82,9 +83,17 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
       .map(([size, count]) => `${count} ${size.toLowerCase()}${count === 1 ? '' : 's'}`)
       .join(', ');
 
+  const dirtyKey = (value) => (value ? JSON.stringify(value) : '');
+  const [baseline, setBaseline] = useState('');
+  const openForm = (next) => {
+    setForm(next);
+    setBaseline(dirtyKey(next));
+  };
+  const isDirty = Boolean(form) && canEdit && dirtyKey(form) !== baseline;
+
   const startNew = (kind) => {
     setSelectedId('');
-    setForm(blank(kind));
+    openForm(blank(kind));
     setPreview(null);
     setError('');
     setNote('');
@@ -95,7 +104,7 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
     setError('');
     setNote('');
     setPreview(null);
-    setForm({
+    openForm({
       type: 'sellable',
       kind: item.kind || 'other',
       name: item.name,
@@ -145,8 +154,11 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
     setLine(index, { itemId, unit: used ? (used.type === 'product' ? used.yieldUnit : used.unit) : 'each' });
   };
 
-  const save = async (event) => {
+  const save = (event) => {
     event.preventDefault();
+    saveForm();
+  };
+  const saveForm = async () => {
     setError('');
     setNote('');
     try {
@@ -156,11 +168,21 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
         : await request('/catalog', { method: 'POST', body });
       await load();
       setSelectedId(payload.item._id);
+      setBaseline(dirtyKey(form));
       setNote('Saved.');
+      return true;
     } catch (saveError) {
       setError(saveError.message);
+      return false;
     }
   };
+  const { guard, dialog: unsavedDialog } = useUnsavedChanges({ isDirty, onSave: saveForm, name: form?.name });
+  const closeForm = () =>
+    guard(() => {
+      setForm(null);
+      setSelectedId('');
+      setBaseline('');
+    });
 
   const remove = async () => {
     if (!window.confirm(`Delete ${selected.name}?`)) return;
@@ -180,6 +202,7 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
 
   return (
     <div className={`admin-split${form || error ? '' : ' is-single'}`}>
+      {unsavedDialog}
       <div className="admin-card admin-split-list">
         <div className="admin-panel-head">
           <div className="info-tip-heading">
@@ -199,7 +222,7 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
             )}
           </div>
           {canEdit ? (
-            <button type="button" className="admin-button admin-button-primary" onClick={() => startNew(merchMode ? 'merchandise' : 'ice-cream')}>
+            <button type="button" className="admin-button admin-button-primary" onClick={() => guard(() => startNew(merchMode ? 'merchandise' : 'ice-cream'))}>
               + {merchMode ? 'Merchandise' : 'Product'}
             </button>
           ) : null}
@@ -246,7 +269,7 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
           {visible.map((item) => {
             const thumb = (item.media || []).find((entry) => entry.type === 'image');
             return (
-              <button key={item._id} type="button" className={`admin-row${item._id === selectedId ? ' is-selected' : ''}`} onClick={() => startEdit(item)}>
+              <button key={item._id} type="button" className={`admin-row${item._id === selectedId ? ' is-selected' : ''}`} onClick={() => item._id !== selectedId && guard(() => startEdit(item))}>
                 {thumb ? <img className="admin-row-thumb" src={thumb.url} alt="" loading="lazy" /> : null}
                 <span className="admin-row-main">
                   <strong>
@@ -286,7 +309,12 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
           <form className="admin-form-card" onSubmit={save}>
             <div className="admin-panel-head">
               <h2>{selectedId ? form.name || 'Edit' : `New ${merchMode ? 'merchandise' : 'product'}`}</h2>
-              <span className="admin-pill">{KIND_LABEL[form.kind]}</span>
+              <span className="recipe-head-side">
+                <span className="admin-pill">{KIND_LABEL[form.kind]}</span>
+                <button type="button" className="admin-close-x" onClick={closeForm} aria-label="Close">
+                  ×
+                </button>
+              </span>
             </div>
             {selected ? (
               <p className="sellable-ordered-summary">
@@ -445,7 +473,7 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
                 <button type="submit" className="admin-button admin-button-primary">
                   {selectedId ? 'Save' : 'Add'}
                 </button>
-                <button type="button" className="admin-button" onClick={() => { setForm(null); setSelectedId(''); }}>
+                <button type="button" className="admin-button" onClick={closeForm}>
                   Cancel
                 </button>
                 {selectedId ? (

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MediaManager from './MediaManager';
 import RecipeCard from './RecipeCard';
 import InfoTip from './InfoTip';
+import { useUnsavedChanges } from './UnsavedChanges';
 import { StockTable, SuppliersView } from './InventoryViews';
 
 const money = (value, digits = 2) =>
@@ -125,9 +126,26 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
     visible.sort(sorters[sortBy] || byName);
   }
 
+  // What the form holds, for spotting unsaved changes. Every recipe version is
+  // read the same way, so switching version tabs alone isn't a change.
+  const dirtyKey = (value) => {
+    if (!value) return '';
+    if (value.type !== 'product') return JSON.stringify(value);
+    const versions = syncVersions(value).map((version) => ({ ...version, ...versionToForm(version) }));
+    const { vi: _vi, ...rest } = value;
+    RECIPE_FIELDS.forEach((field) => delete rest[field]);
+    return JSON.stringify({ ...rest, versions });
+  };
+  const [baseline, setBaseline] = useState('');
+  const openForm = (next) => {
+    setForm(next);
+    setBaseline(dirtyKey(next));
+  };
+  const isDirty = Boolean(form) && canEdit && dirtyKey(form) !== baseline;
+
   const startNew = (type) => {
     setSelectedId('');
-    setForm(type === 'product' ? { ...blankProduct } : type === 'equipment' ? { ...blankEquipment } : { ...blankIngredient });
+    openForm(type === 'product' ? { ...blankProduct } : type === 'equipment' ? { ...blankEquipment } : { ...blankIngredient });
     setPreview(null);
     setError('');
     setNote('');
@@ -139,7 +157,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
     setNote('');
     setPreview(null);
     if (item.type === 'equipment') {
-      setForm({
+      openForm({
         type: 'equipment',
         name: item.name,
         category: item.category || '',
@@ -153,7 +171,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
       });
       return;
     }
-    setForm(
+    openForm(
       item.type === 'product'
         ? {
             type: 'product',
@@ -263,8 +281,11 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
     setLine(index, { itemId, unit });
   };
 
-  const save = async (event) => {
+  const save = (event) => {
     event.preventDefault();
+    saveForm();
+  };
+  const saveForm = async () => {
     setError('');
     setNote('');
     try {
@@ -279,11 +300,21 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
         : await request('/catalog', { method: 'POST', body });
       await load();
       setSelectedId(payload.item._id);
+      setBaseline(dirtyKey(form));
       setNote('Saved.');
+      return true;
     } catch (saveError) {
       setError(saveError.message);
+      return false;
     }
   };
+  const { guard, dialog: unsavedDialog } = useUnsavedChanges({ isDirty, onSave: saveForm, name: form?.name });
+  const closeForm = () =>
+    guard(() => {
+      setForm(null);
+      setSelectedId('');
+      setBaseline('');
+    });
 
   const remove = async () => {
     if (!window.confirm(`Delete ${selected.name}?`)) return;
@@ -336,7 +367,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
         ['table', 'Stock table'],
         ['suppliers', 'Suppliers']
       ].map(([id, label]) => (
-        <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'is-active' : ''} onClick={() => { setView(id); if (id !== 'suppliers') load(); }}>
+        <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'is-active' : ''} onClick={() => guard(() => { setView(id); if (id !== 'suppliers') load(); })}>
           {label}
         </button>
       ))}
@@ -346,6 +377,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
   if (view === 'table' && !equipmentMode) {
     return (
       <div className="inventory-page">
+        {unsavedDialog}
         {viewSwitch}
         <StockTable
           items={items.filter((item) => item.type !== 'equipment' && item.type !== 'sellable')}
@@ -362,6 +394,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
   if (view === 'suppliers') {
     return (
       <div className="inventory-page">
+        {unsavedDialog}
         {equipmentMode ? (
           <button type="button" className="admin-link-button" onClick={() => { setView('list'); load(); }}>
             ← Back to equipment
@@ -376,6 +409,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
 
   return (
     <div className="inventory-page">
+      {unsavedDialog}
     {equipmentMode ? null : viewSwitch}
     <div className={`admin-split${form || error ? '' : ' is-single'}`}>
       <div className="admin-card admin-split-list">
@@ -405,15 +439,15 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
           </div>
           {canEdit ? (
             equipmentMode ? (
-              <button type="button" className="admin-button admin-button-primary" onClick={() => startNew('equipment')}>
+              <button type="button" className="admin-button admin-button-primary" onClick={() => guard(() => startNew('equipment'))}>
                 + Equipment
               </button>
             ) : (
               <div className="admin-actions admin-actions-tight">
-                <button type="button" className="admin-button" onClick={() => startNew('ingredient')}>
+                <button type="button" className="admin-button" onClick={() => guard(() => startNew('ingredient'))}>
                   + Ingredient
                 </button>
-                <button type="button" className="admin-button admin-button-primary" onClick={() => startNew('product')}>
+                <button type="button" className="admin-button admin-button-primary" onClick={() => guard(() => startNew('product'))}>
                   + Recipe
                 </button>
               </div>
@@ -485,7 +519,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
         ) : null}
         <div className="admin-rows">
           {visible.map((item) => (
-            <button key={item._id} type="button" className={`admin-row${item._id === selectedId ? ' is-selected' : ''}`} onClick={() => startEdit(item)}>
+            <button key={item._id} type="button" className={`admin-row${item._id === selectedId ? ' is-selected' : ''}`} onClick={() => item._id !== selectedId && guard(() => startEdit(item))}>
               {(item.media || []).find((entry) => entry.type === 'image') ? (
                 <img className="admin-row-thumb" src={(item.media || []).find((entry) => entry.type === 'image').url} alt="" loading="lazy" />
               ) : null}
@@ -541,6 +575,9 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                   </button>
                 ) : null}
                 <span className="admin-pill">{TYPE_LABEL[form.type]}</span>
+                <button type="button" className="admin-close-x" onClick={closeForm} aria-label="Close">
+                  ×
+                </button>
               </span>
             </div>
             {showCard && form.type === 'product' ? <RecipeCard form={form} items={items} onClose={() => setShowCard(false)} /> : null}
@@ -878,7 +915,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                 <button type="submit" className="admin-button admin-button-primary">
                   {selectedId ? 'Save' : 'Add'}
                 </button>
-                <button type="button" className="admin-button" onClick={() => { setForm(null); setSelectedId(''); }}>
+                <button type="button" className="admin-button" onClick={closeForm}>
                   Cancel
                 </button>
                 {selectedId ? (

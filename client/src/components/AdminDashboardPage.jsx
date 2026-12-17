@@ -3,6 +3,7 @@ import textLogo from '../assets/steel-barrel-lockup.svg';
 import AdminSmsPanel from './AdminSmsPanel';
 import AdminDiscountsPanel from './AdminDiscountsPanel';
 import { currency, logoutAdmin, useAdminApi } from './admin/adminApi';
+import { confirmLeave } from './admin/UnsavedChanges';
 import ComposeDialog from './admin/ComposeDialog';
 import OrdersPanel, { ORDER_FILTERS } from './admin/OrdersPanel';
 import ChatsPanel from './admin/ChatsPanel';
@@ -132,7 +133,8 @@ function AdminDashboardPage() {
     return () => clearInterval(timer);
   }, [session, loadOverview, loadUsers, loadChatUnread]);
 
-  const openTab = (id) => {
+  const openTab = async (id) => {
+    if (id !== activeTab && !(await confirmLeave())) return;
     setActiveTab(id);
     setNavOpen(false);
     window.history.replaceState(null, '', `#${encodeURIComponent(id)}`);
@@ -182,7 +184,7 @@ function AdminDashboardPage() {
             <span>
               {session.admin?.name || session.admin?.email} · {role[0].toUpperCase() + role.slice(1)}
             </span>
-            <button type="button" className="account-nav-button" onClick={logoutAdmin}>
+            <button type="button" className="account-nav-button" onClick={async () => { if (await confirmLeave()) logoutAdmin(); }}>
               Logout
             </button>
           </div>

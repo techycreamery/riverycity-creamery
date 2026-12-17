@@ -6414,3 +6414,12 @@ body.size-sheet-open .order-support-launcher {
 .info-tip-title { color: #073a50; font-size: 0.95rem; }
 .admin-split.is-single, .admin-layout .admin-split.is-single { grid-template-columns: minmax(0, 1fr); }
 .admin-split.is-single .admin-split-list { position: static; max-height: none; }
+.admin-close-x {
+  width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(7, 58, 80, 0.2); background: #fff; color: #073a50;
+  font-size: 1.35rem; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0 0 2px;
+}
+.admin-close-x:hover, .admin-close-x:focus-visible { background: #073a50; color: #fff; border-color: #073a50; outline: none; }
+.unsaved-dialog { width: min(440px, 100%); }
+.unsaved-dialog h2 { margin: 0; }
+.unsaved-dialog p { margin: 0 0 6px; color: #31505f; }
+.unsaved-dialog .admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
