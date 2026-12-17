@@ -12,7 +12,7 @@ import newArrivalsPhoto from '../assets/ricotta_fig.jpg';
 import glutenFreePhoto from '../assets/cookes_cream_top_order.jpg';
 import veganPhoto from '../assets/chocolate_top_home.jpg';
 import exclusivesPhoto from '../assets/honeycomb.jpg';
-import sweetCreamScoop from '../assets/scoops/sweet_cream_vanilla_scoop.png';
+import sweetCreamScoop from '../assets/scoops/vanilla_sweet_cream_scoop.png';
 import saltedCaramelScoop from '../assets/scoops/salted_caramel_scoop.png';
 import cookiesCreamScoop from '../assets/scoops/cookies_and_cream_scoop.png';
 import mintChipScoop from '../assets/scoops/mint_chocolate_chip_scoop.png';
@@ -33,7 +33,7 @@ const pintFlavors = [
   { name: 'Salted Caramel', copy: 'Buttery caramel with a pinch of salt.' },
   { name: 'Mint Chocolate Chip', copy: 'Cool mint and chocolate chips.' },
   { name: 'Moose Tracks', copy: 'Fudge ribbons and peanut butter cups.' },
-  { name: 'Sweet Cream Vanilla', copy: 'The one everything else is measured against.' },
+  { name: 'Vanilla Sweet Cream', copy: 'The one everything else is measured against.' },
   { name: 'Cookie Dough', copy: 'Big chunks of chocolate chip cookie dough.' }
 ]
   .map((flavor) => ({ ...flavor, image: getContainerImage(flavor.name) }))
@@ -137,7 +137,7 @@ const occasionProducts = [
 ];
 
 const flavorHighlights = [
-  { name: 'Sweet Cream Vanilla', copy: 'The one everything else is measured against.', image: sweetCreamScoop, tone: 'paper' },
+  { name: 'Vanilla Sweet Cream', copy: 'The one everything else is measured against.', image: sweetCreamScoop, tone: 'paper' },
   { name: 'Salted Caramel', copy: 'Buttery caramel with a pinch of salt.', image: saltedCaramelScoop, tone: 'sand' },
   { name: 'Cookies and Cream', copy: 'Loaded with cookie pieces. Also gluten-free or vegan.', image: cookiesCreamScoop, tone: 'mist' },
   { name: 'Mint Chocolate Chip', copy: 'Cool mint and chocolate chips.', image: mintChipScoop, tone: 'mint' },
@@ -196,7 +196,7 @@ const exploreSections = [
     id: 'explore-vegan',
     label: 'Vegan',
     title: 'Vegan ice cream, right alongside the classics',
-    copy: 'Sweet Cream Vanilla, Chocolate, and Cookies and Cream can all be made vegan: tick "Make it vegan" when you add one to your cart.',
+    copy: 'Vanilla Sweet Cream, Chocolate, and Cookies and Cream can all be made vegan: tick "Make it vegan" when you add one to your cart.',
     image: veganPhoto,
     ctaHref: prepackagedHref,
     ctaLabel: 'Shop Vegan',

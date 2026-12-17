@@ -1,3 +1,4 @@
+const flavorLinks = require('./flavorLinks');
 // Products and ingredients, with recipe costing.
 //
 // Stored types: 'ingredient' (bought), 'product' (a recipe we make; the admin
@@ -114,6 +115,12 @@ function cleanItem(input, existingItems = [], selfId = '') {
   }
 
   item.price = input.price === '' || input.price == null ? null : round(Math.max(0, Number(input.price) || 0), 2);
+  if (type === 'product') {
+    // The website flavor names this recipe is sold as (besides its own name).
+    item.siteFlavors = flavorLinks.cleanSiteFlavors(input.siteFlavors);
+    const clash = flavorLinks.linkClash(item.siteFlavors, existingItems, selfId);
+    if (clash) throw new CatalogError(`"${clash.name}" is already linked to ${clash.other.name}. Remove it there first.`);
+  }
   const byId = new Map(existingItems.map((entry) => [entry._id, entry]));
 
   if (type === 'sellable') {

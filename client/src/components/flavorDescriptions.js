@@ -1,7 +1,7 @@
 // One or two sentences per flavor, shown when a customer taps "+ Add" on the order page.
 // Edit freely: a flavor missing here gets a general description.
 const descriptions = {
-  'Sweet Cream Vanilla': 'Pure sweet cream with a light touch of vanilla. Simple, fresh and clean.',
+  'Vanilla Sweet Cream': 'Pure sweet cream with a light touch of vanilla. Simple, fresh and clean.',
   'French Vanilla': 'Rich, custard-style vanilla made with egg yolks for a deep, golden flavor.',
   Chocolate: 'Smooth, dark and creamy chocolate ice cream. A classic done right.',
   'Chocolate Chip': 'Sweet cream ice cream loaded with chocolate chips in every bite.',
@@ -86,7 +86,7 @@ export function flavorDescription(name) {
 // Chocolate, cookies and crackers are listed with soy (lecithin); check your labels.
 const allergens = {
   // recipe
-  'Sweet Cream Vanilla': ['Milk'],
+  'Vanilla Sweet Cream': ['Milk'],
   'French Vanilla': ['Milk', 'Eggs'],
   Chocolate: ['Milk', 'Soy'],
   'Chocolate Chip': ['Milk', 'Soy'],

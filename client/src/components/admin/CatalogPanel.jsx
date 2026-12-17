@@ -5,6 +5,11 @@ import RecipeCard from './RecipeCard';
 import InfoTip from './InfoTip';
 import { useUnsavedChanges } from './UnsavedChanges';
 import { StockTable, SuppliersView } from './InventoryViews';
+import { takeHomeFlavorNames } from '../flavorCatalog';
+
+// Matches the server's flavor links: case, accents and punctuation don't matter.
+const plainName = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
+const siteFlavorList = (value) => (Array.isArray(value) ? value : String(value || '').split(',')).map((name) => String(name).trim()).filter(Boolean);
 
 const money = (value, digits = 2) =>
   value == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
@@ -32,7 +37,7 @@ const recipeForSave = (recipe) => ({
   yieldQuantity: amountForSave(recipe.yieldQuantity),
   components: (recipe.components || []).map((line) => ({ ...line, quantity: amountForSave(line.quantity) }))
 });
-const blankProduct = { type: 'product', name: '', category: '', versions: [{ id: '', label: 'Version 1', stage: 'published' }], vi: 0, yieldQuantity: '1', yieldUnit: 'each', price: '', priceUnit: '', components: [], equipment: [], notes: '', media: [], steps: [], onHand: '' };
+const blankProduct = { type: 'product', name: '', category: '', siteFlavors: '', versions: [{ id: '', label: 'Version 1', stage: 'published' }], vi: 0, yieldQuantity: '1', yieldUnit: 'each', price: '', priceUnit: '', components: [], equipment: [], notes: '', media: [], steps: [], onHand: '' };
 const blankEquipment = { type: 'equipment', name: '', category: '', location: '', model: '', supplierId: '', supplier: '', notes: '', media: [], steps: [] };
 const TYPE_LABEL = { ingredient: 'Ingredient', product: 'Recipe', equipment: 'Equipment' };
 
@@ -93,6 +98,12 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
   }, [load]);
 
   const unitById = useMemo(() => Object.fromEntries(units.map((unit) => [unit.id, unit])), [units]);
+  // Website flavors no recipe is linked to (by name or "Sold on the website as").
+  const unlinkedFlavors = useMemo(() => {
+    const linked = new Set();
+    items.filter((item) => item.type === 'product').forEach((item) => [item.name, ...(item.siteFlavors || [])].forEach((name) => linked.add(plainName(name))));
+    return items.length ? takeHomeFlavorNames.filter((flavor) => !linked.has(plainName(flavor))) : [];
+  }, [items]);
   const itemById = useMemo(() => Object.fromEntries(items.map((item) => [item._id, item])), [items]);
   const selected = items.find((item) => item._id === selectedId) || null;
 
@@ -181,6 +192,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
             priceUnit: item.priceUnit || item.yieldUnit,
             media: item.media || [],
             onHand: item.onHand == null ? '' : String(item.onHand),
+            siteFlavors: (item.siteFlavors || []).join(', '),
             ...(() => {
               const versions = item.versions?.length ? item.versions : [{ id: '', label: 'Version 1', stage: 'published', ...item }];
               const vi = Math.max(0, versions.findIndex((version) => version.id && version.id === item.publishedVersionId));
@@ -467,6 +479,15 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
             ))}
           </div>
         )}
+        {!equipmentMode && unlinkedFlavors.length ? (
+          <details className="catalog-unlinked">
+            <summary>
+              {unlinkedFlavors.length} website flavor{unlinkedFlavors.length === 1 ? ' has' : 's have'} no recipe linked
+            </summary>
+            <p className="admin-muted">Orders for these won&rsquo;t show a recipe or batches in Production. Add each name to a recipe&rsquo;s <strong>Sold on the website as</strong>, or name a recipe the same.</p>
+            <p>{unlinkedFlavors.join(', ')}</p>
+          </details>
+        ) : null}
         {!equipmentMode && filter === 'product' ? (
           <div className="admin-segmented" role="group" aria-label="Recipe stage">
             {[['all', 'All recipes'], ['published', 'Published'], ['testing', 'Testing'], ['archived', 'Archived']].map(([id, label]) => (
@@ -608,6 +629,21 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                 <input value={form.category} onChange={(event) => set('category', event.target.value)} disabled={!canEdit} placeholder={{ product: 'Base, Pint, Cake...', equipment: 'Freezing, Baking, Prep...', ingredient: 'Dairy, Mix-in, Packaging...' }[form.type]} />
               </label>
             </div>
+            {form.type === 'product' ? (
+              <label className="catalog-site-flavors">
+                Sold on the website as
+                <input value={form.siteFlavors || ''} onChange={(event) => set('siteFlavors', event.target.value)} disabled={!canEdit} placeholder="Other names orders use, separated by commas" />
+                <span className="admin-muted">
+                  {(() => {
+                    const names = [form.name, ...siteFlavorList(form.siteFlavors)].filter(Boolean);
+                    const onSite = names.filter((name) => takeHomeFlavorNames.some((flavor) => plainName(flavor) === plainName(name)));
+                    return onSite.length
+                      ? `Orders for ${onSite.join(' or ')} count toward this recipe in Production.`
+                      : 'No website flavor has this name. Add the name the website uses so its orders count toward this recipe.';
+                  })()}
+                </span>
+              </label>
+            ) : null}
             {form.type === 'product' ? (
               <div className="recipe-version-bar">
                 <div className="recipe-version-tabs" role="tablist" aria-label="Versions">

@@ -1120,9 +1120,26 @@ function catalogFail(error) {
 
 // Production: what open orders need, what's on hand, what's left to make and by when.
 const production = require('../lib/production');
+const flavorLinks = require('../lib/flavorLinks');
+
+// Links a website flavor (as orders name it) to a recipe, from Production.
+router.put('/production/link', managers, handle(async (req, res) => {
+  const flavor = String(req.body?.flavor || '').trim().slice(0, 80);
+  const recipeId = String(req.body?.recipeId || '');
+  if (!flavor) throw userError('Which flavor?');
+  const items = await catalogItems.list();
+  const recipe = items.find((item) => item._id === recipeId && item.type === 'product');
+  if (!recipe) throw userError('Choose a recipe.');
+  if (flavorLinks.plain(recipe.name) === flavorLinks.plain(flavor)) return res.json({ ok: true });
+  const siteFlavors = flavorLinks.cleanSiteFlavors([...(recipe.siteFlavors || []), flavor]);
+  const clash = flavorLinks.linkClash(siteFlavors, items, recipe._id);
+  if (clash) throw userError(`"${clash.name}" is already linked to ${clash.other.name}.`);
+  await catalogItems.update(recipe._id, { siteFlavors, updatedBy: actorName(req) });
+  res.json({ ok: true });
+}));
 router.get('/production', anyone, handle(async (req, res) => {
   const [allOrders, stockByKey, items, settings] = await Promise.all([orders.list(), production.stockMap(), catalogItems.list(), production.getSettings()]);
-  res.json(production.buildPlan(allOrders, stockByKey, items, settings));
+  res.json(production.buildPlan(flavorLinks.linkOrders(allOrders, items), stockByKey, items, settings));
 }));
 
 router.put('/production/settings', anyone, handle(async (req, res) => {
@@ -1144,7 +1161,7 @@ router.put('/production/stock', anyone, handle(async (req, res) => {
 router.get('/catalog', anyone, handle(async (req, res) => {
   const [items, allOrders] = await Promise.all([catalogItems.list(), orders.list()]);
   items.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
-  const { counts, unmatched } = orderedCounts(items.filter((item) => item.type === 'sellable'), allOrders);
+  const { counts, unmatched } = orderedCounts(items.filter((item) => item.type === 'sellable'), flavorLinks.linkOrders(allOrders, items));
   const described = catalog.describe(items).map((item) => (counts.has(item._id) ? { ...item, ...counts.get(item._id) } : item));
   res.json({ items: described, units: catalog.UNITS, dimensions: catalog.DIMENSION_LABELS, orderedWithoutProduct: unmatched });
 }));

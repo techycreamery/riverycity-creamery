@@ -2,7 +2,7 @@ import iceCreamSandwichesImage from '../assets/ice_cream_sandwiches.jpg';
 import waffleConesImage from '../assets/waffle_cones.jpg';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 // Generic Steel Barrel tub, for flavors without their own photo.
-import ccImage from '../assets/containers/sweet_cream_vanilla.png';
+import ccImage from '../assets/containers/vanilla_sweet_cream.png';
 import cookiesCreamImage from '../assets/cookes_cream_top.jpg';
 import chocolateTopImage from '../assets/chocolate_top.jpg';
 import strawberryHeartsImage from '../assets/strawberry_hearts.jpg';
@@ -313,7 +313,7 @@ const flavorImageMap = {
   Snickerdoodle: {
     hoverImage: snickerdoodleImage
   },
-  'Sweet Cream Vanilla': {
+  'Vanilla Sweet Cream': {
     hoverImage: sweetCreamVanillaImage
   },
   'Sweet Corn': {
@@ -782,7 +782,7 @@ function OrderSection({
             takeHomeScoops: {
               scoopSize: 'Kids',
               vessel: 'Cup',
-              flavors: ['Sweet Cream Vanilla'],
+              flavors: ['Vanilla Sweet Cream'],
               sauces: [],
               toppings: [],
               dusts: [],

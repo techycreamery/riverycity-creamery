@@ -6501,3 +6501,11 @@ body.size-sheet-open .order-support-launcher {
 .recipe-card-edit-notes { width: 100%; box-sizing: border-box; resize: vertical; }
 .recipe-card-edit-list > .admin-button { justify-self: start; }
 @media (max-width: 640px) { .recipe-card-edit-line { flex-wrap: wrap; } .recipe-card-edit-line select:last-of-type { flex-basis: 100%; } }
+
+/* Recipes: website flavor links */
+.catalog-site-flavors { display: grid; gap: 4px; margin: 6px 0 10px; }
+.catalog-site-flavors .admin-muted { font-size: 0.82rem; }
+.catalog-unlinked { margin: 8px 0; padding: 8px 12px; border: 1px solid #e7c9a8; background: #fff7ec; border-radius: 10px; font-size: 0.9rem; }
+.catalog-unlinked summary { cursor: pointer; font-weight: 700; color: #8a4a1f; }
+.catalog-unlinked p { margin: 6px 0 0; }
+.production-link { font: inherit; font-size: 0.85rem; padding: 3px 6px; border: 1px solid #e7c9a8; border-radius: 8px; background: #fff7ec; color: #8a4a1f; max-width: 210px; }

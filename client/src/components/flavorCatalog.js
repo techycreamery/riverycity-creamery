@@ -1,7 +1,7 @@
 import { isHiddenFlavor } from './hiddenProducts';
 
 const allTakeHomeFlavors = [
-  { name: 'Sweet Cream Vanilla', badge: 'Classic', imageClass: 'flavor-image-sweet-cream', veganOption: true },
+  { name: 'Vanilla Sweet Cream', badge: 'Classic', imageClass: 'flavor-image-sweet-cream', veganOption: true },
   { name: 'French Vanilla', badge: 'Classic', imageClass: 'flavor-image-french-vanilla' },
   { name: 'Chocolate', badge: 'Classic', imageClass: 'flavor-image-chocolate', veganOption: true },
   { name: 'Chocolate Chip', badge: 'Classic', imageClass: 'flavor-image-chocolate-chip' },

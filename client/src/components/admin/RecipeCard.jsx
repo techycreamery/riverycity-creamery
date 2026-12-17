@@ -131,6 +131,7 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
         priceUnit: form.priceUnit || draft.yieldUnit,
         media: form.media || [],
         onHand: form.onHand ?? '',
+        siteFlavors: form.siteFlavors ?? [],
         versions
       };
       const payload = await request(`/catalog/${itemId}`, { method: 'PATCH', body });

@@ -23,7 +23,7 @@ const holidayFlavors = [
   'Chocolate Peppermint Bark',
   'Ginger Snap',
   'Egg Nog',
-  'Sweet Cream Vanilla',
+  'Vanilla Sweet Cream',
   'Chocolate',
   'Cookies and Cream'
 ];

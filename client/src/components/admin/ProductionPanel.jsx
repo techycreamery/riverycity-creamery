@@ -90,6 +90,26 @@ function ProductionPanel({ request, onOpenOrder, canEdit = false }) {
     load();
   }, [load]);
 
+  // Recipes to link a flavor to, when the orders' flavor name matches none.
+  const [recipes, setRecipes] = useState(null);
+  const needsLink = Boolean(plan?.batches?.some((entry) => !entry.recipeId));
+  useEffect(() => {
+    if (!canEdit || !needsLink || recipes) return;
+    request('/catalog')
+      .then((payload) => setRecipes((payload.items || []).filter((item) => item.type === 'product').sort((a, b) => a.name.localeCompare(b.name))))
+      .catch(() => setRecipes([]));
+  }, [canEdit, needsLink, recipes, request]);
+  const linkFlavor = async (flavor, recipeId) => {
+    if (!recipeId) return;
+    try {
+      await request('/production/link', { method: 'PUT', body: { flavor, recipeId } });
+      setRecipes(null);
+      await load();
+    } catch (linkError) {
+      setError(linkError.message);
+    }
+  };
+
   const saveOnHand = async (key, onHand) => {
     try {
       await request('/production/stock', { method: 'PUT', body: { key, onHand } });
@@ -251,7 +271,16 @@ function ProductionPanel({ request, onOpenOrder, canEdit = false }) {
                           <strong>{entry.batches}</strong> <span className="admin-muted">× {entry.recipeYield}</span>
                         </>
                       ) : (
-                        <span className="admin-muted">{entry.recipeId ? 'Recipe yield isn’t a volume' : 'No recipe yet'}</span>
+                        entry.recipeId || !canEdit || !recipes?.length ? (
+                          <span className="admin-muted">{entry.recipeId ? 'Recipe yield isn’t a volume' : 'No recipe yet'}</span>
+                        ) : (
+                          <select className="production-link" defaultValue="" onChange={(event) => linkFlavor(entry.flavor, event.target.value)} aria-label={`Link ${entry.flavor} to a recipe`}>
+                            <option value="">No recipe · Link one…</option>
+                            {recipes.map((recipe) => (
+                              <option key={recipe._id} value={recipe._id}>{recipe.name}</option>
+                            ))}
+                          </select>
+                        )
                       )}
                     </td>
                     <td>
