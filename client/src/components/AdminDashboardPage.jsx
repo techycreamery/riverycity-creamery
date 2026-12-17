@@ -280,7 +280,7 @@ function AdminDashboardPage() {
           {activeTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
           {activeTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Merchandise' ? <SellablePanel key="merchandise" mode="merchandise" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
-          {activeTab === 'Production' ? <ProductionPanel request={request} onOpenOrder={openOrder} /> : null}
+          {activeTab === 'Production' ? <ProductionPanel request={request} onOpenOrder={openOrder} canEdit={role !== 'staff'} /> : null}
           {activeTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Users' ? <UsersPanel request={request} users={users} groups={groups} currentUser={session.admin} onChanged={loadUsers} onCompose={setDraft} /> : null}

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { parseAmount, formatAmount } from './amounts';
+import { parseAmount, formatAmount, amountForSave } from './amounts';
 
 const STAGE = { published: 'Published', testing: 'Testing', archived: 'Archived' };
 const PRESETS = [0.5, 1, 2, 3, 4];
@@ -58,7 +58,97 @@ export function cardFormFor(item) {
   };
 }
 
-function RecipeCard({ form, items, onClose, startFull = false, startFactor = 1 }) {
+// The recipe fields one version holds, for editing on the card.
+const draftFrom = (form) => ({
+  yieldQuantity: String(form.yieldQuantity ?? '1'),
+  yieldUnit: form.yieldUnit || 'each',
+  components: (form.components || []).map((line) => ({ itemId: line.itemId, unit: line.unit, quantity: String(line.quantity ?? '') })),
+  steps: (form.steps || []).map((step) => ({ ...step, text: step.text || '' })),
+  notes: form.notes || ''
+});
+const versionForSave = (version) => ({
+  ...version,
+  yieldQuantity: amountForSave(version.yieldQuantity),
+  components: (version.components || []).map((line) => ({ ...line, quantity: amountForSave(line.quantity) }))
+});
+
+function RecipeCard({ form: startForm, items: startItems, onClose: close, startFull = false, startFactor = 1, itemId = startForm?._id, canEdit = false, request, onSaved }) {
+  // What the card shows: the recipe as opened, then as last saved from the card.
+  const [form, setForm] = useState(startForm);
+  const [items, setItems] = useState(startItems);
+  // Editing right on the card (owners and managers): a copy of this version's recipe.
+  const [draft, setDraft] = useState(null);
+  const [units, setUnits] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState('');
+  const editing = Boolean(draft);
+  const dirty = editing && JSON.stringify(draft) !== JSON.stringify(draftFrom(form));
+  const editingRef = useRef(false);
+  editingRef.current = dirty;
+  const onClose = useCallback(() => {
+    if (editingRef.current && !window.confirm('Close without saving your changes to this recipe?')) return;
+    close();
+  }, [close]);
+  const startEditing = async () => {
+    setEditError('');
+    try {
+      const payload = await request('/catalog');
+      setItems(payload.items || items);
+      setUnits(payload.units || []);
+      setDraft(draftFrom(form));
+    } catch (loadError) {
+      setEditError(loadError.message);
+    }
+  };
+  const cancelEditing = () => {
+    if (dirty && !window.confirm('Throw away your changes to this recipe?')) return;
+    setDraft(null);
+    setEditError('');
+  };
+  const setLine = (index, changes) => setDraft((current) => ({ ...current, components: current.components.map((line, i) => (i === index ? { ...line, ...changes } : line)) }));
+  const setStep = (index, text) => setDraft((current) => ({ ...current, steps: current.steps.map((step, i) => (i === index ? { ...step, text } : step)) }));
+  const move = (key, index, by) =>
+    setDraft((current) => {
+      const list = [...current[key]];
+      const to = index + by;
+      if (to < 0 || to >= list.length) return current;
+      [list[index], list[to]] = [list[to], list[index]];
+      return { ...current, [key]: list };
+    });
+  const saveDraft = async () => {
+    setSaving(true);
+    setEditError('');
+    try {
+      const vi = form.vi || 0;
+      const versions = (form.versions?.length ? form.versions : [{ id: '', label: 'Version 1', stage: 'published' }]).map((version, index) =>
+        versionForSave(index === vi ? { ...version, ...draft, equipment: form.equipment || version.equipment || [], components: draft.components.filter((line) => line.itemId) } : version)
+      );
+      const body = {
+        type: 'product',
+        name: form.name,
+        category: form.category || '',
+        price: form.price ?? '',
+        priceUnit: form.priceUnit || draft.yieldUnit,
+        media: form.media || [],
+        onHand: form.onHand ?? '',
+        versions
+      };
+      const payload = await request(`/catalog/${itemId}`, { method: 'PATCH', body });
+      const saved = payload.item;
+      const next = cardFormFor(saved);
+      // Keep showing the version that was edited.
+      const index = Math.max(0, (saved.versions || []).findIndex((version) => version.id === versions[vi]?.id));
+      setForm(saved.versions?.length ? { ...next, vi: index, ...draftFrom({ ...saved.versions[index], components: (saved.versions[index].components || []).map((line) => ({ ...line, quantity: formatAmount(line.quantity, line.unit) })), yieldQuantity: formatAmount(saved.versions[index].yieldQuantity, saved.versions[index].yieldUnit) }), equipment: saved.versions[index].equipment || [] } : next);
+      setItems((current) => current.map((item) => (item._id === saved._id ? saved : item)));
+      setDraft(null);
+      onSaved?.(saved);
+    } catch (saveError) {
+      setEditError(saveError.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const [factor, setFactor] = useState(startFactor);
   const [full, setFull] = useState(startFull);
   // A recipe used in this one, opened on top of this card.
@@ -90,13 +180,26 @@ function RecipeCard({ form, items, onClose, startFull = false, startFactor = 1 }
   const byId = new Map(items.map((item) => [item._id, item]));
   const version = form.versions?.[form.vi];
   const ingredients = (form.components || []).filter((line) => line.itemId);
+  const unitById = new Map(units.map((unit) => [unit.id, unit]));
+  const dimensionOf = (id) => {
+    const used = byId.get(id);
+    return unitById.get(used?.type === 'product' ? used.yieldUnit : used?.unit)?.dimension;
+  };
+  const choices = items.filter((item) => (item.type === 'ingredient' || item.type === 'product') && item._id !== itemId).sort((a, b) => a.name.localeCompare(b.name));
+  const unitSelect = (value, onChange, dimension, label) => (
+    <select value={value} onChange={(event) => onChange(event.target.value)} aria-label={label}>
+      {units.filter((unit) => !dimension || unit.dimension === dimension || unit.id === value).map((unit) => (
+        <option key={unit.id} value={unit.id}>{unit.label || unit.id}</option>
+      ))}
+    </select>
+  );
   const tools = (form.equipment || []).filter((line) => line.itemId);
   const steps = (form.steps || []).filter((step) => String(step.text || '').trim() || (step.media || []).length);
 
   return createPortal(
     <div className="admin-dialog-backdrop recipe-card-backdrop" role="presentation" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      {sub ? <RecipeCard form={cardFormFor(sub)} items={items} onClose={closeSub} startFull={full} startFactor={factor} /> : null}
-      <article className={`recipe-card${full ? ' is-full' : ''}${sub ? ' is-behind' : ''}`} role="dialog" aria-modal="true" aria-label={`${form.name} recipe`} onClick={(event) => event.stopPropagation()}>
+      {sub ? <RecipeCard form={cardFormFor(sub)} items={items} onClose={closeSub} startFull={full} startFactor={factor} canEdit={canEdit} request={request} onSaved={(saved) => setItems((current) => current.map((item) => (item._id === saved._id ? saved : item)))} /> : null}
+      <article className={`recipe-card${full ? ' is-full' : ''}${sub ? ' is-behind' : ''}${editing ? ' is-editing' : ''}`} role="dialog" aria-modal="true" aria-label={`${form.name} recipe`} onClick={(event) => event.stopPropagation()}>
         <header className="recipe-card-head">
           <div>
             <p className="recipe-card-kicker">
@@ -105,9 +208,18 @@ function RecipeCard({ form, items, onClose, startFull = false, startFactor = 1 }
               {factor !== 1 ? ` · Scaled ×${scaledText(factor)}` : ''}
             </p>
             <h2>{form.name || 'Untitled recipe'}</h2>
-            <p className="recipe-card-yield">
-              Makes {scale(form.yieldQuantity || 1, form.yieldUnit)} {form.yieldUnit || 'each'}
-            </p>
+            {editing ? (
+              <p className="recipe-card-yield recipe-card-edit-row">
+                Makes
+                <input type="text" inputMode="decimal" value={draft.yieldQuantity} onChange={(event) => setDraft((current) => ({ ...current, yieldQuantity: event.target.value }))} aria-label="Makes how much" />
+                {unitSelect(draft.yieldUnit, (value) => setDraft((current) => ({ ...current, yieldUnit: value })), null, 'Makes unit')}
+              </p>
+            ) : (
+              <p className="recipe-card-yield">
+                Makes {scale(form.yieldQuantity || 1, form.yieldUnit)} {form.yieldUnit || 'each'}
+              </p>
+            )}
+            {editing ? null : (
             <div className="recipe-card-scale" role="group" aria-label="Scale the recipe">
               <span>Scale</span>
               {PRESETS.map((value) => (
@@ -125,23 +237,68 @@ function RecipeCard({ form, items, onClose, startFull = false, startFactor = 1 }
                 className={custom && factor !== 1 && !PRESETS.includes(factor) ? 'is-active' : ''}
               />
             </div>
+            )}
           </div>
           <div className="recipe-card-actions">
+            {editing ? (
+              <>
+                <button type="button" className="admin-button" onClick={cancelEditing} disabled={saving}>Cancel</button>
+                <button type="button" className="admin-button admin-button-primary" onClick={saveDraft} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+              </>
+            ) : canEdit && itemId && request ? (
+              <button type="button" className="admin-button" onClick={startEditing} title="Change this recipe right here">✎ Edit</button>
+            ) : null}
             <button type="button" className="admin-button recipe-card-size" onClick={() => setFull((value) => !value)} aria-pressed={full} title={full ? 'Back to the normal size' : 'Fill the screen'}>
               {full ? '⤡ Smaller' : '⤢ Full screen'}
             </button>
-            <button type="button" className="admin-button" onClick={() => window.print()}>
-              Print
-            </button>
-            <button type="button" className="admin-button admin-button-primary" onClick={onClose}>
-              Close
-            </button>
+            {editing ? null : (
+              <>
+                <button type="button" className="admin-button" onClick={() => window.print()}>
+                  Print
+                </button>
+                <button type="button" className="admin-button admin-button-primary" onClick={onClose}>
+                  Close
+                </button>
+              </>
+            )}
           </div>
         </header>
+        {editError ? <p className="account-error recipe-card-error">{editError}</p> : null}
+        {editing ? (
+          <p className="recipe-card-edit-note">Editing {form.versions?.[form.vi || 0]?.label ? `version ${form.versions[form.vi || 0].label}` : 'this recipe'}. Amounts can be fractions like 1/8 or 1 1/2.</p>
+        ) : null}
 
         <section className="recipe-card-section">
           <h3>Ingredients</h3>
-          {ingredients.length ? (
+          {editing ? (
+            <div className="recipe-card-edit-list">
+              {draft.components.map((line, index) => (
+                <div key={index} className="recipe-card-edit-line">
+                  <input type="text" inputMode="decimal" value={line.quantity} onChange={(event) => setLine(index, { quantity: event.target.value })} aria-label="Amount" className="recipe-card-edit-amount" />
+                  {unitSelect(line.unit, (value) => setLine(index, { unit: value }), dimensionOf(line.itemId), 'Unit')}
+                  <select
+                    value={line.itemId}
+                    onChange={(event) => {
+                      const dimension = dimensionOf(event.target.value);
+                      const keep = !dimension || unitById.get(line.unit)?.dimension === dimension;
+                      const used = byId.get(event.target.value);
+                      setLine(index, { itemId: event.target.value, unit: keep ? line.unit : (used?.type === 'product' ? used.yieldUnit : used?.unit) || line.unit });
+                    }}
+                    aria-label="Ingredient or recipe"
+                  >
+                    <option value="">Choose…</option>
+                    {choices.map((item) => (
+                      <option key={item._id} value={item._id}>{item.name}{item.type === 'product' ? ' (recipe)' : ''}</option>
+                    ))}
+                  </select>
+                  <button type="button" className="admin-link-button" onClick={() => move('components', index, -1)} aria-label="Move up" disabled={!index}>↑</button>
+                  <button type="button" className="admin-link-button" onClick={() => move('components', index, 1)} aria-label="Move down" disabled={index === draft.components.length - 1}>↓</button>
+                  <button type="button" className="admin-link-button" onClick={() => setDraft((current) => ({ ...current, components: current.components.filter((_, i) => i !== index) }))} aria-label="Remove this line">✕</button>
+                </div>
+              ))}
+              <button type="button" className="admin-button" onClick={() => setDraft((current) => ({ ...current, components: [...current.components, { itemId: '', quantity: '', unit: 'g' }] }))}>+ Add ingredient</button>
+            </div>
+          ) : ingredients.length ? (
             <ul className="recipe-card-ingredients">
               {ingredients.map((line, index) => {
                 const item = byId.get(line.itemId);
@@ -187,7 +344,20 @@ function RecipeCard({ form, items, onClose, startFull = false, startFactor = 1 }
 
         <section className="recipe-card-section">
           <h3>Instructions</h3>
-          {steps.length ? (
+          {editing ? (
+            <div className="recipe-card-edit-list">
+              {draft.steps.map((step, index) => (
+                <div key={index} className="recipe-card-edit-line recipe-card-edit-step">
+                  <span className="recipe-card-step-number">{index + 1}.</span>
+                  <textarea value={step.text} rows={2} onChange={(event) => setStep(index, event.target.value)} aria-label={`Step ${index + 1}`} />
+                  <button type="button" className="admin-link-button" onClick={() => move('steps', index, -1)} aria-label="Move up" disabled={!index}>↑</button>
+                  <button type="button" className="admin-link-button" onClick={() => move('steps', index, 1)} aria-label="Move down" disabled={index === draft.steps.length - 1}>↓</button>
+                  <button type="button" className="admin-link-button" onClick={() => setDraft((current) => ({ ...current, steps: current.steps.filter((_, i) => i !== index) }))} aria-label="Remove this step">✕</button>
+                </div>
+              ))}
+              <button type="button" className="admin-button" onClick={() => setDraft((current) => ({ ...current, steps: [...current.steps, { text: '', media: [] }] }))}>+ Add step</button>
+            </div>
+          ) : steps.length ? (
             <ol className="recipe-card-steps">
               {steps.map((step, index) => (
                 <li key={index}>
@@ -209,7 +379,12 @@ function RecipeCard({ form, items, onClose, startFull = false, startFactor = 1 }
           )}
         </section>
 
-        {String(form.notes || '').trim() ? (
+        {editing ? (
+          <section className="recipe-card-section">
+            <h3>Notes</h3>
+            <textarea className="recipe-card-edit-notes" rows={3} value={draft.notes} onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))} aria-label="Notes" />
+          </section>
+        ) : String(form.notes || '').trim() ? (
           <section className="recipe-card-section">
             <h3>Notes</h3>
             <p className="recipe-card-notes">{form.notes}</p>

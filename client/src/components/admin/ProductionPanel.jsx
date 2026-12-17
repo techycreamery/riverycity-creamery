@@ -58,7 +58,7 @@ function OnHandInput({ row, onSave }) {
   );
 }
 
-function ProductionPanel({ request, onOpenOrder }) {
+function ProductionPanel({ request, onOpenOrder, canEdit = false }) {
   const [plan, setPlan] = useState(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState({});
@@ -129,7 +129,7 @@ function ProductionPanel({ request, onOpenOrder }) {
 
   return (
     <div className="production-page">
-      {card ? <RecipeCard form={card.form} items={card.items} onClose={closeCard} /> : null}
+      {card ? <RecipeCard form={card.form} items={card.items} onClose={closeCard} canEdit={canEdit} request={request} onSaved={() => load()} /> : null}
       <div className="admin-card">
         <div className="admin-panel-head">
           <div className="info-tip-heading">

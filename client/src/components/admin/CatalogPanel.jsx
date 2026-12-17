@@ -580,7 +580,24 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                 </button>
               </span>
             </div>
-            {showCard && form.type === 'product' ? <RecipeCard form={form} items={items} onClose={() => setShowCard(false)} /> : null}
+            {showCard && form.type === 'product' ? (
+              <RecipeCard
+                form={form}
+                items={items}
+                onClose={() => setShowCard(false)}
+                itemId={selectedId}
+                canEdit={canEdit}
+                request={request}
+                onSaved={(saved) => {
+                  // The card saved this recipe: show the saved version in the editor too.
+                  const vi = form.vi || 0;
+                  load();
+                  startEdit(saved);
+                  setForm((current) => (current && current.versions?.[vi] ? { ...current, vi, ...versionToForm(current.versions[vi]) } : current));
+                  setNote('Saved from the recipe card.');
+                }}
+              />
+            ) : null}
             <div className="admin-field-row">
               <label>
                 Name
