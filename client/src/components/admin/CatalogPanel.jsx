@@ -1,6 +1,7 @@
 import { amountForSave, formatAmount } from './amounts';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MediaManager from './MediaManager';
+import RecipeCard from './RecipeCard';
 import { StockTable, SuppliersView } from './InventoryViews';
 
 const money = (value, digits = 2) =>
@@ -67,6 +68,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [showCard, setShowCard] = useState(false);
   const previewTimer = useRef(null);
 
   const load = useCallback(async () => {
@@ -477,8 +479,16 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
           <form className="admin-form-card" onSubmit={save}>
             <div className="admin-panel-head">
               <h2>{selectedId ? form.name || 'Edit' : `New ${TYPE_LABEL[form.type].toLowerCase()}`}</h2>
-              <span className="admin-pill">{TYPE_LABEL[form.type]}</span>
+              <span className="recipe-head-side">
+                {form.type === 'product' ? (
+                  <button type="button" className="admin-button" onClick={() => setShowCard(true)}>
+                    View recipe
+                  </button>
+                ) : null}
+                <span className="admin-pill">{TYPE_LABEL[form.type]}</span>
+              </span>
             </div>
+            {showCard && form.type === 'product' ? <RecipeCard form={form} items={items} onClose={() => setShowCard(false)} /> : null}
             <div className="admin-field-row">
               <label>
                 Name
