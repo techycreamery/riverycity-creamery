@@ -6371,3 +6371,13 @@ body.size-sheet-open .order-support-launcher {
   body.recipe-card-open .recipe-card { position: absolute; left: 0; top: 0; width: 100%; max-height: none; overflow: visible; box-shadow: none; border: 0; padding: 0; }
   body.recipe-card-open .recipe-card-actions { display: none; }
 }
+.recipe-card-scale { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 0.85rem; }
+.recipe-card-scale > span { font-weight: 600; color: #3e6e8c; margin-right: 2px; }
+.recipe-card-scale button, .recipe-card-scale input {
+  font: inherit; font-weight: 600; color: #073a50; background: #fff;
+  border: 1px solid rgba(7, 58, 80, 0.3); border-radius: 999px; padding: 4px 12px; cursor: pointer;
+}
+.recipe-card-scale input { width: 5.5em; cursor: text; padding: 4px 10px; }
+.recipe-card-scale .is-active { background: #073a50; color: #fff; border-color: #073a50; }
+.recipe-card-scaled { color: #b5562a; }
+@media print { body.recipe-card-open .recipe-card-scale { display: none; } }

@@ -1,11 +1,57 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { parseAmount } from './amounts';
 
 const STAGE = { published: 'Published', testing: 'Testing', archived: 'Archived' };
+const PRESETS = [0.5, 1, 2, 3, 4];
+const FRACTIONS = [[1, 8], [1, 4], [1, 3], [3, 8], [1, 2], [5, 8], [2, 3], [3, 4], [7, 8]];
+// Kitchen units read best as fractions (1 1/2 cups); weights and the like as decimals.
+const SPOON = /^(tsp|teaspoons?|tbsp|tablespoons?|cups?|fl oz|oz|ounces?|lbs?|pounds?|pints?|pt|quarts?|qt|half gallons?|gallons?|each|dozen|eggs?|yolks?|whites?)$/i;
+
+function scaledText(value, unit) {
+  if (!Number.isFinite(value)) return '';
+  if (SPOON.test(String(unit || '').trim())) {
+    const whole = Math.floor(value + 0.02);
+    const rest = value - whole;
+    if (rest < 0.02) return String(whole);
+    const [top, bottom] = FRACTIONS.reduce((best, f) => (Math.abs(rest - f[0] / f[1]) < Math.abs(rest - best[0] / best[1]) ? f : best));
+    if (Math.abs(rest - top / bottom) < 0.04) return `${whole ? `${whole} ` : ''}${top}/${bottom}`;
+  }
+  const digits = value >= 100 ? 0 : value >= 10 ? 1 : 2;
+  return String(Number(value.toFixed(digits)));
+}
+
+// "200 g", "1/8 tsp", "1 1/2 cups" in a step: the number is scaled, the rest kept.
+const STEP_AMOUNT = /(\d+[ -]\d+\/\d+|\d+\/\d+|\d*\.\d+|\d+)(\s?)(kg|g|grams?|mg|ml|mL|l|L|liters?|litres?|tsp|teaspoons?|tbsp|tablespoons?|cups?|fl oz|oz|ounces?|lbs?|pounds?|pints?|pt|quarts?|qt|half gallons?|gallons?|eggs?|yolks?|whites?)\b/g;
+function scaleStep(text, factor) {
+  if (factor === 1) return text;
+  const parts = [];
+  let last = 0;
+  String(text || '').replace(STEP_AMOUNT, (match, number, space, unit, offset) => {
+    const value = parseAmount(number);
+    if (!Number.isFinite(value)) return match;
+    parts.push(text.slice(last, offset), <strong key={offset} className="recipe-card-scaled">{scaledText(value * factor, unit)}{space}{unit}</strong>);
+    last = offset + match.length;
+    return match;
+  });
+  parts.push(String(text || '').slice(last));
+  return parts;
+}
 
 // A recipe laid out like a recipe card: ingredients up top, numbered steps below.
 // Shows the version open in the editor (unsaved changes included) and can be printed.
 function RecipeCard({ form, items, onClose }) {
+  const [factor, setFactor] = useState(1);
+  const [custom, setCustom] = useState('');
+  const scale = (amount, unit) => {
+    const value = parseAmount(amount);
+    return Number.isFinite(value) ? scaledText(value * factor, unit) : amount;
+  };
+  const pickCustom = (text) => {
+    setCustom(text);
+    const value = parseAmount(text);
+    if (Number.isFinite(value) && value > 0) setFactor(value);
+  };
   useEffect(() => {
     document.body.classList.add('recipe-card-open');
     const onKey = (event) => event.key === 'Escape' && onClose();
@@ -30,11 +76,29 @@ function RecipeCard({ form, items, onClose }) {
             <p className="recipe-card-kicker">
               {form.category || 'Recipe'}
               {version ? ` · ${version.label}${version.stage && version.stage !== 'published' ? ` (${STAGE[version.stage] || version.stage})` : ''}` : ''}
+              {factor !== 1 ? ` · Scaled ×${scaledText(factor)}` : ''}
             </p>
             <h2>{form.name || 'Untitled recipe'}</h2>
             <p className="recipe-card-yield">
-              Makes {form.yieldQuantity || 1} {form.yieldUnit || 'each'}
+              Makes {scale(form.yieldQuantity || 1, form.yieldUnit)} {form.yieldUnit || 'each'}
             </p>
+            <div className="recipe-card-scale" role="group" aria-label="Scale the recipe">
+              <span>Scale</span>
+              {PRESETS.map((value) => (
+                <button key={value} type="button" className={factor === value ? 'is-active' : ''} aria-pressed={factor === value} onClick={() => { setFactor(value); setCustom(''); }}>
+                  {value === 0.5 ? '½' : value}×
+                </button>
+              ))}
+              <input
+                type="text"
+                inputMode="decimal"
+                value={custom}
+                onChange={(event) => pickCustom(event.target.value)}
+                placeholder="Other"
+                aria-label="Other multiplier, like 1.5 or 1/3"
+                className={custom && factor !== 1 && !PRESETS.includes(factor) ? 'is-active' : ''}
+              />
+            </div>
           </div>
           <div className="recipe-card-actions">
             <button type="button" className="admin-button" onClick={() => window.print()}>
@@ -54,8 +118,8 @@ function RecipeCard({ form, items, onClose }) {
                 const item = byId.get(line.itemId);
                 return (
                   <li key={`${line.itemId}-${index}`}>
-                    <span className="recipe-card-amount">
-                      {line.quantity} {line.unit}
+                    <span className={`recipe-card-amount${factor !== 1 ? ' recipe-card-scaled' : ''}`}>
+                      {scale(line.quantity, line.unit)} {line.unit}
                     </span>
                     <span>
                       {item?.name || 'Missing item'}
@@ -92,7 +156,7 @@ function RecipeCard({ form, items, onClose }) {
             <ol className="recipe-card-steps">
               {steps.map((step, index) => (
                 <li key={index}>
-                  <p>{step.text}</p>
+                  <p>{scaleStep(step.text, factor)}</p>
                   {(step.media || []).some((entry) => entry.type === 'image') ? (
                     <div className="recipe-card-photos">
                       {step.media
