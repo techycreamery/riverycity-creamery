@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import InfoTip from './InfoTip';
+import RecipeCard, { cardFormFor } from './RecipeCard';
 
 // "2026-12-18T12:00" -> "Fri, Dec 18 · 12 PM", plus how soon that is.
 function when(value) {
@@ -60,6 +61,20 @@ function ProductionPanel({ request, onOpenOrder }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState({});
   const [showCovered, setShowCovered] = useState(false);
+  const [card, setCard] = useState(null);
+
+  // Opens a flavor's recipe card right here, from the saved recipes.
+  const openRecipe = async (recipeId) => {
+    try {
+      const payload = await request('/catalog');
+      const items = payload.items || [];
+      const recipe = items.find((item) => item._id === recipeId);
+      if (recipe) setCard({ form: cardFormFor(recipe), items });
+    } catch (loadError) {
+      setError(loadError.message);
+    }
+  };
+  const closeCard = useCallback(() => setCard(null), []);
 
   const load = useCallback(async () => {
     try {
@@ -112,6 +127,7 @@ function ProductionPanel({ request, onOpenOrder }) {
 
   return (
     <div className="production-page">
+      {card ? <RecipeCard form={card.form} items={card.items} onClose={closeCard} /> : null}
       <div className="admin-card">
         <div className="admin-panel-head">
           <div className="info-tip-heading">
@@ -217,7 +233,13 @@ function ProductionPanel({ request, onOpenOrder }) {
                 {plan.batches.map((entry) => (
                   <tr key={entry.flavor}>
                     <td>
-                      <strong>{entry.flavor}</strong>
+                      {entry.recipeId ? (
+                        <button type="button" className="admin-link-button production-recipe-link" onClick={() => openRecipe(entry.recipeId)} title={`View the ${entry.flavor} recipe`}>
+                          {entry.flavor}
+                        </button>
+                      ) : (
+                        <strong>{entry.flavor}</strong>
+                      )}
                     </td>
                     <td>{entry.sizes}</td>
                     <td className="num">{entry.halfGallons}</td>

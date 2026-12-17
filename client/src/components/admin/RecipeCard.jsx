@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { parseAmount } from './amounts';
+import { parseAmount, formatAmount } from './amounts';
 
 const STAGE = { published: 'Published', testing: 'Testing', archived: 'Archived' };
 const PRESETS = [0.5, 1, 2, 3, 4];
@@ -40,8 +40,27 @@ function scaleStep(text, factor) {
 
 // A recipe laid out like a recipe card: ingredients up top, numbered steps below.
 // Shows the version open in the editor (unsaved changes included) and can be printed.
+// A saved recipe, shaped like the editor's form, showing its published version.
+export function cardFormFor(item) {
+  const versions = item.versions?.length ? item.versions : [{ id: '', label: 'Version 1', stage: 'published', ...item }];
+  const vi = Math.max(0, versions.findIndex((version) => version.id && version.id === item.publishedVersionId));
+  const version = versions[vi];
+  return {
+    ...item,
+    versions,
+    vi,
+    yieldQuantity: formatAmount(version.yieldQuantity ?? 1, version.yieldUnit || 'each'),
+    yieldUnit: version.yieldUnit || 'each',
+    components: (version.components || []).map((line) => ({ ...line, quantity: formatAmount(line.quantity, line.unit) })),
+    equipment: version.equipment || [],
+    steps: version.steps || [],
+    notes: version.notes || ''
+  };
+}
+
 function RecipeCard({ form, items, onClose }) {
   const [factor, setFactor] = useState(1);
+  const [full, setFull] = useState(false);
   const [custom, setCustom] = useState('');
   const scale = (amount, unit) => {
     const value = parseAmount(amount);
@@ -70,7 +89,7 @@ function RecipeCard({ form, items, onClose }) {
 
   return createPortal(
     <div className="admin-dialog-backdrop recipe-card-backdrop" role="presentation" onClick={onClose}>
-      <article className="recipe-card" role="dialog" aria-modal="true" aria-label={`${form.name} recipe`} onClick={(event) => event.stopPropagation()}>
+      <article className={`recipe-card${full ? ' is-full' : ''}`} role="dialog" aria-modal="true" aria-label={`${form.name} recipe`} onClick={(event) => event.stopPropagation()}>
         <header className="recipe-card-head">
           <div>
             <p className="recipe-card-kicker">
@@ -101,6 +120,9 @@ function RecipeCard({ form, items, onClose }) {
             </div>
           </div>
           <div className="recipe-card-actions">
+            <button type="button" className="admin-button recipe-card-size" onClick={() => setFull((value) => !value)} aria-pressed={full} title={full ? 'Back to the normal size' : 'Fill the screen'}>
+              {full ? '⤡ Smaller' : '⤢ Full screen'}
+            </button>
             <button type="button" className="admin-button" onClick={() => window.print()}>
               Print
             </button>
