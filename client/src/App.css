@@ -6381,3 +6381,13 @@ body.size-sheet-open .order-support-launcher {
 .recipe-card-scale .is-active { background: #073a50; color: #fff; border-color: #073a50; }
 .recipe-card-scaled { color: #b5562a; }
 @media print { body.recipe-card-open .recipe-card-scale { display: none; } }
+.sellable-search-row { display: flex; gap: 8px; align-items: center; }
+.sellable-search-row .admin-search { flex: 1; min-width: 0; }
+.sellable-search-row select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; color: #073a50; }
+.sellable-ordered { font-weight: 700; color: #073a50; }
+.sellable-ordered.is-zero { font-weight: 500; color: #7a8f9b; }
+.sellable-ordered-summary { margin: -4px 0 4px; }
+.sellable-orphans { border: 1px dashed rgba(181, 86, 42, 0.5); background: #fdf4ec; border-radius: 12px; padding: 8px 12px; font-size: 0.9rem; }
+.sellable-orphans summary { cursor: pointer; font-weight: 600; color: #8a4a22; }
+.sellable-orphans p { margin: 6px 0; }
+.sellable-orphans ul { margin: 4px 0 2px; padding-left: 18px; columns: 2; }

@@ -1093,6 +1093,7 @@ router.delete('/tasks/:id', anyone, handle(async (req, res) => {
 }));
 
 // ---- Products and ingredients ----
+const { orderedCounts } = require('../lib/orderedCounts');
 const catalog = require('../lib/catalog');
 const catalogItems = store.collection('catalog_items');
 
@@ -1118,9 +1119,11 @@ function catalogFail(error) {
 }
 
 router.get('/catalog', anyone, handle(async (req, res) => {
-  const items = await catalogItems.list();
+  const [items, allOrders] = await Promise.all([catalogItems.list(), orders.list()]);
   items.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
-  res.json({ items: catalog.describe(items), units: catalog.UNITS, dimensions: catalog.DIMENSION_LABELS });
+  const { counts, unmatched } = orderedCounts(items.filter((item) => item.type === 'sellable'), allOrders);
+  const described = catalog.describe(items).map((item) => (counts.has(item._id) ? { ...item, ...counts.get(item._id) } : item));
+  res.json({ items: described, units: catalog.UNITS, dimensions: catalog.DIMENSION_LABELS, orderedWithoutProduct: unmatched });
 }));
 
 // Works out a draft's cost without saving it, for the live total in the form.

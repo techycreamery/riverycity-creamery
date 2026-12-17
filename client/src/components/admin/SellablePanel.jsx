@@ -40,12 +40,15 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [sortBy, setSortBy] = useState('name');
+  const [orphans, setOrphans] = useState([]);
   const previewTimer = useRef(null);
 
   const load = useCallback(async () => {
     try {
       const payload = await request('/catalog');
       setItems(payload.items || []);
+      setOrphans(payload.orderedWithoutProduct || []);
       setUnits(payload.units || []);
       setDimensions(payload.dimensions || {});
       const supplierPayload = await request('/suppliers');
@@ -71,6 +74,12 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
     const query = search.trim().toLowerCase();
     return !query || [item.name, item.category, item.sku, item.supplier].join(' ').toLowerCase().includes(query);
   });
+  if (sortBy === 'ordered') visible.sort((a, b) => (b.ordered || 0) - (a.ordered || 0) || a.name.localeCompare(b.name));
+  const sizeBreakdown = (item) =>
+    Object.entries(item.orderedBySize || {})
+      .sort(([a], [b]) => ['Pint', 'Quart', 'Half Gallon'].indexOf(a) - ['Pint', 'Quart', 'Half Gallon'].indexOf(b))
+      .map(([size, count]) => `${count} ${size.toLowerCase()}${count === 1 ? '' : 's'}`)
+      .join(', ');
 
   const startNew = (kind) => {
     setSelectedId('');
@@ -188,13 +197,34 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
             ))}
           </div>
         )}
-        <input className="admin-search" type="search" placeholder="Search name, category, SKU or supplier" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <div className="sellable-search-row">
+          <input className="admin-search" type="search" placeholder="Search name, category, SKU or supplier" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <select value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort products">
+            <option value="name">Name A–Z</option>
+            <option value="ordered">Most ordered</option>
+          </select>
+        </div>
         {!visible.length && !search ? (
           <p className="admin-muted">
             {merchMode
               ? 'No merchandise yet. Add T-shirts, stickers, mugs and anything else you sell that isn’t food.'
               : 'Nothing here yet. Add what you sell: pints and cakes (built from your recipes), drinks, merchandise and anything else.'}
           </p>
+        ) : null}
+        {!merchMode && orphans.length ? (
+          <details className="sellable-orphans">
+            <summary>
+              {orphans.reduce((sum, entry) => sum + entry.ordered, 0)} ordered item{orphans.reduce((sum, entry) => sum + entry.ordered, 0) === 1 ? '' : 's'} have no product here
+            </summary>
+            <p className="admin-muted">Add a product named after the flavor (for example &ldquo;{orphans[0].name} Pint&rdquo;) to count these.</p>
+            <ul>
+              {orphans.map((entry) => (
+                <li key={entry.name}>
+                  {entry.name}: <strong>{entry.ordered}</strong>
+                </li>
+              ))}
+            </ul>
+          </details>
         ) : null}
         <div className="admin-rows">
           {visible.map((item) => {
@@ -215,6 +245,9 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
                   </span>
                 </span>
                 <span className="admin-row-side">
+                  <span className={`sellable-ordered${item.ordered ? '' : ' is-zero'}`} title={sizeBreakdown(item) || undefined}>
+                    {item.ordered || 0} ordered
+                  </span>
                   <span>{item.price != null ? `Sells ${money(item.price)}` : 'No price yet'}</span>
                   {item.costError ? (
                     <span className="admin-muted">{item.costError === 'No cost yet' ? 'No cost yet' : 'Cost incomplete'}</span>
@@ -256,6 +289,14 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
               <h2>{selectedId ? form.name || 'Edit' : `New ${merchMode ? 'merchandise' : 'product'}`}</h2>
               <span className="admin-pill">{KIND_LABEL[form.kind]}</span>
             </div>
+            {selected ? (
+              <p className="sellable-ordered-summary">
+                <strong>{selected.ordered || 0}</strong> ordered
+                {selected.orderCount ? ` across ${selected.orderCount} order${selected.orderCount === 1 ? '' : 's'}` : ''}
+                {sizeBreakdown(selected) ? ` (${sizeBreakdown(selected)})` : ''}
+                <span className="admin-muted"> · cancelled orders not counted</span>
+              </p>
+            ) : null}
             <div className="admin-field-row">
               <label>
                 Name
