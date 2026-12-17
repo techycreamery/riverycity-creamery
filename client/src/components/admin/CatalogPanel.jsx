@@ -425,7 +425,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
           <div className="catalog-filter-row">
             <input className="admin-search" type="search" placeholder="Search name, category or supplier" value={search} onChange={(event) => setSearch(event.target.value)} />
             <select value={usedFilter} onChange={(event) => setUsedFilter(event.target.value)} aria-label="Filter by where it's used" className={usedFilter !== 'all' ? 'is-active' : ''}>
-              <option value="all">Used anywhere or not</option>
+              <option value="all">All</option>
               <option value="products">Used in products</option>
               <option value="recipes">Used in other recipes</option>
               <option value="unused">Not used anywhere</option>
