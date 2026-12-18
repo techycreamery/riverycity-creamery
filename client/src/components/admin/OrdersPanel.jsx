@@ -477,7 +477,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
               <h3>Payment</h3>
               <p>
                 {selected.paymentStatus === 'paid' || (selected.amountDue === 0 && selected.amountPaid > 0)
-                  ? `Paid ${currency(selected.amountPaid || selected.total)}${selected.paidAt ? ` on ${shortDate(selected.paidAt)}` : ''}`
+                  ? `Paid ${currency(selected.amountPaid || selected.total)}${selected.paidAt ? ` on ${shortDate(selected.paidAt)}` : ''}${selected.paymentWallet ? ` with ${selected.paymentWallet}` : ''}`
                   : `${currency(selected.amountDue)} due${selected.paymentToken ? ' · payment link created' : ''}`}
                 {selected.refundedAmount > 0 ? ` · ${currency(selected.refundedAmount)} refunded` : ''}
               </p>

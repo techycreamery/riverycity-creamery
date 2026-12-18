@@ -18,6 +18,7 @@ router.post('/', async (req, res) => {
       ? await new Order(orderData).save()
       : inMemoryOrders.createOrder(orderData);
 
+    await require('../lib/orders').keepCustomerAccount(saved);
     await require('../lib/automation').fire('order.created', { order: saved.toObject ? saved.toObject() : saved });
     res.status(201).json(saved);
   } catch (err) {
@@ -56,6 +57,7 @@ router.post('/party', async (req, res) => {
       : inMemoryOrders.createOrder(record);
 
     partyOrderLog.append(saved);
+    await require('../lib/orders').keepCustomerAccount(saved);
     await require('../lib/automation').fire('order.created', { order: saved });
     return res.status(201).json(saved);
   } catch (err) {

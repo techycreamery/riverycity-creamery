@@ -47,15 +47,20 @@ async function update(id, changes) {
   return plain(inMemoryOrders.updateOrder(id, changes));
 }
 
-async function create(data) {
-  const order = useMongo() ? plain(await new Order(data).save()) : plain(inMemoryOrders.createOrder(data));
-  // Every customer gets an account behind the scenes, so they can sign in by email
-  // link later and see or change their orders.
+// Every customer gets an account behind the scenes, so they can sign in with a
+// link later and see or change their orders. Routes that save an order themselves
+// (website checkout, party night) call this too.
+async function keepCustomerAccount(order) {
   try {
-    await require('./customers').ensureForOrder(order);
+    await require('./customers').ensureForOrder(plain(order));
   } catch (error) {
     console.error('Could not keep a customer account for this order:', error.message);
   }
+}
+
+async function create(data) {
+  const order = useMongo() ? plain(await new Order(data).save()) : plain(inMemoryOrders.createOrder(data));
+  await keepCustomerAccount(order);
   return order;
 }
 
@@ -87,4 +92,4 @@ async function setStatus(id, status, by) {
 
 const reference = (order) => String(order._id).slice(-6).toUpperCase();
 
-module.exports = { create, STATUSES, STATUS_LABELS, OPEN_STATUSES, list, get, findOne, update, updateWithHistory, setStatus, reference };
+module.exports = { create, keepCustomerAccount, STATUSES, STATUS_LABELS, OPEN_STATUSES, list, get, findOne, update, updateWithHistory, setStatus, reference };

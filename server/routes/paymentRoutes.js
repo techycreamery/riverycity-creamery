@@ -153,6 +153,8 @@ router.post('/confirm-order', async (req, res) => {
       ? paymentIntent.latest_charge
       : null;
     const cardDetails = charge?.payment_method_details?.card || {};
+    // Apple Pay and Google Pay are cards to Stripe; the wallet says which.
+    const WALLETS = { apple_pay: 'Apple Pay', google_pay: 'Google Pay', link: 'Link' };
 
     const saved = mongoose.connection.readyState === 1
       ? await new Order({
@@ -166,7 +168,8 @@ router.post('/confirm-order', async (req, res) => {
           status: paymentIntent.status === 'succeeded' ? 'Paid' : 'Pending',
           amountPaid: paidAmount,
           paymentMethodBrand: cardDetails.brand,
-          paymentMethodLast4: cardDetails.last4
+          paymentMethodLast4: cardDetails.last4,
+          paymentWallet: WALLETS[cardDetails.wallet?.type] || undefined
         }).save()
       : inMemoryOrders.createOrder({
           ...orderData,
@@ -179,9 +182,12 @@ router.post('/confirm-order', async (req, res) => {
           status: paymentIntent.status === 'succeeded' ? 'Paid' : 'Pending',
           amountPaid: paidAmount,
           paymentMethodBrand: cardDetails.brand,
-          paymentMethodLast4: cardDetails.last4
+          paymentMethodLast4: cardDetails.last4,
+          paymentWallet: WALLETS[cardDetails.wallet?.type] || undefined
         });
 
+    // Before the confirmation goes out, so its "Manage your order" link works.
+    await require('../lib/orders').keepCustomerAccount(saved);
     await require('../lib/automation').fire('order.created', { order: saved.toObject ? saved.toObject() : saved });
 
     if (orderData.discountCode) {
@@ -227,6 +233,7 @@ router.post('/free-order', async (req, res) => {
     const saved = mongoose.connection.readyState === 1 ? await new Order(data).save() : inMemoryOrders.createOrder(data);
     const plain = saved.toObject ? saved.toObject() : saved;
 
+    await require('../lib/orders').keepCustomerAccount(plain);
     await require('../lib/automation').fire('order.created', { order: plain });
     if (orderData.discountCode) {
       await recordUse(orderData.discountCode).catch((error) => console.error('Could not record discount use:', error.message));

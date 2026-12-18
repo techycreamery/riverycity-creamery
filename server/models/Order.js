@@ -94,6 +94,8 @@ const orderSchema = new mongoose.Schema({
     type: Number,
     min: 0
   },
+  // 'Apple Pay' or 'Google Pay' when the card came from a phone wallet.
+  paymentWallet: { type: String, trim: true },
   paymentMethodBrand: {
     type: String,
     trim: true

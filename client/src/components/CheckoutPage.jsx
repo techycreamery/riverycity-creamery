@@ -338,6 +338,13 @@ function CheckoutForm({
             ) : null}
             <div className="stripe-payment-shell">
               <PaymentElement
+                options={{
+                  // Apple Pay (Safari on iPhone, iPad, Mac) and Google Pay (Chrome)
+                  // show up when the device has them set up and the site's domain
+                  // is registered with Stripe.
+                  wallets: { applePay: 'auto', googlePay: 'auto' },
+                  layout: { type: 'tabs', defaultCollapsed: false }
+                }}
                 onReady={() => {
                   setPaymentElementReady(true);
                   setPaymentElementError('');
