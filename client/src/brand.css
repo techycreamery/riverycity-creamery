@@ -858,3 +858,112 @@ body {
   .cake-shape-overlay-button,
   .sandwich-overlay-button { transition: none; }
 }
+
+/* ---------- Desktop order cards: the soft phone look ----------
+   Scoop on a warm beige tile with rounded corners and a navy "+ Add" pill.
+   The styled photo still fades in on hover, with the size choices. */
+@media (min-width: 721px) {
+  .flavor-showcase-grid .flavor-showcase-image-frame {
+    border-radius: 14px;
+    isolation: isolate;
+    box-shadow: 0 1px 0 rgba(7, 58, 80, 0.06), 0 10px 24px -14px rgba(7, 58, 80, 0.35);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .flavor-showcase-grid .flavor-showcase-card:hover .flavor-showcase-image-frame,
+  .flavor-showcase-grid .flavor-showcase-card:focus-within .flavor-showcase-image-frame {
+    transform: translateY(-3px);
+    box-shadow: 0 1px 0 rgba(7, 58, 80, 0.06), 0 18px 30px -16px rgba(7, 58, 80, 0.45);
+  }
+
+  .flavor-showcase-grid .take-home-image-frame:has(.flavor-showcase-image-phone) {
+    background: linear-gradient(180deg, #f6f1ea 0%, #ece4d8 100%);
+  }
+
+  .flavor-showcase-grid .take-home-image-frame:has(.flavor-showcase-image-phone) .flavor-showcase-image-default {
+    display: none;
+  }
+
+  .flavor-showcase-grid .take-home-image-frame .flavor-showcase-image-phone {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 12% 12% 22%;
+    box-sizing: border-box;
+    filter: drop-shadow(0 12px 14px rgba(12, 41, 64, 0.2));
+    transition: opacity 180ms ease;
+  }
+
+  .flavor-showcase-grid .flavor-showcase-card:hover .flavor-showcase-image-phone,
+  .flavor-showcase-grid .flavor-showcase-card:focus-within .flavor-showcase-image-phone {
+    opacity: 0;
+  }
+
+  /* Hover: the photo fills the tile behind the size choices. */
+  .flavor-showcase-grid .take-home-image-frame:has(.flavor-showcase-image-phone) .flavor-showcase-image-hover {
+    object-fit: cover;
+  }
+
+  /* Add / Build: a navy pill, centred at the bottom of the tile. */
+  .flavor-showcase-grid .flavor-image-add-hint,
+  .flavor-showcase-grid .flavor-image-add-button {
+    left: 50%;
+    right: auto;
+    bottom: 14px;
+    transform: translateX(-50%);
+    min-width: 0;
+    padding: 8px 22px;
+    border-radius: 999px;
+    background: var(--sb-navy);
+    color: var(--sb-cream);
+    font-size: 0.82rem;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+    box-shadow: 0 6px 14px -4px rgba(7, 58, 80, 0.45);
+  }
+
+  .flavor-showcase-grid .flavor-image-add-hint::before {
+    content: "+ ";
+  }
+
+  .flavor-showcase-grid .flavor-image-add-button:hover,
+  .flavor-showcase-grid .flavor-image-add-button:focus-visible {
+    background: var(--sb-raspberry);
+  }
+
+  /* Size choices sit inside the rounded tile. */
+  .flavor-showcase-grid .take-home-selector-panel,
+  .flavor-showcase-grid .cake-shape-overlay-buttons {
+    border-radius: 0 0 14px 14px;
+  }
+
+  .flavor-showcase-grid .sandwich-overlay-buttons {
+    border-radius: 14px;
+  }
+}
+
+/* A soft backdrop behind the product grid: warm wash, faint dots. */
+@media (min-width: 721px) {
+  .order-catalog-block .catalog-group {
+    background:
+      radial-gradient(rgba(7, 58, 80, 0.07) 1px, transparent 1.4px) 0 0 / 22px 22px,
+      linear-gradient(180deg, #fffdf9 0%, var(--sb-cream) 100%);
+    border: 1.5px solid rgba(7, 58, 80, 0.12);
+    box-shadow: 0 24px 60px -30px rgba(16, 32, 48, 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flavor-showcase-grid .flavor-showcase-image-frame { transition: none; }
+  .flavor-showcase-grid .flavor-showcase-card:hover .flavor-showcase-image-frame,
+  .flavor-showcase-grid .flavor-showcase-card:focus-within .flavor-showcase-image-frame { transform: none; }
+}
+
+@media (min-width: 721px) {
+  .flavor-showcase-grid .flavor-showcase-image-frame:has(.sandwich-overlay-buttons) .flavor-image-add-button::before {
+    content: "+ ";
+  }
+}
