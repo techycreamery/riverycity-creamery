@@ -75,6 +75,7 @@ h3 {
 .flavor-filter-button,
 .flavor-filter-pill,
 .flavor-image-add-button,
+.flavor-image-add-hint,
 .flavor-phone-add,
 .cart-total-bar-button,
 .out-of-stock-badge,
@@ -783,4 +784,77 @@ body {
 .cake-builder-drawer .cake-builder-drawer-body {
   padding-right: 8px;
   padding-bottom: 6px;
+}
+
+/* ---------- Hover choices on order cards ----------
+   Pint / Quart / Half Gallon, Round / Sheet cake, and the sandwich and waffle
+   cone flavor grids: cream panel with a navy line, names in the serif,
+   prices in mono, blush on hover. */
+.take-home-selector-panel,
+.cake-shape-overlay-buttons {
+  background: var(--sb-cream);
+  border-top: 2px solid var(--sb-navy);
+}
+
+.sandwich-overlay-buttons {
+  background: var(--sb-cream);
+  border: 2px solid var(--sb-navy);
+}
+
+.take-home-image-size-button,
+.cake-shape-overlay-button,
+.sandwich-overlay-button {
+  background: transparent;
+  color: var(--sb-navy);
+  transition: background-color 0.12s ease;
+}
+
+.take-home-image-size-button,
+.cake-shape-overlay-button {
+  border-right: 1.5px dashed rgba(7, 58, 80, 0.3);
+}
+
+.sandwich-overlay-button {
+  border-bottom: 1.5px dashed rgba(7, 58, 80, 0.3);
+}
+
+.sandwich-overlay-button:nth-child(odd) {
+  border-right: 1.5px dashed rgba(7, 58, 80, 0.3);
+}
+
+.take-home-image-size-button:last-child,
+.cake-shape-overlay-button:last-child {
+  border-right: none;
+}
+
+.take-home-image-size-button:hover,
+.take-home-image-size-button:focus-visible,
+.cake-shape-overlay-button:hover,
+.cake-shape-overlay-button:focus-visible,
+.cake-shape-overlay-button-active,
+.sandwich-overlay-button:hover,
+.sandwich-overlay-button:focus-visible {
+  background: var(--sb-blush);
+}
+
+.take-home-image-size-name,
+.cake-shape-overlay-button span,
+.sandwich-overlay-button span {
+  font-family: var(--sb-serif);
+  font-weight: 700;
+  color: var(--sb-navy);
+}
+
+.take-home-image-size-price,
+.sandwich-overlay-button small {
+  font-family: var(--sb-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  color: var(--sb-steel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .take-home-image-size-button,
+  .cake-shape-overlay-button,
+  .sandwich-overlay-button { transition: none; }
 }
