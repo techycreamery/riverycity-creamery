@@ -12,8 +12,8 @@ const RESET_HOURS = 48;
 
 function publicCustomer(customer) {
   if (!customer) return null;
-  const { passwordHash, resetTokenHash, ...rest } = customer;
-  return { ...rest, hasAccount: Boolean(passwordHash || customer.googleId), signsInWithGoogle: Boolean(customer.googleId), active: customer.active !== false };
+  const { passwordHash, resetTokenHash, photoId, ...rest } = customer;
+  return { ...rest, photoUrl: photoId ? `/api/account/photos/${photoId}` : '', hasAccount: Boolean(passwordHash || customer.googleId), signsInWithGoogle: Boolean(customer.googleId), active: customer.active !== false };
 }
 
 function sessionFor(customer) {

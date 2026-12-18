@@ -12,6 +12,7 @@ const { phoneNumber } = require('../lib/communicationSecurity');
 const customerCredit = require('../lib/customerCredit');
 const storeCredit = require('../lib/storeCredit');
 const discounts = require('../lib/discounts');
+const customerPhotos = require('../lib/customerPhotos');
 const { buildWindows, buildPickupTimes, resolveDeliveryWindow } = require('./deliveryWindowsRoutes');
 
 // Pages customers reach from links: paying for an order, choosing a pickup or
@@ -187,6 +188,33 @@ router.get('/account/me', handle(async (req, res) => {
     discountCodes: await accountCodes(customer)
   });
 }));
+
+// Profile photo: the browser sends it already shrunk to a small square.
+router.post(
+  '/account/photo',
+  express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: `${customerPhotos.MAX_BYTES + 1024}b` }),
+  handle(async (req, res) => {
+    const customer = await requireCustomer(req);
+    const updated = await customerPhotos.save(customer, req.body, req.headers['content-type']);
+    res.json({ customer: customers.publicCustomer(updated) });
+  })
+);
+
+router.delete('/account/photo', handle(async (req, res) => {
+  const customer = await requireCustomer(req);
+  res.json({ customer: customers.publicCustomer(await customerPhotos.remove(customer)) });
+}));
+
+router.get('/account/photos/:id', async (req, res) => {
+  try {
+    const photo = await customerPhotos.get(req.params.id);
+    if (!photo) return res.status(404).end();
+    res.set({ 'Content-Type': photo.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+    return res.send(photo.buffer);
+  } catch {
+    return res.status(500).end();
+  }
+});
 
 // Their store credit: the balance and the latest changes to it.
 async function accountCredit(customer) {

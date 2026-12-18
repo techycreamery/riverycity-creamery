@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Footer from './Footer';
 import SiteHeader from './SiteHeader';
 import CommunicationPreferences from './CommunicationPreferences';
-import { accountRequest, clearCustomerSession, readCustomerSession } from './customerSession';
+import { accountRequest, clearCustomerSession, readCustomerSession, saveCustomerSession } from './customerSession';
 import { readOrderEdit, startOrderEdit } from './orderEdit';
 
 function currency(value) {
@@ -13,6 +13,36 @@ const describeLine = (item) => {
   const what = [item.flavor, item.size].filter(Boolean).join(' ');
   return `${item.quantity} x ${item.productId === 'take-home' ? what : what ? `${item.name} (${what})` : item.name}`;
 };
+
+// Shrink a photo to a 400px square (cropped from the middle) as a JPEG, so uploads
+// are small and every profile photo is the same shape.
+async function squarePhoto(file, size = 400) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("That photo couldn't be opened. Try a JPG or PNG."));
+      img.src = url;
+    });
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#faf6ee';
+    context.fillRect(0, 0, size, size);
+    context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+    return await new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("That photo couldn't be prepared."))), 'image/jpeg', 0.85));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function initialsOf(person) {
+  const letters = `${(person.firstName || '').trim()[0] || ''}${(person.lastName || '').trim()[0] || ''}`;
+  return letters.toUpperCase() || (person.email || '?')[0].toUpperCase();
+}
 
 const shortDate = (value) => {
   const date = new Date(value);
@@ -31,6 +61,8 @@ function AccountPage({ openCart, cartCount = 0 }) {
   const [loadError, setLoadError] = useState('');
   const [credit, setCredit] = useState(null);
   const [codes, setCodes] = useState([]);
+  const [photoState, setPhotoState] = useState({ busy: false, error: '' });
+  const photoInput = useRef(null);
 
   useEffect(() => {
     if (!session?.token) {
@@ -66,6 +98,45 @@ function AccountPage({ openCart, cartCount = 0 }) {
     if (openCart) openCart();
   };
 
+  // Keep the saved login's copy of the customer in step (name, photo).
+  const showCustomer = (next) => {
+    setCustomer(next);
+    const saved = readCustomerSession();
+    if (saved?.token) saveCustomerSession({ ...saved, customer: next });
+  };
+
+  const uploadPhoto = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setPhotoState({ busy: true, error: '' });
+    try {
+      const photo = await squarePhoto(file);
+      const response = await fetch('/api/account/photo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/jpeg', Authorization: `Bearer ${session.token}` },
+        body: photo
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "We couldn't save that photo. Please try again.");
+      showCustomer(payload.customer);
+      setPhotoState({ busy: false, error: '' });
+    } catch (error) {
+      setPhotoState({ busy: false, error: error.message });
+    }
+  };
+
+  const removePhoto = async () => {
+    setPhotoState({ busy: true, error: '' });
+    try {
+      const payload = await accountRequest('/photo', { method: 'DELETE', token: session.token });
+      showCustomer(payload.customer);
+      setPhotoState({ busy: false, error: '' });
+    } catch (error) {
+      setPhotoState({ busy: false, error: error.message });
+    }
+  };
+
   const currentUser = customer;
   const account = null;
 
@@ -84,12 +155,31 @@ function AccountPage({ openCart, cartCount = 0 }) {
             secondaryAction={{ label: 'Logout', onClick: logout }}
           />
 
-          <div className="account-page-copy">
-            <span className="eyebrow">Customer Account</span>
-            <h1>
-              {`${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || 'Your account'}
-            </h1>
-            <p>{currentUser.email || currentUser.verifiedPhone || currentUser.phone}</p>
+          <div className="account-page-copy account-profile">
+            <div className="account-photo">
+              {currentUser.photoUrl ? (
+                <img src={currentUser.photoUrl} alt="Your profile photo" />
+              ) : (
+                <span aria-hidden="true">{initialsOf(currentUser)}</span>
+              )}
+            </div>
+            <div className="account-profile-text">
+              <span className="eyebrow">Customer Account</span>
+              <h1>
+                {`${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || 'Your account'}
+              </h1>
+              <p>{currentUser.email || currentUser.verifiedPhone || currentUser.phone}</p>
+              <div className="account-photo-actions">
+                <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden onChange={uploadPhoto} />
+                <button type="button" className="button button-secondary" disabled={photoState.busy} onClick={() => photoInput.current?.click()}>
+                  {photoState.busy ? 'Saving...' : currentUser.photoUrl ? 'Change photo' : 'Add a photo'}
+                </button>
+                {currentUser.photoUrl && !photoState.busy ? (
+                  <button type="button" className="account-photo-remove" onClick={removePhoto}>Remove</button>
+                ) : null}
+              </div>
+              {photoState.error ? <p className="account-error" role="alert">{photoState.error}</p> : null}
+            </div>
           </div>
 
           <div className="account-dashboard">
