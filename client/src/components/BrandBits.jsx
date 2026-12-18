@@ -17,7 +17,7 @@ export function MarkLast({ text, tone }) {
 }
 
 // The riveted navy band from the container wraps, with scrolling text.
-export function RivetBand({ items = ['Steel Barrel Creamery', 'Small-batch ice cream', 'Scooping happiness.'] }) {
+export function RivetBand({ items = ['Steel Barrel Creamery', 'Small-batch ice cream', 'Scooping happiness'] }) {
   const line = (copy) => items.map((item) => (
     <span key={`${copy}-${item}`}>
       {item}
