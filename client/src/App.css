@@ -6854,3 +6854,37 @@ body.size-sheet-open .order-support-launcher {
     font-size: 2rem;
   }
 }
+
+/* Phones: drawers and sheets fit the part of the screen the browser actually shows.
+   100vh includes the area behind a bottom address bar (newer iPhones and Android);
+   100dvh doesn't, so the Checkout button stays above it. */
+.cart-drawer,
+.cake-builder-drawer {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.size-sheet {
+  max-height: 88vh;
+  max-height: 88dvh;
+}
+
+@media (max-width: 900px) {
+  .mobile-nav-panel {
+    height: calc(100vh - 60px);
+    height: calc(100dvh - 60px);
+  }
+}
+
+@media (max-width: 720px) {
+  .cart-drawer,
+  .cake-builder-drawer {
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+}
+
+/* The size choices sheet sits in the page, under the cart bar: hide the bar while
+   it's open so the last size (Half Gallon) isn't covered. */
+body.size-sheet-open .cart-total-bar {
+  display: none;
+}
