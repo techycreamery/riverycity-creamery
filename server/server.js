@@ -64,6 +64,11 @@ if (!process.env.MONGODB_URI) {
       require('./lib/orderLookup').backfillOrderReferences()
         .then((count) => { if (count) console.log(`Added references to ${count} existing orders.`); })
         .catch(() => console.error('Order reference backfill failed; lookups by reference may miss older orders.'));
+      // Everyone who has ordered gets an account behind the scenes (safe to repeat).
+      require('./lib/orders').list()
+        .then((list) => require('./lib/customers').syncFromOrders(list))
+        .then((count) => { if (count) console.log(`Made accounts for ${count} customers from their orders.`); })
+        .catch((error) => console.error('Customer account backfill failed:', error.message));
     })
     .catch(err => console.error('MongoDB connection failed:', err));
 }

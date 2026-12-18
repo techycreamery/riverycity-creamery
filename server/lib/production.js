@@ -44,7 +44,7 @@ function lineFor(item) {
 
 // Paid in full: nothing left to collect.
 const cents = (value) => Math.round(Number(value || 0) * 100);
-const amountDue = (order) => (order.paymentStatus === 'paid' ? 0 : Math.max(0, cents(order.total) - cents(order.amountPaid)) / 100);
+const amountDue = (order) => require('./orderPayments').amountDueCents(order) / 100;
 
 const customerName = (order) => order.customer?.fullName || [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' ') || 'Customer';
 

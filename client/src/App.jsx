@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { readOrderEdit } from './components/orderEdit';
 import './App.css';
 import './brand.css';
 import HomePage from './components/HomePage';
@@ -25,6 +26,9 @@ const CommunicationPreferences = lazy(() => import('./components/CommunicationPr
 const LoginPage = lazy(() => import('./components/LoginPage'));
 const SignupPage = lazy(() => import('./components/SignupPage'));
 const AccountPage = lazy(() => import('./components/AccountPage'));
+const OrderEditPage = lazy(() => import('./components/OrderEditPage'));
+const AccountSignInPage = lazy(() => import('./components/AccountSignInPage'));
+const AccountLinkPage = lazy(() => import('./components/AccountLinkPage'));
 const ResetPasswordPage = lazy(() => import('./components/ResetPasswordPage'));
 const AdminLoginPage = lazy(() => import('./components/AdminLoginPage'));
 const AdminDashboardPage = lazy(() => import('./components/AdminDashboardPage'));
@@ -283,7 +287,8 @@ function App() {
   if (pathname === '/order') {
     page = <OrderPage {...sharedPageProps} />;
   } else if (pathname === '/checkout') {
-    page = <CheckoutPage onOrderComplete={showOrderComplete} />;
+    // While a placed order is being changed, the cart's items belong to that order.
+    page = readOrderEdit() ? <OrderEditPage {...sharedPageProps} /> : <CheckoutPage onOrderComplete={showOrderComplete} />;
   } else if (pathname === '/communication-preferences') {
     page = <main className="account-hero"><div className="section"><CommunicationPreferences standalone /></div></main>;
   } else if (pathname === '/live-orders') {
@@ -308,6 +313,12 @@ function App() {
     page = <SignupPage {...sharedPageProps} />;
   } else if (pathname === '/account') {
     page = <AccountPage {...sharedPageProps} />;
+  } else if (pathname === '/account/edit') {
+    page = <OrderEditPage {...sharedPageProps} />;
+  } else if (pathname === '/account/link') {
+    page = <AccountLinkPage {...sharedPageProps} />;
+  } else if (pathname === '/account/signin') {
+    page = <AccountSignInPage {...sharedPageProps} />;
   } else if (pathname === '/admin/login') {
     page = <AdminLoginPage />;
   } else if (pathname === '/admin') {

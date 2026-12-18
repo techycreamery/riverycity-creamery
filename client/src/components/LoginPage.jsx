@@ -15,7 +15,6 @@ function LoginPage({ openCart, cartCount = 0 }) {
   };
 
   const [loading, setLoading] = useState(false);
-
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
@@ -68,6 +67,12 @@ function LoginPage({ openCart, cartCount = 0 }) {
                 {loading ? 'Signing In...' : 'Sign In'}
               </button>
               {error ? <p className="account-error">{error}</p> : null}
+              <div className="account-email-link">
+                <p className="account-helper">Ordered with us before?</p>
+                <a className="button button-secondary" href="/account/link">
+                  Send me an account link
+                </a>
+              </div>
               <p className="account-helper">
                 <a href="/reset-password">Forgot your password?</a>
               </p>

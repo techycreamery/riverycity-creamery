@@ -118,6 +118,10 @@ const orderSchema = new mongoose.Schema({
   paymentToken: { type: String, index: true, sparse: true },
   paymentLinkCreatedAt: { type: Date },
   checkoutSessionId: { type: String },
+  // Checkout sessions already counted as paid (kept when an edit raises the price).
+  paidSessions: { type: [String], default: [] },
+  // Changes after the order was placed: each { at, by, channel, reason, before, after, money }.
+  edits: { type: [mongoose.Schema.Types.Mixed], default: [] },
   paidAt: { type: Date },
   scheduleToken: { type: String, index: true, sparse: true },
   // Set once the order has been sent to QuickBooks as a sales receipt.

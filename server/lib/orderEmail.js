@@ -29,11 +29,12 @@ function totals(order) {
   for (const d of order.discounts || []) rows.push([d.label || 'Discount', -cents(d.amount)]);
   if (!order.discounts?.length && order.discountTotal) rows.push(['Discount', -cents(order.discountTotal)]);
   const paid = ['paid', 'succeeded'].includes(order.paymentStatus);
-  if (!paid && order.amountPaid) rows.push(['Already paid', -cents(order.amountPaid)]);
-  rows.push(paid ? ['Total paid', cents(order.total)] : ['Total due', Math.max(0, cents(order.total) - cents(order.amountPaid))]);
+  const kept = Math.max(0, cents(order.amountPaid) - cents(order.refundedAmount));
+  if (!paid && kept) rows.push(['Already paid', -kept]);
+  rows.push(paid ? ['Total paid', cents(order.total)] : ['Total due', Math.max(0, cents(order.total) - kept)]);
   return rows;
 }
-const amountDue = order => Math.max(0, cents(order.total) - cents(order.amountPaid));
+const amountDue = order => Math.max(0, cents(order.total) - Math.max(0, cents(order.amountPaid) - cents(order.refundedAmount)));
 
 // Collects the inline (cid:) images an email uses.
 function imageKit() {
@@ -162,7 +163,8 @@ function renderOrderEmail(order, details, options = {}) {
     badge: '&#10003; &nbsp;ORDER CONFIRMED', headline: 'Your order is in!', tone: 'rose', heroBg: '#fbe3e8',
     intro: `<p style="margin:0;">Hi ${escape(order.customer?.firstName || 'there')}, thanks for choosing Steel Barrel Creamery.<br />We can’t wait to sweeten your day.</p>`,
     sections: [metaSection(order), itemsSection(order, kit.embed),
-      detailsSection(order, details, delivery ? 'We’ll bring your order to you during this window.' : 'Bring your name or order number when you arrive.<br />We’ll take care of the sweet part.')]
+      detailsSection(order, details, delivery ? 'We’ll bring your order to you during this window.' : 'Bring your name or order number when you arrive.<br />We’ll take care of the sweet part.')],
+    button: options.manage ? button('Manage your order', options.manage) : undefined
   }, kit, { ...options, year: order.createdAt || Date.now() });
 }
 

@@ -3,10 +3,21 @@ import Footer from './Footer';
 import SiteHeader from './SiteHeader';
 import CommunicationPreferences from './CommunicationPreferences';
 import { accountRequest, clearCustomerSession, readCustomerSession } from './customerSession';
+import { readOrderEdit, startOrderEdit } from './orderEdit';
 
 function currency(value) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value || 0);
 }
+
+const describeLine = (item) => {
+  const what = [item.flavor, item.size].filter(Boolean).join(' ');
+  return `${item.quantity} x ${item.productId === 'take-home' ? what : what ? `${item.name} (${what})` : item.name}`;
+};
+
+const formatPickup = (value) => {
+  const date = new Date(`${value}:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+};
 
 function AccountPage({ openCart, cartCount = 0 }) {
   const [session] = useState(readCustomerSession);
@@ -38,6 +49,14 @@ function AccountPage({ openCart, cartCount = 0 }) {
     return null;
   }
 
+  const editing = readOrderEdit();
+  // The order's items go in the cart, where any of them can be changed with the
+  // same builders as when ordering; the cart then offers "Review changes".
+  const editOrder = (order) => {
+    if (editing?.id !== order.id) startOrderEdit(order);
+    if (openCart) openCart();
+  };
+
   const currentUser = customer;
   const account = null;
 
@@ -59,27 +78,44 @@ function AccountPage({ openCart, cartCount = 0 }) {
           <div className="account-page-copy">
             <span className="eyebrow">Customer Account</span>
             <h1>
-              {currentUser.firstName} {currentUser.lastName}
+              {`${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || 'Your account'}
             </h1>
-            <p>{currentUser.email}</p>
+            <p>{currentUser.email || currentUser.verifiedPhone || currentUser.phone}</p>
           </div>
 
           <div className="account-dashboard">
-            <CommunicationPreferences email={currentUser.email} />
+            {currentUser.email ? <CommunicationPreferences email={currentUser.email} /> : null}
             <section className="account-card">
-              <h2>Previous Orders</h2>
+              <h2>Your Orders</h2>
               {loadError ? <p className="account-error">{loadError}</p> : null}
               {orders.length ? (
                 orders.map((order) => (
-                  <article className="account-list-item" key={order.reference}>
+                  <article className="account-list-item account-order" key={order.id}>
                     <strong>
                       Order #{order.reference} · {order.status}
                     </strong>
-                    <span>{order.items.map((item) => `${item.quantity} x ${[item.flavor, item.size].filter(Boolean).join(' ') || item.name}`).join(', ')}</span>
+                    <span>{order.items.map(describeLine).join(', ')}</span>
+                    {order.fulfillmentMethod === 'delivery' ? (order.deliveryWindow ? <span>Delivery {order.deliveryWindow}</span> : null) : order.pickupTime ? <span>Pickup {formatPickup(order.pickupTime)}{order.storeName ? ` · ${order.storeName}` : ''}</span> : null}
                     <span>
                       {currency(order.total)}
                       {order.amountDue > 0 && !order.cancelled ? ` · ${currency(order.amountDue)} due` : order.paid ? ' · Paid' : ''}
+                      {order.refunded > 0 ? ` · ${currency(order.refunded)} refunded` : ''}
                     </span>
+                    {order.amountDue > 0 && !order.cancelled ? <span className="account-order-note">We'll start making it once it's paid.</span> : null}
+                    <div className="account-order-actions">
+                      {order.payLink ? (
+                        <a className="button button-primary" href={order.payLink}>
+                          Pay {currency(order.amountDue)}
+                        </a>
+                      ) : null}
+                      {order.canEdit ? (
+                        <button type="button" className="button button-secondary" onClick={() => editOrder(order)}>
+                          {editing?.id === order.id ? 'Keep changing' : 'Change order'}
+                        </button>
+                      ) : !order.cancelled && order.status !== 'Completed' ? (
+                        <span className="account-order-note">We've started making this one. Call us to change it.</span>
+                      ) : null}
+                    </div>
                   </article>
                 ))
               ) : (

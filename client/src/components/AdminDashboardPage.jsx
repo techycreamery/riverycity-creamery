@@ -263,7 +263,7 @@ function AdminDashboardPage() {
                 </span>
               </div>
             ) : null}
-          {activeTab === 'Orders' ? <OrdersPanel {...shared} onAddTask={addTask} focusOrderId={focusOrderId} filter={orderFilter} onFilterChange={setOrderFilter} onCounts={setOrderCounts} team={team} groups={groups} me={me} /> : null}
+          {activeTab === 'Orders' ? <OrdersPanel {...shared} onAddTask={addTask} focusOrderId={focusOrderId} filter={orderFilter} onFilterChange={setOrderFilter} onCounts={setOrderCounts} team={team} groups={groups} me={me} role={role} /> : null}
           {activeTab === 'Chats' ? <ChatsPanel {...shared} onOpenOrder={openOrder} /> : null}
           {activeTab === 'Tasks' ? <TasksPanel {...shared} team={team} groups={groups} me={me} role={role} prefill={taskPrefill} focusTaskId={focusTaskId} onOpenOrder={openOrder} /> : null}
           {activeTab === 'Team Chat' ? <TeamChatPanel request={request} team={team} groups={groups} me={me} focusThread={focusThread} onOpenOrder={openOrder} onOpenCustomer={openCustomer} onUnread={setChatUnread} /> : null}

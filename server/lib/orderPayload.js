@@ -88,7 +88,9 @@ function assertTotalMatches(computedTotal, requestedTotal) {
 // is typed (the fee is then left out and needsDeliveryZip is set).
 // staff: an order taken in the back office (phone or in person). Custom lines,
 // a staff discount and waiving the delivery fee are allowed; launch dates don't apply.
-async function priceOrder(body = {}, { requireDeliveryZip = true, paid = false, staff = false } = {}) {
+// existingCode: editing an order keeps the code it was placed with, even if the
+// code has since expired or been used up (it was valid when they ordered).
+async function priceOrder(body = {}, { requireDeliveryZip = true, paid = false, staff = false, existingCode = '' } = {}) {
   const items = normalizeItems(body.items, { allowCustom: staff });
   const at = launch.now();
   // Party night: no card payments, so a paid order is never priced as a party order.
@@ -117,7 +119,8 @@ async function priceOrder(body = {}, { requireDeliveryZip = true, paid = false, 
   let discountLines = [];
   let discountCents = 0;
   const requestedCode = String(body.discountCode || '').trim().toUpperCase();
-  if (partyNight && requestedCode === launch.PARTY_NIGHT.code) {
+  const keptCode = Boolean(requestedCode) && requestedCode === String(existingCode || '').trim().toUpperCase();
+  if ((partyNight || keptCode) && requestedCode === launch.PARTY_NIGHT.code) {
     // Tonight's party code: a percent off the whole order.
     discountCode = launch.PARTY_NIGHT.code;
     const orderOff = Math.round((subtotalCents * launch.PARTY_NIGHT.percentOff) / 100);
@@ -126,17 +129,21 @@ async function priceOrder(body = {}, { requireDeliveryZip = true, paid = false, 
     discountCents = orderOff + feeCents;
   } else if (requestedCode) {
     const definition = await discounts.findCode(requestedCode);
-    if (!definition) throw new discounts.DiscountError("That code isn't valid.");
-    discounts.assertUsable(definition, { email: body.customer?.email || body.email, subtotalCents, paid });
-    const result = discounts.calculateDiscount(definition, items, feeCents);
-    // A delivery-only code on a pickup order is kept (it may apply once delivery is chosen).
-    const deliveryOnly = definition.benefits.every((benefit) => benefit.target === 'delivery');
-    if (!result.totalCents && !(deliveryOnly && body.fulfillmentMethod !== 'delivery')) {
-      throw new discounts.DiscountError("That code doesn't apply to anything in your cart.");
+    if (!definition && keptCode) {
+      // The code was deleted since: the order simply loses it.
+    } else {
+      if (!definition) throw new discounts.DiscountError("That code isn't valid.");
+      if (!keptCode) discounts.assertUsable(definition, { email: body.customer?.email || body.email, subtotalCents, paid });
+      const result = discounts.calculateDiscount(definition, items, feeCents);
+      // A delivery-only code on a pickup order is kept (it may apply once delivery is chosen).
+      const deliveryOnly = definition.benefits.every((benefit) => benefit.target === 'delivery');
+      if (!result.totalCents && !keptCode && !(deliveryOnly && body.fulfillmentMethod !== 'delivery')) {
+        throw new discounts.DiscountError("That code doesn't apply to anything in your cart.");
+      }
+      discountCode = definition.code;
+      discountLines = result.lines;
+      discountCents = result.totalCents;
     }
-    discountCode = definition.code;
-    discountLines = result.lines;
-    discountCents = result.totalCents;
   }
 
   if (feeWaived) {

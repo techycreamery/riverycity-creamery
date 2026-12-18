@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getCartItemImage } from './cartImages';
+import { endOrderEdit, readOrderEdit } from './orderEdit';
 
 function currency(value) {
   return new Intl.NumberFormat('en-US', {
@@ -30,9 +31,14 @@ function isSizedPint(item) {
 
 function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
   const [cart, setCart] = useState([]);
+  // Changing a placed order: the cart holds that order's items.
+  const [editing, setEditing] = useState(readOrderEdit);
 
   useEffect(() => {
-    const syncCart = () => setCart(readCart());
+    const syncCart = () => {
+      setCart(readCart());
+      setEditing(readOrderEdit());
+    };
 
     syncCart();
     window.addEventListener('storage', syncCart);
@@ -107,7 +113,7 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
       <aside className={`cart-drawer${open ? ' cart-drawer-open' : ''}${withCakeBuilder ? ' cart-drawer-with-cake-builder' : ''}`}>
         <div className="cart-drawer-head">
           <h2>
-            Your Cart <span className="cart-drawer-count">({itemCount} Items)</span>
+            {editing ? `Changing Order #${editing.reference}` : 'Your Cart'} <span className="cart-drawer-count">({itemCount} Items)</span>
           </h2>
           <button type="button" className="cart-close" onClick={onClose}>
             Close
@@ -115,6 +121,21 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
         </div>
 
         <div className="cart-drawer-body">
+          {editing ? (
+            <div className="cart-edit-banner">
+              <p>Add, remove or change anything, then review the new total. Nothing changes until you save.</p>
+              <button
+                type="button"
+                className="clear-cart-button"
+                onClick={() => {
+                  endOrderEdit();
+                  if (onClose) onClose();
+                }}
+              >
+                Stop changing
+              </button>
+            </div>
+          ) : null}
           {cart.length ? (
             cart.map((item) => (
               <article className="cart-drawer-item" key={item.cartId}>
@@ -230,12 +251,16 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
             <span>Subtotal</span>
             <strong>{currency(subtotal)}</strong>
           </div>
-          {cart.length ? (
+          {cart.length && !editing ? (
             <button type="button" className="clear-cart-button" onClick={clearCart}>
               Clear Cart
             </button>
           ) : null}
-          {cart.length ? (
+          {editing ? (
+            <a className="button button-primary" href="/account/edit" onClick={onClose}>
+              Review Changes
+            </a>
+          ) : cart.length ? (
             <a className="button button-primary" href="/checkout" onClick={onClose}>
               Checkout
             </a>

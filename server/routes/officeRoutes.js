@@ -79,7 +79,7 @@ function withLabels(order) {
     ...order,
     reference: order.reference || orders.reference(order),
     statusLabel: orders.STATUS_LABELS[order.status || 'Pending'] || order.status,
-    amountDue: order.paymentStatus === 'paid' ? 0 : Math.max(0, Math.round(Number(order.total || 0) * 100) - Math.round(Number(order.amountPaid || 0) * 100)) / 100,
+    amountDue: payments.amountDueCents(order) / 100,
     refundable: refunds.refundableCents(order) / 100,
     refundedAmount: refunds.refundedCents(order) / 100,
     canRefundToCard: refunds.paidByCard(order)
@@ -157,7 +157,7 @@ router.get('/orders/:id/store-credit', anyone, handle(async (req, res) => {
 router.post('/orders/:id/store-credit', anyone, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
-  const due = order.paymentStatus === 'paid' ? 0 : Math.max(0, Math.round(Number(order.total || 0) * 100) - Math.round(Number(order.amountPaid || 0) * 100));
+  const due = payments.amountDueCents(order);
   if (!due) throw userError('This order is already paid.');
   const key = await customerKeyForOrder(order);
   const balance = await storeCredit.balanceCents(key);
@@ -193,6 +193,54 @@ router.patch('/orders/:id', anyone, handle(async (req, res) => {
     order = await orders.updateWithHistory(order._id, { tags: next }, { type: 'tags', by: actorName(req), text });
   }
   res.json({ order: withLabels(order) });
+}));
+
+// ---- Changing an order ----
+// Staff can change anything the new-order form has. A note saying why, and how
+// the customer asked, are required; both go in the order's history.
+const orderEdits = require('../lib/orderEdits');
+
+router.post('/orders/:id/edit/quote', anyone, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  try {
+    const { priced } = await orderEdits.priceEdit(order, req.body || {}, { by: 'staff' });
+    res.json(orderEdits.quoteFor(order, priced));
+  } catch (error) {
+    throw userError(error.message, error.statusCode || error.status || 400);
+  }
+}));
+
+router.post('/orders/:id/edit', anyone, handle(async (req, res) => {
+  const order = await orders.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  const body = req.body || {};
+  // Giving money back is a manager's call, as with refunds.
+  if (body.refundMethod && !['later', 'store-credit'].includes(body.refundMethod) && !['owner', 'manager'].includes(req.admin?.role)) {
+    throw userError('Only a manager or owner can refund money. Choose store credit or "Settle later".', 403);
+  }
+  if (body.storeId && (body.fulfillmentMethod || order.fulfillmentMethod) === 'pickup') {
+    try {
+      const pickupStore = await stores.forPickup(body.storeId);
+      if (body.pickupTime && body.pickupTime !== order.pickupTime && body.outsideHours !== true) stores.checkPickupTime(pickupStore, body.pickupTime, { staff: true });
+      body.storeId = pickupStore._id;
+      body.storeName = pickupStore.name;
+    } catch (error) {
+      throw userError(error.message);
+    }
+  }
+  const customerKey = await customerKeyForOrder({ ...order, customer: { ...order.customer, ...(body.customer || {}) } });
+  try {
+    const result = await orderEdits.applyEdit(order, body, { by: 'staff', actor: actorName(req), customerKey });
+    let updated = result.order;
+    if (body.payment?.when === 'now' && payments.amountDueCents(updated) > 0) {
+      updated = await payments.markPaid(updated, { method: String(body.payment.method || 'In person').slice(0, 60), by: actorName(req) });
+    }
+    res.json({ order: withLabels(updated), money: result.money });
+  } catch (error) {
+    if (error.type && String(error.type).startsWith('Stripe')) throw userError(`Stripe refused the refund: ${error.message}`, 502);
+    throw userError(error.message, error.statusCode || error.status || 400);
+  }
 }));
 
 // Every tag in use on orders and customers, most used first, for suggestions.

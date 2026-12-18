@@ -6517,3 +6517,206 @@ body.size-sheet-open .order-support-launcher {
 .sms-consent-card { margin: 0 !important; text-transform: none; letter-spacing: normal; }
 .sms-consent-card > span { min-width: 0; text-align: left; }
 .checkout-section .sms-disclosure + .account-helper { margin-top: 0; font-size: .88rem; color: rgba(29, 45, 57, 0.78); }
+
+/* ---- Changing a placed order (account, cart, review) ---- */
+.account-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.account-order-actions .button {
+  min-height: 40px;
+  padding: 8px 18px;
+}
+
+.account-order-note {
+  font-size: 0.9rem;
+  color: rgba(12, 41, 64, 0.7);
+}
+
+.account-email-link {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(12, 41, 64, 0.1);
+}
+
+.account-email-link p {
+  margin: 0;
+}
+
+.cart-edit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fdf0cf;
+  color: #073a50;
+}
+
+.cart-edit-banner p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.cart-edit-banner .clear-cart-button {
+  flex: none;
+  margin: 0;
+}
+
+.order-edit-page {
+  grid-template-columns: minmax(0, 720px);
+  justify-content: center;
+}
+
+.order-edit-card {
+  display: grid;
+  gap: 16px;
+}
+
+.order-edit-card h2,
+.order-edit-card p {
+  margin: 0;
+}
+
+.order-edit-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-edit-lines li,
+.order-edit-totals div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.order-edit-lines em {
+  font-style: normal;
+  color: rgba(12, 41, 64, 0.7);
+}
+
+.order-edit-totals {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(12, 41, 64, 0.12);
+}
+
+.order-edit-totals dt,
+.order-edit-totals dd {
+  margin: 0;
+}
+
+.order-edit-grand {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.order-edit-was {
+  color: rgba(12, 41, 64, 0.6);
+  font-size: 0.9rem;
+}
+
+.order-edit-money {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(12, 41, 64, 0.14);
+  border-radius: 14px;
+}
+
+.order-edit-money legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.order-edit-choice {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 !important;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+}
+
+.order-edit-choice input {
+  width: auto;
+  margin-top: 3px;
+}
+
+.new-order-kept {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(12, 41, 64, 0.05);
+  line-height: 1.4;
+}
+
+.new-order-kept .admin-muted {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.85rem;
+}
+
+.new-order-why .admin-segmented {
+  flex-wrap: wrap;
+}
+
+/* Links inside account cards look like links: underlined, raspberry. */
+.account-card .account-helper a,
+.account-card p a:not(.button) {
+  color: var(--sb-raspberry, #c2456e);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.account-card .account-helper a:hover,
+.account-card .account-helper a:focus-visible,
+.account-card p a:not(.button):hover {
+  color: var(--sb-navy, #073a50);
+}
+
+.account-link-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--sb-frost, #e3f1f7);
+}
+
+.account-link-choice button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sb-navy, #073a50);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-link-choice button.is-active {
+  background: var(--sb-navy, #073a50);
+  color: var(--sb-cream, #faf6ee);
+}
+
+.account-email-link .button {
+  justify-self: start;
+}

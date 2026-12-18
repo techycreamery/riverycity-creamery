@@ -48,7 +48,7 @@ function nextStatus(order) {
 
 const statusClass = (status) => `admin-pill admin-pill-${String(status || 'Pending').toLowerCase().replace(/\s+/g, '-')}`;
 
-function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOverview, filter = 'open', onFilterChange, onCounts, team = [], groups = [], me = '' }) {
+function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOverview, filter = 'open', onFilterChange, onCounts, team = [], groups = [], me = '', role = '' }) {
   const [orders, setOrders] = useState([]);
   const [statuses, setStatuses] = useState([]);
   const [view, setView] = useState({});
@@ -58,6 +58,8 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  // The order being changed (same form as a new order, filled in from it).
+  const [editingOrder, setEditingOrder] = useState(null);
   const [sentMessages, setSentMessages] = useState(null);
 
   const load = useCallback(async () => {
@@ -322,6 +324,21 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
             }}
           />
         ) : null}
+        {editingOrder ? (
+          <NewOrderForm
+            request={request}
+            editOrder={editingOrder}
+            canRefund={['owner', 'manager'].includes(role)}
+            onClose={() => setEditingOrder(null)}
+            onCreated={async (order) => {
+              setEditingOrder(null);
+              await load();
+              setSelectedId(order._id);
+              setNote(`Order #${order.reference} changed.`);
+              onRefreshOverview && onRefreshOverview();
+            }}
+          />
+        ) : null}
         <ListControls name="orders" placeholder="Search orders or customers"
           sorts={orderSorts} filters={[...filters, tagFilter]} value={{ ...view, status: filter }} onChange={changeView}
           count={visible.length} total={orders.length} loading={loading} />
@@ -422,7 +439,14 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
             </section>
 
             <section className="admin-detail-section">
-              <h3>Items</h3>
+              <div className="admin-panel-head">
+                <h3>Items</h3>
+                {selected.status !== 'Cancelled' ? (
+                  <button type="button" className="admin-button" onClick={() => setEditingOrder(selected)}>
+                    Change order
+                  </button>
+                ) : null}
+              </div>
               <ul className="admin-plain-list">
                 {(selected.items || []).map((item, index) => (
                   <li key={index}>

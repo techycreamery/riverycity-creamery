@@ -42,14 +42,17 @@ const newLine = (productId = 'take-home') => ({
 
 // The order line the server expects.
 function toItem(line) {
+  if (line.productId === 'keep') return { ...line.item, quantity: Number(line.quantity) || 1 };
   const base = { productId: line.productId, quantity: Number(line.quantity) || 1 };
+  // Options from the order this form doesn't show (gluten free, vegan) stay on the line.
+  const kept = line.customizations ? { customizations: line.customizations } : {};
   switch (line.productId) {
     case 'take-home':
-      return { ...base, name: 'Prepacked', flavor: line.flavor, size: line.size };
+      return { ...base, ...kept, name: 'Prepacked', flavor: line.flavor, size: line.size };
     case 'ice-cream-sandwiches':
-      return { ...base, name: 'Ice Cream Sandwiches', flavor: line.flavor, size: 'Package of 6' };
+      return { ...base, ...kept, name: 'Ice Cream Sandwiches', flavor: line.flavor, size: 'Package of 6' };
     case 'homemade-waffle-cones':
-      return { ...base, name: 'Waffle Cones', flavor: line.flavor, size: 'Pack of 6' };
+      return { ...base, ...kept, name: 'Waffle Cones', flavor: line.flavor, size: 'Pack of 6' };
     case 'ice-cream-cake':
       return {
         ...base,
@@ -70,6 +73,78 @@ function toItem(line) {
     default:
       return { ...base, name: line.name, price: line.price === '' ? NaN : Number(line.price) };
   }
+}
+
+// An order's line as a form line. Anything this form can't show exactly (a scoop
+// cup, a drink, a website-only option) is kept as it was ordered: staff can change
+// how many or remove it, but not its options.
+function fromItem(item) {
+  const keep = { ...newLine(), productId: 'keep', item, quantity: item.quantity };
+  const inList = (list, value) => list.includes(value);
+  const allIn = (list, values = []) => values.every((value) => list.includes(value));
+  switch (item.productId) {
+    case 'take-home':
+      return inList(takeHomeFlavorNames, item.flavor) && inList(SIZES, item.size)
+        ? { ...newLine('take-home'), quantity: item.quantity, flavor: item.flavor, size: item.size, customizations: item.customizations }
+        : keep;
+    case 'ice-cream-sandwiches':
+      return inList(SANDWICHES, item.flavor) ? { ...newLine(item.productId), quantity: item.quantity, flavor: item.flavor, customizations: item.customizations } : keep;
+    case 'homemade-waffle-cones':
+      return inList(CONES, item.flavor) ? { ...newLine(item.productId), quantity: item.quantity, flavor: item.flavor, customizations: item.customizations } : keep;
+    case 'ice-cream-cake': {
+      const build = item.cakeBuild || {};
+      const extra = build.additionalMiddleLayers || [];
+      const fits = inList(CAKE_SIZES, item.size) && inList(['Round Cake', 'Sheet Cake'], build.shape) && inList(CAKE_LAYERS, build.topLayer) &&
+        inList(CAKE_LAYERS, build.bottomLayer) && inList(CAKE_MIDDLES, build.middle) && extra.every((layer) => layer === build.middle) && allIn(SAUCES, build.sauces);
+      return fits
+        ? { ...newLine('ice-cream-cake'), quantity: item.quantity, size: item.size, cake: { shape: build.shape, topLayer: build.topLayer, middle: build.middle, bottomLayer: build.bottomLayer, extraLayers: extra.length, sauces: build.sauces || [], message: build.message || '' } }
+        : keep;
+    }
+    case 'party-box': {
+      const box = item.customizations?.partyBox || {};
+      const size = box.size || item.size;
+      return BOXES[size] && allIn(SAUCES, box.sauces) && allIn(TOPPINGS, box.toppings)
+        ? { ...newLine('party-box'), quantity: item.quantity, boxSize: size, sauces: box.sauces || [], toppings: box.toppings || [] }
+        : keep;
+    }
+    case 'custom':
+      return { ...newLine('custom'), quantity: item.quantity, name: item.name, price: String(item.price) };
+    default:
+      return keep;
+  }
+}
+
+function describeKept(item) {
+  const parts = [item.name, item.flavor, item.size].filter(Boolean);
+  const extras = Object.values(item.customizations || {})
+    .flatMap((group) => Object.entries(group || {}))
+    .filter(([, value]) => value && (!Array.isArray(value) || value.length))
+    .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value === true ? 'yes' : value}`);
+  return [parts.join(' · '), extras.join(' · ')].filter(Boolean).join(' — ');
+}
+
+// How the customer asked for a change (staff edits). Keys match the server.
+const CHANNELS = [
+  ['phone', 'Phone call'],
+  ['email', 'Email'],
+  ['text', 'Text'],
+  ['in-person', 'In person'],
+  ['chat', 'Website chat'],
+  ['staff', 'Our decision']
+];
+const REFUND_METHODS = [
+  ['store-credit', 'Store credit'],
+  ['card', 'Back to their card'],
+  ['cash', 'Cash'],
+  ['check', 'Check'],
+  ['venmo', 'Venmo'],
+  ['other', 'Other'],
+  ['later', 'Settle it later']
+];
+
+function staffDiscountOf(order) {
+  const line = (order?.discounts || []).find((entry) => String(entry.label || '').startsWith('Staff discount'));
+  return line ? { amount: String(line.amount), reason: String(line.label).replace(/^Staff discount:?\s*/, '') } : { amount: '', reason: '' };
 }
 
 function Picks({ label, options, value, onChange }) {
@@ -95,22 +170,34 @@ const nowLocal = () => {
 };
 
 // Taking an order that came in by phone or in person.
-function NewOrderForm({ request, onClose, onCreated }) {
+// editOrder: change an existing order instead (same form, filled in from it).
+function NewOrderForm({ request, onClose, onCreated, editOrder = null, canRefund = false }) {
+  const editing = Boolean(editOrder);
   const [source, setSource] = useState('phone');
-  const [customer, setCustomer] = useState({ firstName: '', lastName: '', phone: '', email: '', address: '' });
-  const [lines, setLines] = useState([newLine()]);
-  const [fulfillmentMethod, setFulfillmentMethod] = useState('pickup');
-  const [pickupTime, setPickupTime] = useState(nowLocal());
+  const [customer, setCustomer] = useState(() => ({
+    firstName: editOrder?.customer?.firstName || '',
+    lastName: editOrder?.customer?.lastName || '',
+    phone: editOrder?.customer?.phone || '',
+    email: editOrder?.customer?.email || '',
+    address: editOrder?.customer?.address || ''
+  }));
+  const [lines, setLines] = useState(() => (editOrder?.items?.length ? editOrder.items.map(fromItem) : [newLine()]));
+  const [fulfillmentMethod, setFulfillmentMethod] = useState(editOrder?.fulfillmentMethod || 'pickup');
+  const [pickupTime, setPickupTime] = useState(editOrder ? editOrder.pickupTime || '' : nowLocal());
   const [stores, setStores] = useState([]);
-  const [storeId, setStoreId] = useState('');
+  const [storeId, setStoreId] = useState(editOrder?.storeId || '');
   const [outsideHours, setOutsideHours] = useState(false);
-  const [deliveryZip, setDeliveryZip] = useState('');
-  const [deliveryWindow, setDeliveryWindow] = useState('');
+  const [deliveryZip, setDeliveryZip] = useState(editOrder?.deliveryZip || '');
+  const [deliveryWindow, setDeliveryWindow] = useState(editOrder?.deliveryWindow || '');
   const [windows, setWindows] = useState([]);
-  const [waiveDeliveryFee, setWaiveDeliveryFee] = useState(false);
-  const [discountCode, setDiscountCode] = useState('');
-  const [staffDiscount, setStaffDiscount] = useState({ amount: '', reason: '' });
-  const [notes, setNotes] = useState('');
+  const [waiveDeliveryFee, setWaiveDeliveryFee] = useState(() => (editOrder?.discounts || []).some((line) => line.label === 'Delivery fee waived'));
+  const [discountCode, setDiscountCode] = useState(editOrder?.discountCode || '');
+  const [staffDiscount, setStaffDiscount] = useState(() => staffDiscountOf(editOrder));
+  const [notes, setNotes] = useState(editOrder?.notes || '');
+  // Editing: why, how the customer asked, and what happens to the money.
+  const [channel, setChannel] = useState('phone');
+  const [reason, setReason] = useState('');
+  const [refundMethod, setRefundMethod] = useState('store-credit');
   const [payment, setPayment] = useState({ when: 'later', method: 'Cash' });
   const [consent, setConsent] = useState({ orderEmail: false, orderSms: false, marketingEmail: false, marketingSms: false });
   const [quote, setQuote] = useState(null);
@@ -120,7 +207,7 @@ function NewOrderForm({ request, onClose, onCreated }) {
   // Returning customers: suggestions appear as the name, phone or email is typed.
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState([]);
-  const [picked, setPicked] = useState(null);
+  const [picked, setPicked] = useState(() => (editOrder ? { key: 'editing' } : null));
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
@@ -201,7 +288,9 @@ function NewOrderForm({ request, onClose, onCreated }) {
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const priced = await request('/orders/quote', { method: 'POST', body: pricingBody });
+        const priced = editing
+          ? await request(`/orders/${editOrder._id}/edit/quote`, { method: 'POST', body: { ...pricingBody, fulfillmentMethod, deliveryZip } })
+          : await request('/orders/quote', { method: 'POST', body: pricingBody });
         if (!cancelled) {
           setQuote(priced);
           setQuoteError('');
@@ -217,7 +306,7 @@ function NewOrderForm({ request, onClose, onCreated }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [request, pricingBody]);
+  }, [request, pricingBody, editing, editOrder, fulfillmentMethod, deliveryZip]);
 
   const setLine = (key, changes) => setLines((current) => current.map((line) => (line.key === key ? { ...line, ...changes } : line)));
   const setCake = (line, changes) => setLine(line.key, { cake: { ...line.cake, ...changes } });
@@ -227,6 +316,31 @@ function NewOrderForm({ request, onClose, onCreated }) {
     setError('');
     setSaving(true);
     try {
+      if (editing) {
+        if (!reason.trim()) throw new Error('Add a note saying why the order changed.');
+        const money = quote?.money || {};
+        const { order } = await request(`/orders/${editOrder._id}/edit`, {
+          method: 'POST',
+          body: {
+            ...pricingBody,
+            customer,
+            fulfillmentMethod,
+            pickupTime: fulfillmentMethod === 'pickup' ? pickupTime : '',
+            storeId: fulfillmentMethod === 'pickup' ? storeId : '',
+            outsideHours: fulfillmentMethod === 'pickup' && outsideHours,
+            deliveryWindow: fulfillmentMethod === 'delivery' ? deliveryWindow : '',
+            notes,
+            channel,
+            reason: reason.trim(),
+            refundMethod: money.refundDue > 0 ? refundMethod : undefined,
+            payment: money.amountDue > 0 ? payment : undefined,
+            expectedTotal: quote?.total
+          }
+        });
+        onCreated(order);
+        setSaving(false);
+        return;
+      }
       const { order } = await request('/orders', {
         method: 'POST',
         body: {
@@ -269,15 +383,16 @@ function NewOrderForm({ request, onClose, onCreated }) {
   const ago = (value) => (value ? new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
   return (
-    <div className="new-order-backdrop" role="dialog" aria-modal="true" aria-label="New order">
+    <div className="new-order-backdrop" role="dialog" aria-modal="true" aria-label={editing ? 'Change order' : 'New order'}>
       <form className="admin-card admin-form-card new-order" onSubmit={submit}>
         <div className="admin-panel-head">
-          <h2>New order</h2>
+          <h2>{editing ? `Change order #${editOrder.reference || String(editOrder._id).slice(-6).toUpperCase()}` : 'New order'}</h2>
           <button type="button" className="admin-link-button" onClick={onClose}>
             Close
           </button>
         </div>
 
+        {editing ? null : (
         <div className="admin-segmented" role="group" aria-label="Order came in">
           <button type="button" className={source === 'phone' ? 'is-active' : ''} onClick={() => setSource('phone')}>
             Phone call
@@ -286,17 +401,35 @@ function NewOrderForm({ request, onClose, onCreated }) {
             In person
           </button>
         </div>
+        )}
+
+        {editing ? (
+          <section className="new-order-section new-order-why">
+            <h3>Why is it changing?</h3>
+            <div className="admin-segmented" role="group" aria-label="How the customer asked">
+              {CHANNELS.map(([key, label]) => (
+                <button key={key} type="button" className={channel === key ? 'is-active' : ''} onClick={() => setChannel(key)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <label>
+              Note (required)
+              <textarea rows={2} maxLength={300} value={reason} required onChange={(event) => setReason(event.target.value)} placeholder="Called to add a pint of Strawberry for the party" />
+            </label>
+          </section>
+        ) : null}
 
         <section className="new-order-section">
           <div className="admin-panel-head">
             <h3>Customer</h3>
-            {picked || customer.firstName || customer.phone || customer.email ? (
+            {!editing && (picked || customer.firstName || customer.phone || customer.email) ? (
               <button type="button" className="admin-link-button" onClick={newCustomer}>
                 New customer
               </button>
             ) : null}
           </div>
-          {picked ? (
+          {editing ? null : picked ? (
             <p className="new-order-picked">
               Returning customer: <strong>{`${picked.firstName} ${picked.lastName}`.trim() || picked.email || picked.phone}</strong>
               {picked.orderCount ? ` · ${picked.orderCount} order${picked.orderCount === 1 ? '' : 's'}, last ${ago(picked.lastOrderAt)}` : ''}
@@ -306,7 +439,7 @@ function NewOrderForm({ request, onClose, onCreated }) {
             <p className="admin-muted">Start typing a name, phone or email. Past customers show up to pick from.</p>
           )}
           <div className="admin-field-row">
-            {field('firstName', 'First name', { required: true, autoFocus: true })}
+            {field('firstName', 'First name', { required: true, autoFocus: !editing })}
             {field('lastName', 'Last name')}
           </div>
           <div className="admin-field-row">
@@ -339,6 +472,7 @@ function NewOrderForm({ request, onClose, onCreated }) {
             <div key={line.key} className="new-order-line">
               <div className="new-order-line-head">
                 <select value={line.productId} onChange={(event) => setLines((current) => current.map((entry) => (entry.key === line.key ? { ...newLine(event.target.value), key: line.key } : entry)))} aria-label="Product">
+                  {line.productId === 'keep' ? <option value="keep">{line.item.name} (as ordered)</option> : null}
                   {PRODUCTS.map((product) => (
                     <option key={product.id} value={product.id}>
                       {product.label}
@@ -356,6 +490,13 @@ function NewOrderForm({ request, onClose, onCreated }) {
                   </button>
                 ) : null}
               </div>
+
+              {line.productId === 'keep' ? (
+                <p className="new-order-kept">
+                  {describeKept(line.item)}
+                  <span className="admin-muted"> Built on the website. Change how many or remove it; to change its options, pick a product above or add a new item.</span>
+                </p>
+              ) : null}
 
               {line.productId === 'take-home' ? (
                 <div className="admin-field-row">
@@ -573,6 +714,68 @@ function NewOrderForm({ request, onClose, onCreated }) {
           </div>
         </section>
 
+        {editing && quote?.money ? (
+          <section className="new-order-section">
+            <h3>Money</h3>
+            <p className="admin-muted">
+              Was {currency(quote.money.oldTotal)}, now {currency(quote.money.newTotal)}. Paid so far {currency(quote.money.paid)}.
+            </p>
+            {quote.money.amountDue > 0 ? (
+              <>
+                <p>
+                  <strong>{currency(quote.money.amountDue)} more to pay.</strong> Until it's paid the order waits in Awaiting Payment.
+                </p>
+                <div className="admin-segmented" role="group" aria-label="Payment for the difference">
+                  <button type="button" className={payment.when === 'later' ? 'is-active' : ''} onClick={() => setPayment({ ...payment, when: 'later' })}>
+                    They'll pay later
+                  </button>
+                  <button type="button" className={payment.when === 'now' ? 'is-active' : ''} onClick={() => setPayment({ ...payment, when: 'now' })}>
+                    Paid now
+                  </button>
+                </div>
+                {payment.when === 'now' ? (
+                  <label>
+                    Paid by
+                    <select value={payment.method} onChange={(event) => setPayment({ ...payment, method: event.target.value })}>
+                      <option>Cash</option>
+                      <option>Card (in store)</option>
+                      <option>Check</option>
+                      <option>Venmo</option>
+                      <option>Other</option>
+                    </select>
+                  </label>
+                ) : (
+                  <p className="admin-muted">After saving, use "Send payment link" on the order.</p>
+                )}
+              </>
+            ) : null}
+            {quote.money.refundDue > 0 ? (
+              <>
+                <p>
+                  <strong>{currency(quote.money.refundDue)} to give back.</strong>
+                  {quote.money.refundDue < quote.money.cardRefundMinimum ? ` Under ${currency(quote.money.cardRefundMinimum)}, so it goes on as store credit.` : ''}
+                </p>
+                {quote.money.refundDue >= quote.money.cardRefundMinimum ? (
+                  <label>
+                    Give it back as
+                    <select value={refundMethod} onChange={(event) => setRefundMethod(event.target.value)}>
+                      {REFUND_METHODS.filter(([key]) => (key !== 'card' || quote.money.cardRefundAllowed) && (canRefund || ['store-credit', 'later'].includes(key))).map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                {!canRefund ? <p className="admin-muted">Only a manager or owner can refund money; store credit or settle later is fine.</p> : null}
+              </>
+            ) : null}
+            {!quote.money.amountDue && !quote.money.refundDue ? <p className="admin-muted">Nothing more to pay or give back.</p> : null}
+          </section>
+        ) : null}
+
+        {editing ? null : (
+        <>
         <section className="new-order-section">
           <h3>Payment</h3>
           <div className="admin-segmented" role="group" aria-label="Payment">
@@ -615,6 +818,8 @@ function NewOrderForm({ request, onClose, onCreated }) {
             ))}
           </div>
         </section>
+        </>
+        )}
 
         <div className="new-order-total">
           {quote ? (
@@ -646,7 +851,7 @@ function NewOrderForm({ request, onClose, onCreated }) {
           {error ? <p className="account-error">{error}</p> : null}
           <div className="admin-actions">
             <button type="submit" className="button button-primary" disabled={saving || !quote}>
-              {saving ? 'Saving...' : payment.when === 'now' ? `Save paid order${quote ? ` (${currency(quote.total)})` : ''}` : 'Save order'}
+              {saving ? 'Saving...' : editing ? 'Save changes' : payment.when === 'now' ? `Save paid order${quote ? ` (${currency(quote.total)})` : ''}` : 'Save order'}
             </button>
             <button type="button" className="admin-button" onClick={onClose}>
               Cancel

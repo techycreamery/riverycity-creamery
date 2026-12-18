@@ -6,6 +6,9 @@ const customers = require('../lib/customers');
 const google = require('../lib/googleSignIn');
 const communications = require('../lib/communications');
 const launch = require('../lib/launch');
+const orderEdits = require('../lib/orderEdits');
+const store = require('../lib/communicationStore');
+const { phoneNumber } = require('../lib/communicationSecurity');
 const { buildWindows, buildPickupTimes, resolveDeliveryWindow } = require('./deliveryWindowsRoutes');
 
 // Pages customers reach from links: paying for an order, choosing a pickup or
@@ -134,10 +137,174 @@ router.post('/account/google', handle(async (req, res) => {
   }
 }));
 
+// Their orders: placed with the account's email, or with a phone number they
+// proved is theirs by signing in with a texted link.
+const ownsOrder = (customer, order) =>
+  (Boolean(customer.email) && auth.normalizeEmail(order?.customer?.email) === auth.normalizeEmail(customer.email)) ||
+  (String(customer.verifiedPhone || '').length === 10 && customers.phoneDigits(order?.customer?.phone) === customer.verifiedPhone);
+const creditKey = (customer) => (customer.email ? auth.normalizeEmail(customer.email) : customer.verifiedPhone ? `phone:${customer.verifiedPhone}` : '');
+
+// An order as its owner sees it in their account, with what they need to change it.
+function accountOrder(order, base) {
+  const view = publicOrder(order);
+  return {
+    ...view,
+    id: String(order._id),
+    createdAt: order.createdAt,
+    notes: order.notes || '',
+    discountCode: order.discountCode || '',
+    items: (order.items || []).map((item) => ({
+      productId: item.productId,
+      name: item.name,
+      flavor: item.flavor,
+      size: item.size,
+      cakeBuild: item.cakeBuild,
+      customizations: item.customizations,
+      quantity: item.quantity,
+      price: item.price
+    })),
+    canEdit: orderEdits.customerCanEdit(order),
+    payLink: view.amountDue > 0 && order.paymentToken && !view.cancelled ? `${base}/pay/${order.paymentToken}` : '',
+    refunded: Number(order.refundedAmount || 0)
+  };
+}
+
 router.get('/account/me', handle(async (req, res) => {
   const customer = await requireCustomer(req);
-  const mine = (await orders.list()).filter((order) => auth.normalizeEmail(order.customer?.email) === customer.email);
-  res.json({ customer: customers.publicCustomer(customer), orders: mine.map(publicOrder) });
+  const mine = (await orders.list())
+    .filter((order) => ownsOrder(customer, order))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  // An account made from a texted link has no name yet: use the one on their latest order.
+  const shown = customers.publicCustomer(customer);
+  if (!shown.firstName && mine[0]?.customer?.firstName) Object.assign(shown, { firstName: mine[0].customer.firstName, lastName: mine[0].customer.lastName || '' });
+  res.json({ customer: shown, orders: mine.map((order) => accountOrder(order, auth.siteBase(req))) });
+}));
+
+async function ownOrder(req) {
+  const customer = await requireCustomer(req);
+  const order = await orders.get(req.params.id);
+  if (!order || !ownsOrder(customer, order)) throw fail('Order not found.', 404);
+  return { customer, order };
+}
+
+// ---- Changing an order from the account ----
+// Prices the changed order and says what it means for payment.
+router.post('/account/orders/:id/edit/quote', handle(async (req, res) => {
+  const { order } = await ownOrder(req);
+  if (!orderEdits.customerCanEdit(order)) throw fail("We've already started making this order, so it can't be changed online. Please call the creamery.");
+  try {
+    const { priced } = await orderEdits.priceEdit(order, { items: req.body?.items }, { by: 'customer' });
+    res.json({ quote: orderEdits.quoteFor(order, priced), order: accountOrder(order, auth.siteBase(req)) });
+  } catch (error) {
+    throw fail(error.message, error.statusCode || error.status || 400);
+  }
+}));
+
+// Saves the change. pay: 'now' (go to card payment) or 'link' (email a link) when
+// it costs more; refundMethod: 'card' or 'store-credit' when it costs less.
+router.post('/account/orders/:id/edit', handle(async (req, res) => {
+  const { customer, order } = await ownOrder(req);
+  const body = req.body || {};
+  let result;
+  try {
+    result = await orderEdits.applyEdit(order, {
+      items: body.items,
+      notes: body.notes,
+      reason: body.reason,
+      refundMethod: body.refundMethod,
+      expectedTotal: body.expectedTotal
+    }, { by: 'customer', actor: `${customer.firstName || order.customer?.firstName || 'Customer'} (online)`, customerKey: creditKey(customer) });
+  } catch (error) {
+    if (error.type && String(error.type).startsWith('Stripe')) throw fail(`The card refund didn't go through: ${error.message}. Please contact the creamery.`, 502);
+    throw fail(error.message, error.statusCode || error.status || 400);
+  }
+  let updated = result.order;
+  let payUrl = '';
+  let linkSent = false;
+  if (payments.amountDueCents(updated) > 0) {
+    updated = await payments.ensurePaymentLink(updated, 'Customer');
+    const link = `${auth.siteBase(req)}/pay/${updated.paymentToken}`;
+    if (body.pay === 'now') {
+      try {
+        payUrl = await payments.createCheckout(updated, auth.siteBase(req));
+      } catch {
+        payUrl = link;
+      }
+    } else if (updated.customer?.email && communications.enabled() && communications.emailConfigured('orders')) {
+      const due = `$${(payments.amountDueCents(updated) / 100).toFixed(2)}`;
+      const text = `Hi ${updated.customer.firstName || 'there'}, thanks for updating order #${orders.reference(updated)}. There's ${due} left to pay. We'll start making it once it's paid: ${link}`;
+      linkSent = await communications.sendEmail(updated.customer.email, `Pay the rest of order #${orders.reference(updated)}`, text, 'orders', null,
+        (links) => communications.linkEmail('payment-link', updated, link, text, links))
+        .then(() => true, () => false);
+    }
+  }
+  res.json({ order: accountOrder(updated, auth.siteBase(req)), money: result.money, refundMethod: result.refundMethod, payUrl, linkSent });
+}));
+
+// ---- "Send me an account link" (email or text) ----
+// Everyone who has ordered has an account; this is how they get in without a
+// password. Asking with an email or phone that has no account makes one. The
+// answer is always the same, so it can't reveal who has an account.
+// Throttled, so nobody can use it to flood someone's inbox or phone.
+const linkRequests = new Map();
+function tooMany(key, limit, minutes) {
+  const now = Date.now();
+  const recent = (linkRequests.get(key) || []).filter((at) => now - at < minutes * 60000);
+  if (recent.length >= limit) return true;
+  recent.push(now);
+  linkRequests.set(key, recent);
+  if (linkRequests.size > 5000) linkRequests.clear();
+  return false;
+}
+
+async function sendAccountLink(req, { email, phone }) {
+  const viaText = !email && Boolean(phone);
+  const where = viaText ? `phone:${customers.phoneDigits(phone)}` : `email:${auth.normalizeEmail(email)}`;
+  // Behind Render's proxy the client is the last address the proxy added.
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',').map((part) => part.trim()).filter(Boolean).pop() || req.ip;
+  if (tooMany(`ip:${ip}`, 10, 60)) throw fail('Too many requests. Please wait a few minutes and try again.', 429);
+  if (tooMany(where, 3, 15)) return;
+  const record = await customers.accountForContact({ email, phone });
+  if (!record || record.active === false || !communications.enabled()) return;
+  const link = `${auth.siteBase(req)}/account/signin?token=${encodeURIComponent(customers.linkToken(record, { hours: 1, via: viaText ? 'sms' : 'email' }))}`;
+  if (viaText) {
+    const to = phoneNumber(record.phone);
+    const blocked = to && (await store.current().suppressions.get(to))?.blocked;
+    if (!to || blocked) return;
+    await communications.sendSms(to, `Steel Barrel Creamery: tap to open your account (works for 1 hour): ${link}`).catch(() => {});
+  } else if (communications.emailConfigured('support')) {
+    await communications.sendEmail(record.email, 'Your Steel Barrel Creamery account link', `Tap to open your account. The link works for one hour: ${link}`, 'support').catch(() => {});
+  }
+}
+
+router.post('/account/link', handle(async (req, res) => {
+  const email = String(req.body?.email || '').trim();
+  const phone = String(req.body?.phone || '').trim();
+  if (!email && !phone) throw fail('Enter your email or phone number.');
+  try {
+    await sendAccountLink(req, { email, phone: email ? '' : phone });
+  } catch (error) {
+    throw fail(error.message, error.status || 400);
+  }
+  res.json({ ok: true });
+}));
+
+// Older name for the email version.
+router.post('/account/email-link', handle(async (req, res) => {
+  try {
+    await sendAccountLink(req, { email: String(req.body?.email || '').trim() });
+  } catch (error) {
+    throw fail(error.message, error.status || 400);
+  }
+  res.json({ ok: true });
+}));
+
+router.post('/account/email-link/verify', handle(async (req, res) => {
+  try {
+    res.json(await customers.signInWithLink(req.body?.token));
+  } catch (error) {
+    throw fail(error.message, 401);
+  }
 }));
 
 router.patch('/account/me', handle(async (req, res) => {

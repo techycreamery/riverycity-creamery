@@ -7,9 +7,15 @@ const { getStripeClient } = require('./stripe');
 
 const cents = (value) => Math.round(Number(value || 0) * 100);
 
+// What they've paid and kept: payments less any refunds (an edit that lowered
+// the price may have refunded part of it).
+function netPaidCents(order) {
+  return Math.max(0, cents(order.amountPaid) - cents(order.refundedAmount));
+}
+
 function amountDueCents(order) {
   if (order.paymentStatus === 'paid') return 0;
-  return Math.max(0, cents(order.total) - cents(order.amountPaid));
+  return Math.max(0, cents(order.total) - netPaidCents(order));
 }
 
 async function ensurePaymentLink(order, by) {
@@ -30,15 +36,18 @@ async function ensureScheduleLink(order, by) {
 
 async function markPaid(order, { method, by, sessionId, amountCents }) {
   if (order.paymentStatus === 'paid') return order;
+  // A Checkout session already counted (before an edit raised the price) isn't counted twice.
+  if (sessionId && (order.paidSessions || []).includes(sessionId)) return order;
   const status = ['Pending', 'Awaiting Payment'].includes(order.status || 'Pending') ? 'Paid' : order.status;
   const changes = {
     paymentStatus: 'paid',
-    amountPaid: amountCents !== undefined ? (cents(order.amountPaid) + amountCents) / 100 : Number(order.total || 0),
+    amountPaid: (cents(order.amountPaid) + (amountCents !== undefined ? amountCents : amountDueCents(order))) / 100,
     paidAt: new Date().toISOString(),
     status
   };
   if (sessionId) {
     changes.checkoutSessionId = sessionId;
+    changes.paidSessions = [...(order.paidSessions || []), sessionId];
     changes.paymentProvider = 'stripe';
   }
   return orders.updateWithHistory(order._id, changes, { type: 'payment', by, status, text: `Paid (${method})` });
@@ -92,7 +101,7 @@ async function confirmCheckout(order, sessionId) {
     if (error?.code === 'resource_missing' || error?.statusCode === 404) return { order, paid: false };
     throw error;
   }
-  if (session.metadata?.orderId !== String(order._id)) return { order, paid: order.paymentStatus === 'paid' };
+  if (session.metadata?.orderId !== String(order._id) || (order.paidSessions || []).includes(session.id)) return { order, paid: order.paymentStatus === 'paid' };
   if (session.payment_status === 'paid') {
     const updated = await markPaid(order, { method: 'card, online', by: 'Customer', sessionId: session.id, amountCents: session.amount_total });
     return { order: updated, paid: true };
@@ -114,7 +123,7 @@ async function handleStripeEvent(event) {
   const session = event.data?.object || {};
   if (session.mode !== 'payment' || session.payment_status !== 'paid' || !session.metadata?.orderId) return false;
   const order = await orders.get(session.metadata.orderId);
-  if (!order || order.paymentStatus === 'paid') return false;
+  if (!order || order.paymentStatus === 'paid' || (order.paidSessions || []).includes(session.id)) return false;
   await markPaid(order, { method: 'card, online', by: 'Stripe', sessionId: session.id, amountCents: session.amount_total });
   return true;
 }
@@ -146,4 +155,4 @@ function startPaymentChecks(everyMinutes = 5) {
   setInterval(run, everyMinutes * 60000).unref();
 }
 
-module.exports = { amountDueCents, ensurePaymentLink, ensureScheduleLink, markPaid, createCheckout, confirmCheckout, checkPayment, handleStripeEvent, sweepUnpaid, startPaymentChecks };
+module.exports = { amountDueCents, netPaidCents, ensurePaymentLink, ensureScheduleLink, markPaid, createCheckout, confirmCheckout, checkPayment, handleStripeEvent, sweepUnpaid, startPaymentChecks };

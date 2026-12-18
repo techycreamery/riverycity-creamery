@@ -48,8 +48,15 @@ async function update(id, changes) {
 }
 
 async function create(data) {
-  if (useMongo()) return plain(await new Order(data).save());
-  return plain(inMemoryOrders.createOrder(data));
+  const order = useMongo() ? plain(await new Order(data).save()) : plain(inMemoryOrders.createOrder(data));
+  // Every customer gets an account behind the scenes, so they can sign in by email
+  // link later and see or change their orders.
+  try {
+    await require('./customers').ensureForOrder(order);
+  } catch (error) {
+    console.error('Could not keep a customer account for this order:', error.message);
+  }
+  return order;
 }
 
 // Applies changes and adds a line to the order's history.

@@ -176,4 +176,116 @@ async function upsertByPhone(phone, changes) {
   return publicCustomer(saved);
 }
 
-module.exports = { customers, publicCustomer, findByEmail, findByPhoneOnly, upsertByPhone, phoneDigits, signup, login, googleLogin, fromToken, updateProfile, newResetLink, resetPassword, upsertByEmail };
+// ---- Accounts made behind the scenes from orders ----
+// Each customer who orders gets a record (no password). They sign in with an
+// emailed link, and can set a password later with "Forgot password".
+const orderContact = (order) => {
+  const customer = order?.customer || {};
+  return {
+    email: auth.normalizeEmail(customer.email),
+    firstName: formatName(customer.firstName || ''),
+    lastName: formatName(customer.lastName || '', { lastName: true }),
+    phone: String(customer.phone || '').trim()
+  };
+};
+
+async function ensureForOrder(order) {
+  const contact = orderContact(order);
+  if (contact.email && auth.looksLikeEmail(contact.email)) {
+    const existing = await findByEmail(contact.email);
+    if (existing) {
+      const fill = {};
+      ['firstName', 'lastName', 'phone'].forEach((key) => {
+        if (!existing[key] && contact[key]) fill[key] = contact[key];
+      });
+      return Object.keys(fill).length ? customers.update(existing._id, fill) : existing;
+    }
+    return customers.insert({ ...contact, active: true, source: 'Order', accountCreatedAt: new Date().toISOString() });
+  }
+  if (phoneDigits(contact.phone).length === 10 && !(await findByPhoneOnly(contact.phone))) {
+    return customers.insert({ ...contact, email: '', active: true, source: 'Order', accountCreatedAt: new Date().toISOString() });
+  }
+  return null;
+}
+
+// Makes the accounts for everyone who ordered before this existed. Safe to run again.
+async function syncFromOrders(orderList) {
+  const records = await customers.list();
+  const emails = new Set(records.map((record) => auth.normalizeEmail(record.email)).filter(Boolean));
+  const phones = new Set(records.filter((record) => !record.email).map((record) => phoneDigits(record.phone)).filter(Boolean));
+  let made = 0;
+  // Oldest first, so the account carries the details from their first order.
+  const sorted = [...orderList].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  for (const order of sorted) {
+    const contact = orderContact(order);
+    if (contact.email && auth.looksLikeEmail(contact.email)) {
+      if (emails.has(contact.email)) continue;
+      emails.add(contact.email);
+    } else {
+      const digits = phoneDigits(contact.phone);
+      if (digits.length !== 10 || phones.has(digits)) continue;
+      phones.add(digits);
+      contact.email = '';
+    }
+    await customers.insert({ ...contact, active: true, source: 'Order', accountCreatedAt: new Date().toISOString() });
+    made += 1;
+  }
+  return made;
+}
+
+// ---- Signing in with a link sent by email or text ----
+// A signed link, so nothing needs saving. Short-lived when they ask for one;
+// longer in order emails, so "Manage your order" keeps working.
+// via 'email': the link went to the account's email. via 'sms': to its phone,
+// and signing in with it proves they have that phone (their orders placed with
+// that number then show in the account).
+const LINK_KIND = 'customer-email-link';
+
+function linkToken(customer, { hours = 1, via = 'email' } = {}) {
+  const payload = { sub: customer._id, kind: LINK_KIND, via, expiresAt: Date.now() + hours * 3600000 };
+  if (via === 'sms') payload.phone = phoneDigits(customer.phone);
+  else payload.email = customer.email;
+  return auth.sign(payload, TOKEN_SECRET());
+}
+const emailLinkToken = (customer, options = {}) => linkToken(customer, { ...options, via: 'email' });
+
+async function signInWithLink(token) {
+  const payload = auth.verify(String(token || ''), TOKEN_SECRET());
+  if (!payload || payload.kind !== LINK_KIND || !(payload.expiresAt > Date.now())) {
+    throw new Error('This sign-in link has expired. Ask for a new one.');
+  }
+  const customer = await customers.get(payload.sub);
+  const viaText = payload.via === 'sms';
+  const stillMatches = viaText
+    ? customer && phoneDigits(customer.phone).length === 10 && phoneDigits(customer.phone) === payload.phone
+    : customer && auth.normalizeEmail(customer.email) === auth.normalizeEmail(payload.email);
+  if (!stillMatches) throw new Error('This sign-in link is no longer valid. Ask for a new one.');
+  if (customer.active === false) throw new Error('This account is turned off. Please contact the creamery.');
+  const now = new Date().toISOString();
+  const changes = { lastLoginAt: now };
+  if (viaText) Object.assign(changes, { verifiedPhone: payload.phone, phoneVerifiedAt: now });
+  else changes.emailConfirmedAt = customer.emailConfirmedAt || now;
+  return sessionFor(await customers.update(customer._id, changes));
+}
+
+// "Send me an account link": finds the account for an email or phone number, or
+// makes one, so anyone can get in (and see orders placed with that email or phone).
+async function accountForContact({ email, phone } = {}) {
+  const normalized = auth.normalizeEmail(email);
+  if (normalized) {
+    if (!auth.looksLikeEmail(normalized)) throw new Error('Enter a valid email address.');
+    const existing = await findByEmail(normalized);
+    if (existing) return existing;
+    return customers.insert({ email: normalized, firstName: '', lastName: '', phone: '', active: true, source: 'Account link', accountCreatedAt: new Date().toISOString() });
+  }
+  const digits = phoneDigits(phone);
+  if (digits.length !== 10) throw new Error('Enter a 10-digit phone number.');
+  // An account that already has this number (from an order or their profile);
+  // one with an email first, since that is where their orders usually are.
+  const matches = (await customers.list()).filter((record) => phoneDigits(record.phone) === digits);
+  const existing = matches.find((record) => record.email) || matches[0];
+  if (existing) return existing;
+  return customers.insert({ email: '', firstName: '', lastName: '', phone: digits, active: true, source: 'Account link', accountCreatedAt: new Date().toISOString() });
+}
+
+module.exports = { ensureForOrder, syncFromOrders, linkToken, emailLinkToken, signInWithLink, accountForContact, customers, publicCustomer, findByEmail, findByPhoneOnly, upsertByPhone, phoneDigits, signup, login, googleLogin, fromToken, updateProfile, newResetLink, resetPassword, upsertByEmail };

@@ -147,9 +147,22 @@ function orderConfirmation(order, links) {
     price: item.price, dietaryNote: dietaryNote(item)
   }));
   const { reference, _id, createdAt, customer, fulfillmentMethod, subtotal, deliveryFee,
-    discounts, discountTotal, total, paymentStatus, amountPaid } = order;
+    discounts, discountTotal, total, paymentStatus, amountPaid, refundedAmount } = order;
   return renderOrderEmail({ reference, _id, createdAt, customer, fulfillmentMethod, items,
-    subtotal, deliveryFee, discounts, discountTotal, total, paymentStatus, amountPaid }, orderEmailDetails(order), links);
+    subtotal, deliveryFee, discounts, discountTotal, total, paymentStatus, amountPaid, refundedAmount }, orderEmailDetails(order), links);
+}
+
+// "Manage your order": signs them in to their account (made for them when they
+// ordered) for 14 days, where they can see and change the order.
+async function manageLink(order) {
+  try {
+    const customers = require('./customers');
+    const record = await customers.findByEmail(order?.customer?.email);
+    if (!record || record.active === false) return undefined;
+    return `${siteUrl()}/account/signin?token=${encodeURIComponent(customers.emailLinkToken(record, { hours: 24 * 14 }))}`;
+  } catch {
+    return undefined;
+  }
 }
 
 // Branded HTML for the payment-link and scheduling-link emails staff send from an order.
@@ -170,7 +183,7 @@ async function sendEmail(email, subject, text, purpose = 'orders', order = null,
     content: [{ type: 'text/plain', value: withFooter(text, purpose, unsubscribe) }]
   };
   if (purpose === 'orders' && order) {
-    const { html, attachments } = orderConfirmation(order, { unsubscribe, preferences: preferenceLink(email) });
+    const { html, attachments } = orderConfirmation(order, { unsubscribe, preferences: preferenceLink(email), manage: await manageLink(order) });
     payload.content.push({ type: 'text/html', value: html });
     payload.attachments = attachments;
   } else if (rich) {
@@ -351,7 +364,7 @@ async function startWorker() {
   const timer = setInterval(tick, 10000); timer.unref(); void tick();
 }
 module.exports = {
-  enabled, siteUrl, record, queue, queueOrder, notifyOrder, orderText, orderEmailDetails, orderEmailDetailsText,
+  enabled, siteUrl, manageLink, record, queue, queueOrder, notifyOrder, orderText, orderEmailDetails, orderEmailDetailsText,
   smsBody, helpText, emailSender, emailConfigured, orderConfirmation, linkEmail, sendEmail, sendSms,
   processMessage, handleInboundSms, smsAudience, queueSmsCampaign, tick, startWorker, SMS_KINDS
 };
