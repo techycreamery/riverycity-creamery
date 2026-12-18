@@ -14,7 +14,7 @@ function Footer() {
   }, []);
   return (
     <footer className="footer" id="visit">
-      <RivetBand items={['Steel Barrel Creamery', 'Scooping happiness.', 'Missoula, MT', 'Made in small batches']} />
+      <RivetBand items={['Steel Barrel Creamery', 'Scooping happiness.', 'Made in small batches']} />
       <div className="footer-panel">
         <div>
           <p>Steel Barrel Creamery</p>
