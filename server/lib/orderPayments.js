@@ -107,4 +107,43 @@ async function checkPayment(order) {
   return { ...result, note: result.paid ? 'Payment received.' : 'Not paid yet.' };
 }
 
-module.exports = { amountDueCents, ensurePaymentLink, ensureScheduleLink, markPaid, createCheckout, confirmCheckout, checkPayment };
+// Stripe webhook: a payment link was paid (even if the customer closed the tab
+// before coming back to the site).
+async function handleStripeEvent(event) {
+  if (!['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)) return false;
+  const session = event.data?.object || {};
+  if (session.mode !== 'payment' || session.payment_status !== 'paid' || !session.metadata?.orderId) return false;
+  const order = await orders.get(session.metadata.orderId);
+  if (!order || order.paymentStatus === 'paid') return false;
+  await markPaid(order, { method: 'card, online', by: 'Stripe', sessionId: session.id, amountCents: session.amount_total });
+  return true;
+}
+
+// Backup for a missed webhook: asks Stripe about every open payment link.
+async function sweepUnpaid({ maxAgeDays = 45 } = {}) {
+  if (!getStripeClient()) return 0;
+  const cutoff = Date.now() - maxAgeDays * 86400000;
+  const waiting = (await orders.list()).filter((order) =>
+    order.checkoutSessionId && order.paymentStatus !== 'paid' && order.status !== 'Cancelled' &&
+    new Date(order.paymentLinkCreatedAt || order.createdAt || 0).getTime() >= cutoff);
+  let marked = 0;
+  for (const order of waiting) {
+    try {
+      const result = await confirmCheckout(order, order.checkoutSessionId);
+      if (result.paid) marked += 1;
+    } catch (error) {
+      console.error(`Payment check failed for order ${orders.reference(order)}:`, error.message);
+    }
+  }
+  return marked;
+}
+
+function startPaymentChecks(everyMinutes = 5) {
+  const run = () => sweepUnpaid()
+    .then((marked) => { if (marked) console.log(`Payment check: ${marked} order(s) marked paid.`); })
+    .catch((error) => console.error('Payment check failed:', error.message));
+  setTimeout(run, 20000).unref();
+  setInterval(run, everyMinutes * 60000).unref();
+}
+
+module.exports = { amountDueCents, ensurePaymentLink, ensureScheduleLink, markPaid, createCheckout, confirmCheckout, checkPayment, handleStripeEvent, sweepUnpaid, startPaymentChecks };

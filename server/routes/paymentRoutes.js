@@ -153,6 +153,7 @@ router.post('/confirm-order', async (req, res) => {
           paymentProvider: 'stripe',
           paymentIntentId,
           paymentStatus: paymentIntent.status,
+          status: paymentIntent.status === 'succeeded' ? 'Paid' : 'Pending',
           amountPaid: paidAmount,
           paymentMethodBrand: cardDetails.brand,
           paymentMethodLast4: cardDetails.last4
@@ -165,6 +166,7 @@ router.post('/confirm-order', async (req, res) => {
           paymentProvider: 'stripe',
           paymentIntentId,
           paymentStatus: paymentIntent.status,
+          status: paymentIntent.status === 'succeeded' ? 'Paid' : 'Pending',
           amountPaid: paidAmount,
           paymentMethodBrand: cardDetails.brand,
           paymentMethodLast4: cardDetails.last4

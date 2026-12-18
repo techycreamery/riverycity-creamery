@@ -167,6 +167,7 @@ publicRoutes.post('/stripe/webhook', async (req, res) => {
   }
   try {
     await subscriptions.handleEvent(event);
+    await require('../lib/orderPayments').handleStripeEvent(event);
   } catch (error) {
     console.error('Stripe webhook failed:', error.message);
     return res.status(500).json({ error: 'Could not process the event.' });

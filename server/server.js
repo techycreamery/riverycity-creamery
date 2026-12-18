@@ -45,6 +45,7 @@ app.get('/', (req, res) => {
 const PORT = process.env.PORT || 5001;
 const startServer = () => {
   require('./lib/communications').startWorker();
+  require('./lib/orderPayments').startPaymentChecks();
   if (mongoose.connection.readyState !== 1) {
     // Without MongoDB, make sure every party-night order is in the saved orders file.
     const added = require('./lib/inMemoryOrders').importOrders(require('./lib/partyOrderLog').readAll());
