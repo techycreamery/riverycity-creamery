@@ -26,7 +26,7 @@ function ResetPasswordPage({ openCart, cartCount = 0 }) {
     try {
       await accountRequest('/reset-request', { method: 'POST', body: { email: form.email } });
       setMessage(
-        "If there's an account for that email, we'll send it a reset link. If it doesn't arrive, email info@steelbarrelcreamery.com and we'll send you one."
+        "If there's an account for that email, we'll send it a reset link. If it doesn't arrive, email hello@steelbarrelcreamery.com and we'll send you one."
       );
     } catch (requestError) {
       setError(requestError.message);

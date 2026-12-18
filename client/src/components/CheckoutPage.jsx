@@ -195,7 +195,7 @@ function CheckoutForm({
         </div>
         <div className="sms-disclosure">
           <p><strong>Msg &amp; data rates may apply.</strong> Message frequency varies by message type. You are not required to consent as a condition of purchase.</p>
-          <p>Reply <strong>STOP</strong> to opt out of any or all messages at any time. Reply <strong>HELP</strong> for help or contact us at <a href="mailto:info@steelbarrelcreamery.com">info@steelbarrelcreamery.com</a>.</p>
+          <p>Reply <strong>STOP</strong> to opt out of any or all messages at any time. Reply <strong>HELP</strong> for help or contact us at <a href="mailto:hello@steelbarrelcreamery.com">hello@steelbarrelcreamery.com</a>.</p>
           <p>For more information, see our <a href="/terms#sms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
         </div>
         <p className="account-helper">Existing opt-outs stay in effect until you change them through a secure link.</p>

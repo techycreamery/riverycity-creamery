@@ -92,7 +92,7 @@ async function ensureDefault() {
     name: 'Steel Barrel Creamery Missoula',
     address: { street: '', city: 'Missoula', state: 'MT', zip: '' },
     phone: '(406) 218-6410',
-    email: 'info@steelbarrelcreamery.com',
+    email: 'hello@steelbarrelcreamery.com',
     owner: { name: '', email: '', phone: '' },
     hours: defaultHours(),
     closedDates: [],

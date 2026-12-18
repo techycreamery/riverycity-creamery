@@ -35,7 +35,7 @@ function Footer() {
         </div>
         <div>
           <p>
-            <a href="mailto:info@steelbarrelcreamery.com">info@steelbarrelcreamery.com</a>
+            <a href="mailto:hello@steelbarrelcreamery.com">hello@steelbarrelcreamery.com</a>
           </p>
           <p>
             <a href="tel:+14062186410">(406) 218-6410</a>

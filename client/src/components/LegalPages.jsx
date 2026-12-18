@@ -7,7 +7,7 @@ import SiteHeader from './SiteHeader';
 // the SMS program (server/lib/communications.js) and who we share data with.
 const BRAND = 'Steel Barrel Creamery';
 const COMPANY = 'Steel Barrel, Inc.';
-const EMAIL = 'info@steelbarrelcreamery.com';
+const EMAIL = 'hello@steelbarrelcreamery.com';
 const PHONE = '(406) 218-6410';
 const PHONE_HREF = 'tel:+14062186410';
 const SITE = 'steelbarrelcreamery.com';
