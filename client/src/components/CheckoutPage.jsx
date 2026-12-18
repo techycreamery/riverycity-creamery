@@ -120,6 +120,7 @@ function CheckoutForm({
   pricing
 }) {
   const partyNight = Boolean(pricing?.partyNight);
+  const freeOrder = !partyNight && paymentIntentStatus === 'free';
   const deliveryClosed = pricing ? !pricing.deliveryOpen : false;
   const stripe = useStripe();
   const elements = useElements();
@@ -297,7 +298,13 @@ function CheckoutForm({
             <p>No card needed. Tap Save Order and then we will send you a payment link within the week.</p>
           </div>
         ) : null}
-        {!partyNight && !stripePublishableKey ? (
+        {freeOrder ? (
+          <div className="party-payment-note">
+            <strong>Nothing to pay</strong>
+            <p>{pricing?.discountCode ? `${pricing.discountCode} covers your whole order` : 'Your order total is $0'}, so no card is needed. Tap Place Order to finish.</p>
+          </div>
+        ) : null}
+        {!partyNight && !freeOrder && !stripePublishableKey ? (
           <p className="order-message order-message-error">
             Stripe publishable key is missing. Add `VITE_STRIPE_PUBLISHABLE_KEY` to enable checkout.
           </p>
@@ -346,14 +353,14 @@ function CheckoutForm({
         className="button button-primary"
         disabled={
           !form.agreeTerms ||
-          (partyNight
+          (partyNight || freeOrder
             ? !cart.length || paymentIntentStatus === 'loading' || status.type === 'loading'
             : !cart.length || !paymentClientSecret || !stripe || !elements || !paymentElementReady || paymentIntentStatus === 'loading' || status.type === 'loading')
         }
       >
         {status.type === 'loading'
-          ? partyNight ? 'Saving Order...' : 'Processing Payment...'
-          : partyNight ? `Save Order${pricing ? ` ${currency(pricing.total)}` : ''}` : 'Pay & Submit Order'}
+          ? partyNight ? 'Saving Order...' : freeOrder ? 'Placing Order...' : 'Processing Payment...'
+          : partyNight ? `Save Order${pricing ? ` ${currency(pricing.total)}` : ''}` : freeOrder ? 'Place Order ($0.00)' : 'Pay & Submit Order'}
       </button>
 
       {status.type !== 'idle' ? (
@@ -505,6 +512,13 @@ function CheckoutPage({ onOrderComplete }) {
           // Party night: no card. The order is saved when the customer taps Pay.
           setPaymentClientSecret('');
           setPaymentIntentStatus('party');
+          return;
+        }
+
+        if (Math.round(Number(priced.total) * 100) === 0 && !priced.needsDeliveryZip) {
+          // A discount covers everything: nothing to charge, so no card form.
+          setPaymentClientSecret('');
+          setPaymentIntentStatus('free');
           return;
         }
 
@@ -776,7 +790,9 @@ function CheckoutPage({ onOrderComplete }) {
       return;
     }
 
-    if (!paymentClientSecret || !pricing) {
+    const freeOrder = paymentIntentStatus === 'free';
+
+    if (!freeOrder && (!paymentClientSecret || !pricing)) {
       setStatus({ type: 'error', message: 'Secure payment is still loading. Try again in a moment.' });
       return;
     }
@@ -809,6 +825,33 @@ function CheckoutPage({ onOrderComplete }) {
         setStatus({ type: 'error', message: "We couldn't check the pickup time. Please try again." });
         return;
       }
+    }
+
+    if (freeOrder) {
+      if (form.fulfillmentMethod === 'delivery' && !form.deliveryWindow) {
+        setStatus({ type: 'error', message: 'Choose a delivery window.' });
+        return;
+      }
+      setStatus({ type: 'loading', message: 'Placing your order...' });
+      try {
+        const response = await fetch('/api/payments/free-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildOrderPayload(form, cart, pricing, pricing.discountCode || ''))
+        });
+        const payload = await readJson(response);
+        if (!response.ok) {
+          throw new Error(payload.error || 'Unable to place your order.');
+        }
+        const receipt = saveOrderConfirmation(payload);
+        localStorage.setItem('riverCityCart', '[]');
+        window.dispatchEvent(new Event('river-city-cart-updated'));
+        setCart([]);
+        onOrderComplete(receipt);
+      } catch (error) {
+        setStatus({ type: 'error', message: error.message || 'There was a problem placing your order.' });
+      }
+      return;
     }
 
     setStatus({ type: 'loading', message: 'Submitting your order...' });

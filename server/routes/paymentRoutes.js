@@ -29,6 +29,9 @@ function requireStripe() {
   return stripe;
 }
 
+// Stripe won't charge a card less than 50 cents (USD).
+const STRIPE_MINIMUM_CENTS = 50;
+
 function amountToCents(amount) {
   return Math.round(Number(amount) * 100);
 }
@@ -81,8 +84,15 @@ router.post('/create-intent', async (req, res) => {
     if (priced.partyNight) {
       return res.status(409).json({ error: "Tonight's party orders are paid later by payment link, not by card here.", code: 'PARTY_NIGHT' });
     }
-    const stripe = requireStripe();
     assertTotalMatches(priced.total, req.body?.total);
+    const totalCents = amountToCents(priced.total);
+    if (totalCents <= 0) {
+      return res.status(409).json({ error: 'Nothing to pay: this order is free.', code: 'NO_PAYMENT_NEEDED' });
+    }
+    if (totalCents < STRIPE_MINIMUM_CENTS) {
+      return res.status(400).json({ error: 'Card payments must be at least $0.50. Add an item or remove the discount code.', code: 'BELOW_CARD_MINIMUM' });
+    }
+    const stripe = requireStripe();
 
     const paymentIntent = await stripe.paymentIntents.create({
       amount: amountToCents(priced.total),
@@ -181,6 +191,47 @@ router.post('/confirm-order', async (req, res) => {
     // Queue the confirmation and reminder now; the worker's scan is the fallback.
     notifyOrder(saved);
 
+    return res.status(201).json(saved);
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+// A discount code covers the whole order: there's nothing to charge, so the order
+// is placed without Stripe (which can't take a $0 payment).
+router.post('/free-order', async (req, res) => {
+  try {
+    const priced = await priceOrder(req.body || {});
+    if (priced.partyNight) {
+      return res.status(409).json({ error: "Tonight's party orders are saved with Save Order instead.", code: 'PARTY_NIGHT' });
+    }
+    assertTotalMatches(priced.total, req.body?.total);
+    if (amountToCents(priced.total) !== 0) {
+      throw createHttpError(400, 'This order has a balance to pay, so it needs a card.');
+    }
+    const { orderData, computedTotal } = await normalizeOrderPayload(req.body);
+    if (amountToCents(computedTotal) !== 0) {
+      throw createHttpError(400, 'This order has a balance to pay, so it needs a card.');
+    }
+    const data = {
+      ...orderData,
+      communicationConsent: { ...choices(req.body.communicationPreferences), recordedAt: new Date().toISOString() },
+      termsAcceptedAt: req.body.termsAccepted === true ? new Date().toISOString() : undefined,
+      paymentProvider: 'none',
+      paymentStatus: 'paid',
+      status: 'Paid',
+      amountPaid: 0,
+      paidAt: new Date().toISOString(),
+      statusHistory: [{ at: new Date().toISOString(), type: 'payment', by: 'Customer', status: 'Paid', text: `No charge: ${orderData.discountCode ? `discount code ${orderData.discountCode} covered the total` : 'total was $0'}` }]
+    };
+    const saved = mongoose.connection.readyState === 1 ? await new Order(data).save() : inMemoryOrders.createOrder(data);
+    const plain = saved.toObject ? saved.toObject() : saved;
+
+    await require('../lib/automation').fire('order.created', { order: plain });
+    if (orderData.discountCode) {
+      await recordUse(orderData.discountCode).catch((error) => console.error('Could not record discount use:', error.message));
+    }
+    notifyOrder(saved);
     return res.status(201).json(saved);
   } catch (error) {
     return sendError(res, error);

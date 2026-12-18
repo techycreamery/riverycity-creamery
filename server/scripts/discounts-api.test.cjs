@@ -147,3 +147,57 @@ test('admin creates a code; checkout, payment and the saved order all use it', a
     server.close();
   }
 });
+
+test('a code that covers the whole order: no card, the order is placed for $0', async () => {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/admin', require('../routes/adminRoutes'));
+  app.use('/api/payments', require('../routes/paymentRoutes'));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  try {
+    const login = await request(server, 'POST', '/api/admin/login', { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD });
+    const token = login.body.token;
+    const made = await request(server, 'POST', '/api/admin/discounts', {
+      code: 'ONTHEHOUSE',
+      benefits: [{ target: 'delivery', type: 'percent', value: 100 }, { target: 'order', type: 'percent', value: 100 }]
+    }, token);
+    assert.equal(made.status, 201);
+
+    const zip = Object.keys(DELIVERY_FEES_BY_ZIP)[0];
+    const order = {
+      items: [{ productId: 'take-home', size: 'Quart', flavor: 'Chocolate', quantity: 1, price: 11.95 }],
+      fulfillmentMethod: 'delivery',
+      deliveryZip: zip,
+      discountCode: 'onthehouse',
+      deliveryWindow: 'Tomorrow 2-4 PM',
+      customer: { firstName: 'Free', lastName: 'Scoop', email: 'free@example.invalid', phone: '4065550101', address: '2 Main St' }
+    };
+    const quote = await request(server, 'POST', '/api/payments/price-cart', order);
+    assert.equal(quote.body.total, 0);
+
+    const intentsBefore = created.length;
+    const intent = await request(server, 'POST', '/api/payments/create-intent', { ...order, total: 0 });
+    assert.equal(intent.status, 409);
+    assert.equal(intent.body.code, 'NO_PAYMENT_NEEDED');
+    assert.equal(created.length, intentsBefore, 'Stripe is never asked for a $0 payment');
+
+    const placed = await request(server, 'POST', '/api/payments/free-order', { ...order, total: 0 });
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    assert.equal(placed.body.total, 0);
+    assert.equal(placed.body.paymentStatus, 'paid');
+    assert.equal(placed.body.status, 'Paid');
+    assert.equal(placed.body.amountPaid, 0);
+    assert.equal(placed.body.discountCode, 'ONTHEHOUSE');
+    assert.match(placed.body.statusHistory[0].text, /ONTHEHOUSE/);
+
+    // Without the code there's a balance, so a free order is refused.
+    const notFree = await request(server, 'POST', '/api/payments/free-order', { ...order, discountCode: '', total: 0 });
+    assert.equal(notFree.status, 409);
+    const lied = await request(server, 'POST', '/api/payments/price-cart', { ...order, discountCode: '' });
+    const paying = await request(server, 'POST', '/api/payments/free-order', { ...order, discountCode: '', total: lied.body.total });
+    assert.equal(paying.status, 400);
+  } finally {
+    server.close();
+  }
+});
