@@ -367,3 +367,182 @@ h3 {
 body {
   overflow-x: clip;
 }
+
+/* ---------- "Find an order" widget: navy pill, cream card, offset shadows ---------- */
+.order-support-launcher {
+  padding: 5px 18px 5px 5px;
+  gap: 10px;
+  border: 2px solid var(--sb-navy);
+  background: var(--sb-navy);
+  color: var(--sb-cream);
+  box-shadow: 4px 4px 0 var(--sb-copper);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.order-support-launcher:hover,
+.order-support-launcher:focus-visible {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--sb-rose);
+}
+
+.order-support-launcher:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--sb-copper);
+}
+
+.order-support-launcher span {
+  width: 40px;
+  height: 40px;
+  background: var(--sb-cream);
+}
+
+.order-support-launcher span img {
+  width: 28px;
+  height: auto;
+  display: block;
+}
+
+.order-support-launcher strong {
+  font-family: var(--sb-mono);
+  font-weight: 500;
+  font-size: 0.82rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.order-support-panel {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 2px solid var(--sb-navy);
+  background: var(--sb-cream);
+  box-shadow: 8px 8px 0 var(--sb-rose);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.order-support-panel-header {
+  align-items: center;
+  padding: 14px 16px 14px 18px;
+  background: var(--sb-navy);
+  color: var(--sb-cream);
+}
+
+.order-support-panel-header .eyebrow {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sb-rose);
+  font-family: var(--sb-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+}
+
+.order-support-panel-header h2 {
+  margin: 2px 0 0;
+  font-family: var(--sb-serif);
+  font-size: 1.4rem;
+  color: var(--sb-cream);
+}
+
+.order-support-close {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid rgba(250, 246, 238, 0.5);
+  background: transparent;
+  color: var(--sb-cream);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.order-support-close:hover,
+.order-support-close:focus-visible {
+  background: var(--sb-cream);
+  color: var(--sb-navy);
+}
+
+.order-support-panel .chat-thread {
+  padding: 16px 18px 4px;
+  max-height: 340px;
+}
+
+.order-support-panel .chat-bubble {
+  padding: 12px 14px;
+  border-radius: 16px 16px 16px 4px;
+  border: 1.5px solid rgba(7, 58, 80, 0.18);
+  background: #fff;
+  color: var(--sb-navy);
+}
+
+.order-support-panel .chat-bubble span {
+  margin-bottom: 4px;
+  font-family: var(--sb-mono);
+  font-weight: 500;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: var(--sb-steel);
+}
+
+.order-support-panel .chat-bubble-customer {
+  border-radius: 16px 16px 4px 16px;
+  border-color: var(--sb-navy);
+  background: var(--sb-navy);
+  color: var(--sb-cream);
+  box-shadow: 3px 3px 0 var(--sb-copper);
+}
+
+.order-support-panel .chat-bubble-customer span {
+  color: var(--sb-rose);
+}
+
+.order-support-panel .chat-composer {
+  margin: 12px 18px 18px;
+  padding: 14px;
+  gap: 10px;
+  border-radius: 14px;
+  border: 2px solid var(--sb-navy);
+  background: #fff;
+}
+
+.order-support-panel .chat-label {
+  font-family: var(--sb-mono);
+  font-weight: 500;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+}
+
+.order-support-panel .chat-composer textarea {
+  border: 1.5px solid rgba(7, 58, 80, 0.25);
+  border-radius: 10px;
+  background: var(--sb-cream);
+  color: var(--sb-navy);
+}
+
+.order-support-panel .chat-composer textarea:focus {
+  outline: 2px solid var(--sb-rose);
+  outline-offset: 1px;
+  border-color: var(--sb-navy);
+}
+
+.order-support-panel .chat-composer-footer p {
+  color: var(--sb-steel);
+}
+
+/* Phones: just the round pail button */
+@media (max-width: 720px) {
+  .order-support-launcher {
+    padding: 4px;
+    gap: 0;
+  }
+  .order-support-launcher span {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-support-launcher { transition: none; }
+}

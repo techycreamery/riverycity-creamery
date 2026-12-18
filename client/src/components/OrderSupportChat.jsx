@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import pailLogo from '../assets/steel-barrel-logo.svg';
 
 function buildPrompt(details) {
   if (!details.orderId && !details.reference && (!details.email || !details.phone)) {
@@ -116,7 +117,7 @@ function OrderSupportChat({ hidden = false }) {
           <div className="order-support-panel-header">
             <div>
               <span className="eyebrow">Order Help</span>
-              <h2>Order assistant</h2>
+              <h2>Find your order</h2>
             </div>
             <button
               type="button"
@@ -124,7 +125,7 @@ function OrderSupportChat({ hidden = false }) {
               onClick={() => setOpen(false)}
               aria-label="Close order support"
             >
-              Close
+              <span aria-hidden="true">×</span>
             </button>
           </div>
 
@@ -174,7 +175,9 @@ function OrderSupportChat({ hidden = false }) {
         onClick={() => setOpen((current) => !current)}
         aria-label={open ? 'Hide order support' : 'Open order support'}
       >
-        <span>SB</span>
+        <span>
+          <img src={pailLogo} alt="" aria-hidden="true" />
+        </span>
         <strong>Find an order</strong>
       </button>
     </div>
