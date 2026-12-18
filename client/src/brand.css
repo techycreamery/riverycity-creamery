@@ -615,3 +615,172 @@ body {
     padding: 0 14px;
   }
 }
+
+/* ---------- Builders (cake, party box, scoops, boxes, sandwiches, drinks) ----------
+   Cream drawer, white sections with a navy line, choices that look like the
+   site's tiles: a navy outline and a copper patch behind the one picked. */
+.cake-builder-drawer {
+  background: var(--sb-cream);
+  border-left: 2px solid var(--sb-navy);
+}
+
+.cake-builder-drawer .cart-drawer-head h2 {
+  font-family: var(--sb-serif);
+  font-size: 1.6rem;
+}
+
+.cake-builder-drawer .cart-close {
+  padding: 7px 14px;
+  border: 2px solid var(--sb-navy);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--sb-navy);
+  font-family: var(--sb-mono);
+  font-weight: 500;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cake-builder-drawer .cart-close:hover,
+.cake-builder-drawer .cart-close:focus-visible {
+  background: var(--sb-navy);
+  color: var(--sb-cream);
+}
+
+.cake-builder-drawer .checkout-section {
+  padding: 18px;
+  border: 2px solid var(--sb-navy);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 4px 4px 0 var(--sb-sky);
+}
+
+.cake-builder-drawer .checkout-section h2,
+.cake-builder-drawer .checkout-section h3 {
+  font-family: var(--sb-serif);
+  color: var(--sb-navy);
+}
+
+.cake-builder-drawer .cake-builder label,
+.cake-builder-drawer .product-select-label {
+  color: var(--sb-navy);
+}
+
+/* Shape, size and sauce choices */
+.cake-builder-drawer .cake-shape-button,
+.cake-builder-drawer .cake-size-button,
+.cake-builder-drawer .cake-sauce-button {
+  border: 2px solid rgba(7, 58, 80, 0.22);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--sb-navy);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+}
+
+.cake-builder-drawer .cake-shape-button:hover,
+.cake-builder-drawer .cake-size-button:hover,
+.cake-builder-drawer .cake-sauce-button:hover {
+  border-color: var(--sb-navy);
+}
+
+.cake-builder-drawer .cake-shape-button-active,
+.cake-builder-drawer .cake-size-button-active,
+.cake-builder-drawer .cake-sauce-button-active {
+  border-color: var(--sb-navy);
+  background: var(--sb-blush);
+  box-shadow: 3px 3px 0 var(--sb-copper);
+  transform: translate(-1px, -1px);
+}
+
+.cake-builder-drawer .cake-sauce-button {
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 600;
+}
+
+.cake-builder-drawer .cake-size-button strong {
+  font-family: var(--sb-serif);
+  font-size: 1.02rem;
+}
+
+.cake-builder-drawer .cake-size-button span,
+.cake-builder-drawer .cake-extra-layer-head span,
+.cake-builder-drawer .cake-extra-layer-empty {
+  color: var(--sb-steel);
+}
+
+.cake-builder-drawer .cake-shape-icon {
+  width: 64px;
+  height: 52px;
+}
+
+/* Dropdowns and text boxes */
+.cake-builder-drawer .product-select {
+  border: 1.5px solid rgba(7, 58, 80, 0.3);
+  border-radius: 10px;
+  background-color: var(--sb-cream);
+  color: var(--sb-navy);
+  font-weight: 600;
+}
+
+.cake-builder-drawer .product-select:focus {
+  outline: 2px solid var(--sb-rose);
+  outline-offset: 1px;
+  border-color: var(--sb-navy);
+}
+
+.cake-builder-drawer .cart-edit-button {
+  color: var(--sb-raspberry);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Footer: total and the add button */
+.cake-builder-drawer .cart-drawer-foot {
+  padding-top: 14px;
+  border-top: 2px solid var(--sb-navy);
+}
+
+.cake-builder-drawer .cart-drawer-total {
+  font-family: var(--sb-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.86rem;
+  color: var(--sb-navy);
+}
+
+.cake-builder-drawer .cart-drawer-total strong {
+  font-family: var(--sb-serif);
+  font-size: 1.3rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cake-builder-drawer .cart-drawer-foot .button-primary {
+  border-radius: 12px;
+}
+
+.cake-builder-drawer .party-pick-status {
+  color: var(--sb-steel);
+}
+
+.cake-builder-drawer .party-pick-status-needed {
+  color: var(--sb-cherry);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cake-builder-drawer .cake-shape-button,
+  .cake-builder-drawer .cake-size-button,
+  .cake-builder-drawer .cake-sauce-button { transition: none; }
+}
+
+.cake-builder-drawer .cart-edit-button {
+  white-space: nowrap;
+}
+
+/* Room for the sections' offset shadow inside the scroll area. */
+.cake-builder-drawer .cake-builder-drawer-body {
+  padding-right: 8px;
+  padding-bottom: 6px;
+}

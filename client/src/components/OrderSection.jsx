@@ -64,8 +64,8 @@ import whiteChocolateMacadamiaImage from '../assets/white_chocolate_macadamia.jp
 import pintIcon from '../assets/pint_icon.svg';
 import quartIcon from '../assets/quart_icon.svg';
 import halfGallonIcon from '../assets/half_gallon_icon.svg';
-import roundCakeIcon from '../assets/round_cake_icon.png';
-import sheetCakeIcon from '../assets/sheet_cake_icon.png';
+import roundCakeIcon from '../assets/round_cake_icon.svg';
+import sheetCakeIcon from '../assets/sheet_cake_icon.svg';
 import { takeHomeFlavors } from './flavorCatalog';
 import pupTraxIllustration from '../assets/illustrations/pup_trax.svg';
 import kitTraxIllustration from '../assets/illustrations/kit_trax.svg';

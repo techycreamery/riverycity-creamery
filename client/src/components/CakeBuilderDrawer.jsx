@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import roundCakeIcon from '../assets/round_cake_icon.png';
-import sheetCakeIcon from '../assets/sheet_cake_icon.png';
+import roundCakeIcon from '../assets/round_cake_icon.svg';
+import sheetCakeIcon from '../assets/sheet_cake_icon.svg';
 
 const cakeSizes = [
   { name: '7 Inch Cake', servings: '4 - 6 servings', price: 28.95 },
