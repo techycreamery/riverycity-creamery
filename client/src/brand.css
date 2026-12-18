@@ -546,3 +546,72 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .order-support-launcher { transition: none; }
 }
+
+/* ---------- View Cart bar: lined up with the "Find an order" button ----------
+   Same height, same distance from the bottom, same navy-with-copper look. */
+.cart-total-bar {
+  box-sizing: border-box;
+  height: 54px;
+  bottom: 20px;
+  padding: 0 6px 0 20px;
+  border: 2px solid var(--sb-navy);
+  background: var(--sb-navy);
+  color: var(--sb-cream);
+  box-shadow: 4px 4px 0 var(--sb-copper);
+}
+
+.cart-total-bar-flash {
+  background: var(--sb-steel);
+  border-color: var(--sb-navy);
+}
+
+.cart-total-bar-added {
+  color: var(--sb-rose);
+}
+
+.cart-total-bar-button {
+  height: 40px;
+  padding: 0 18px;
+  background: var(--sb-cream);
+  color: var(--sb-navy);
+  font-family: var(--sb-mono);
+  font-weight: 500;
+}
+
+.order-support-launcher {
+  box-sizing: border-box;
+  height: 54px;
+}
+
+@media (max-width: 720px) {
+  .order-support-widget {
+    right: 14px;
+    bottom: 14px;
+  }
+
+  .order-support-launcher {
+    height: 52px;
+    width: 52px;
+    padding: 2px;
+    justify-content: center;
+  }
+
+  .order-support-launcher span {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* Same height and bottom as the round button, 12px to its left. */
+  .cart-total-bar {
+    height: 52px;
+    bottom: 14px;
+    left: 14px;
+    right: calc(14px + 52px + 12px);
+    padding: 0 5px 0 16px;
+  }
+
+  .cart-total-bar-button {
+    height: 38px;
+    padding: 0 14px;
+  }
+}
