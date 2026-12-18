@@ -151,13 +151,30 @@ function CheckoutForm({
 
       <section className="checkout-section">
         <h2>Stay in the loop</h2>
-        <label className="communication-choice"><input type="checkbox" name="orderEmail" checked={form.orderEmail} onChange={handleChange} /><span>Email me order updates</span></label>
+        <h3 className="consent-group-title">Order updates</h3>
         <div className="sms-consent-cards">
+          <label className="sms-consent-card">
+            <input type="checkbox" name="orderEmail" checked={form.orderEmail} onChange={handleChange} />
+            <span>
+              <strong>Email me order updates</strong>
+              <span>Your order confirmation and pickup or delivery reminders, sent to the email above.</span>
+            </span>
+          </label>
           <label className="sms-consent-card">
             <input type="checkbox" name="orderSms" checked={form.orderSms} onChange={handleChange} />
             <span>
               <strong>Text me order updates</strong>
               <span>Order confirmations and pickup or delivery reminders from Steel Barrel Creamery, sent to the phone number above. About 2 messages per order.</span>
+            </span>
+          </label>
+        </div>
+        <h3 className="consent-group-title">New flavors and offers <span>(optional)</span></h3>
+        <div className="sms-consent-cards">
+          <label className="sms-consent-card">
+            <input type="checkbox" name="marketingEmail" checked={form.marketingEmail} onChange={handleChange} />
+            <span>
+              <strong>Email me new flavors, offers, and creamery news</strong>
+              <span>We’ll send a verification link before subscribing you. Unsubscribe in any marketing email or manage preferences in your account.</span>
             </span>
           </label>
           <label className="sms-consent-card">
@@ -173,8 +190,7 @@ function CheckoutForm({
           <p>Reply <strong>STOP</strong> to opt out of any or all messages at any time. Reply <strong>HELP</strong> for help or contact us at <a href="mailto:info@steelbarrelcreamery.com">info@steelbarrelcreamery.com</a>.</p>
           <p>For more information, see our <a href="/terms#sms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
         </div>
-        <label className="communication-choice"><input type="checkbox" name="marketingEmail" checked={form.marketingEmail} onChange={handleChange} /><span>Email me new flavors, offers, and creamery news</span></label>
-        <p className="account-helper">Marketing is optional. We’ll send a verification link before subscribing you. Unsubscribe in any marketing email or manage preferences in your account. Existing opt-outs stay in effect until you change them through a secure link.</p>
+        <p className="account-helper">Existing opt-outs stay in effect until you change them through a secure link.</p>
       </section>
       <section className="checkout-section">
         <h2>Fulfillment</h2>

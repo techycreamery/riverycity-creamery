@@ -6509,3 +6509,11 @@ body.size-sheet-open .order-support-launcher {
 .catalog-unlinked summary { cursor: pointer; font-weight: 700; color: #8a4a1f; }
 .catalog-unlinked p { margin: 6px 0 0; }
 .production-link { font: inherit; font-size: 0.85rem; padding: 3px 6px; border: 1px solid #e7c9a8; border-radius: 8px; background: #fff7ec; color: #8a4a1f; max-width: 210px; }
+
+/* Checkout: message choices grouped by purpose */
+.consent-group-title { margin: 1.25rem 0 .5rem; font-size: 1rem; font-weight: 700; }
+.consent-group-title span { font-weight: 400; color: rgba(29, 45, 57, 0.65); }
+.checkout-section .consent-group-title + .sms-consent-cards { margin-top: 0; }
+.sms-consent-card { margin: 0 !important; text-transform: none; letter-spacing: normal; }
+.sms-consent-card > span { min-width: 0; text-align: left; }
+.checkout-section .sms-disclosure + .account-helper { margin-top: 0; font-size: .88rem; color: rgba(29, 45, 57, 0.78); }
