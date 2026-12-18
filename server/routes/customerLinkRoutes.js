@@ -9,6 +9,9 @@ const launch = require('../lib/launch');
 const orderEdits = require('../lib/orderEdits');
 const store = require('../lib/communicationStore');
 const { phoneNumber } = require('../lib/communicationSecurity');
+const customerCredit = require('../lib/customerCredit');
+const storeCredit = require('../lib/storeCredit');
+const discounts = require('../lib/discounts');
 const { buildWindows, buildPickupTimes, resolveDeliveryWindow } = require('./deliveryWindowsRoutes');
 
 // Pages customers reach from links: paying for an order, choosing a pickup or
@@ -177,8 +180,38 @@ router.get('/account/me', handle(async (req, res) => {
   // An account made from a texted link has no name yet: use the one on their latest order.
   const shown = customers.publicCustomer(customer);
   if (!shown.firstName && mine[0]?.customer?.firstName) Object.assign(shown, { firstName: mine[0].customer.firstName, lastName: mine[0].customer.lastName || '' });
-  res.json({ customer: shown, orders: mine.map((order) => accountOrder(order, auth.siteBase(req))) });
+  res.json({
+    customer: shown,
+    orders: mine.map((order) => accountOrder(order, auth.siteBase(req))),
+    storeCredit: await accountCredit(customer),
+    discountCodes: await accountCodes(customer)
+  });
 }));
+
+// Their store credit: the balance and the latest changes to it.
+async function accountCredit(customer) {
+  const entries = [];
+  for (const key of customerCredit.keysFor(customer)) entries.push(...(await storeCredit.entriesFor(key)));
+  entries.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  return {
+    balance: (await customerCredit.balanceCents(customer)) / 100,
+    history: entries.slice(0, 8).map((entry) => ({ at: entry.at, amount: Number(entry.amountCents || 0) / 100, reason: entry.reason || '' }))
+  };
+}
+
+// Discount codes set aside for their email or phone that still work.
+async function accountCodes(customer) {
+  const phone = customer.verifiedPhone || '';
+  const codes = await discounts.codesFor({ email: customer.email, phone });
+  return codes.map((code) => ({
+    code: code.code,
+    description: code.description || '',
+    offers: (code.benefits || []).map((benefit) => discounts.benefitLabel(benefit)),
+    endsAt: code.endsAt || null,
+    minSubtotal: code.minSubtotal || 0,
+    usesLeft: code.maxUses ? Math.max(0, code.maxUses - (code.timesUsed || 0)) : null
+  }));
+}
 
 async function ownOrder(req) {
   const customer = await requireCustomer(req);

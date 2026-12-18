@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { readOrderEdit } from './components/orderEdit';
+import { rememberCodeFromUrl } from './components/checkoutPerks';
 import './App.css';
 import './brand.css';
 import HomePage from './components/HomePage';
@@ -119,6 +120,11 @@ function App() {
   const [editingDrinksFloats, setEditingDrinksFloats] = useState(null);
   const [editingPartyBox, setEditingPartyBox] = useState(null);
   const [cartCount, setCartCount] = useState(() => readCartCount());
+
+  // "Use code" from the account page: /order?code=ABC, applied at checkout.
+  useEffect(() => {
+    rememberCodeFromUrl();
+  }, [pathname]);
 
   useEffect(() => {
     const syncPath = () => {

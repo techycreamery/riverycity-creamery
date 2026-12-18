@@ -8,9 +8,17 @@ import { useStores, addressLine } from './storeChoice';
 import { getCartItemImage } from './cartImages';
 import { savePartyOrderOnDevice } from '../lib/partyOrders';
 import { saveOrderConfirmation } from '../lib/orderConfirmation';
+import { readCustomerSession } from './customerSession';
+import { clearPendingCode, pendingCode } from './checkoutPerks';
 
 const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '';
 const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null;
+
+// Signed-in customers send their login, so their store credit can come off the total.
+function jsonHeaders() {
+  const token = readCustomerSession()?.token;
+  return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+}
 
 function currency(value) {
   return new Intl.NumberFormat('en-US', {
@@ -317,7 +325,7 @@ function CheckoutForm({
         {freeOrder ? (
           <div className="party-payment-note">
             <strong>Nothing to pay</strong>
-            <p>{pricing?.discountCode ? `${pricing.discountCode} covers your whole order` : 'Your order total is $0'}, so no card is needed. Tap Place Order to finish.</p>
+            <p>{pricing?.storeCredit?.applied > 0 ? 'Your store credit covers your whole order' : pricing?.discountCode ? `${pricing.discountCode} covers your whole order` : 'Your order total is $0'}, so no card is needed. Tap Place Order to finish.</p>
           </div>
         ) : null}
         {!partyNight && !freeOrder && !stripePublishableKey ? (
@@ -395,11 +403,13 @@ function CheckoutForm({
 
 function CheckoutPage({ onOrderComplete }) {
   const [cart, setCart] = useState(() => readCart());
+  // Signed in: start with their name, email and phone.
+  const [signedIn] = useState(() => readCustomerSession()?.customer || null);
   const [form, setForm] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
+    firstName: signedIn?.firstName || '',
+    lastName: signedIn?.lastName || '',
+    email: signedIn?.email || '',
+    phone: signedIn?.phone || signedIn?.verifiedPhone || '',
     fulfillmentMethod: 'pickup',
     address: '',
     deliveryZip: '',
@@ -426,6 +436,9 @@ function CheckoutPage({ onOrderComplete }) {
   const [codeInput, setCodeInput] = useState('');
   const [appliedCode, setAppliedCode] = useState('');
   const [codeEmail, setCodeEmail] = useState('');
+  const [codePhone, setCodePhone] = useState('');
+  // Store credit comes off automatically for signed-in customers; they can turn it off.
+  const [useCredit, setUseCredit] = useState(true);
   const [codeMessage, setCodeMessage] = useState({ type: 'idle', text: '' });
   const [pickupTimes, setPickupTimes] = useState([]);
   const { pickupStores, store: pickupStore, storeId, choose: chooseStore } = useStores();
@@ -476,7 +489,8 @@ function CheckoutPage({ onOrderComplete }) {
       fulfillmentMethod: form.fulfillmentMethod,
       deliveryZip: isDelivery && zipReady ? zipDigits : '',
       discountCode: appliedCode,
-      customer: { email: codeEmail }
+      customer: { email: codeEmail, phone: codePhone },
+      useStoreCredit: useCredit
     };
 
     async function priceAndPrepare() {
@@ -488,7 +502,7 @@ function CheckoutPage({ onOrderComplete }) {
         // price change is updated to the current prices first, so the total shown is what's charged.
         const pricingResponse = await fetch('/api/payments/price-cart', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: jsonHeaders(),
           body: JSON.stringify(orderShape)
         });
         const priced = await readJson(pricingResponse);
@@ -538,8 +552,8 @@ function CheckoutPage({ onOrderComplete }) {
           return;
         }
 
-        if (Math.round(Number(priced.total) * 100) === 0 && !priced.needsDeliveryZip) {
-          // A discount covers everything: nothing to charge, so no card form.
+        if (Math.round(Number(priced.amountDue ?? priced.total) * 100) === 0 && !priced.needsDeliveryZip) {
+          // A discount or store credit covers everything: nothing to charge, so no card form.
           setPaymentClientSecret('');
           setPaymentIntentStatus('free');
           return;
@@ -561,9 +575,7 @@ function CheckoutPage({ onOrderComplete }) {
 
         const response = await fetch('/api/payments/create-intent', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
+          headers: jsonHeaders(),
           body: JSON.stringify({ ...orderShape, source: 'web', total: priced.total })
         });
 
@@ -593,7 +605,21 @@ function CheckoutPage({ onOrderComplete }) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [cart, form.fulfillmentMethod, isDelivery, zipReady, zipDigits, appliedCode, codeEmail]);
+  }, [cart, form.fulfillmentMethod, isDelivery, zipReady, zipDigits, appliedCode, codeEmail, codePhone, useCredit]);
+
+  // A code picked with "Use code" on the account page.
+  useEffect(() => {
+    const code = pendingCode();
+    if (!code) return;
+    clearPendingCode();
+    setCodeInput(code);
+    setCodeEmail(form.email.trim());
+    setCodePhone(form.phone.trim());
+    setCodeMessage({ type: 'loading', text: 'Checking code...' });
+    setAppliedCode(code);
+    // Only once, when checkout opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (isDelivery && zipDigits && !zipReady) {
@@ -612,6 +638,7 @@ function CheckoutPage({ onOrderComplete }) {
     }
     setCodeMessage({ type: 'loading', text: 'Checking code...' });
     setCodeEmail(form.email.trim());
+    setCodePhone(form.phone.trim());
     setAppliedCode(next);
   };
 
@@ -859,8 +886,8 @@ function CheckoutPage({ onOrderComplete }) {
       try {
         const response = await fetch('/api/payments/free-order', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(buildOrderPayload(form, cart, pricing, pricing.discountCode || ''))
+          headers: jsonHeaders(),
+          body: JSON.stringify({ ...buildOrderPayload(form, cart, pricing, pricing.discountCode || ''), useStoreCredit: useCredit })
         });
         const payload = await readJson(response);
         if (!response.ok) {
@@ -1063,6 +1090,26 @@ function CheckoutPage({ onOrderComplete }) {
                     <span>Total</span>
                     <strong>{currency(pricing?.total ?? subtotal)}</strong>
                   </div>
+                  {pricing?.storeCredit?.available > 0 && !pricing.partyNight ? (
+                    <div className="checkout-credit">
+                      <label className="communication-choice">
+                        <input type="checkbox" checked={useCredit} onChange={(event) => setUseCredit(event.target.checked)} />
+                        <span>Use my store credit ({currency(pricing.storeCredit.available)} available)</span>
+                      </label>
+                      {pricing.storeCredit.applied > 0 ? (
+                        <>
+                          <div className="order-total-line order-total-discount">
+                            <span>Store credit</span>
+                            <span>-{currency(pricing.storeCredit.applied)}</span>
+                          </div>
+                          <div className="order-total">
+                            <span>Due today</span>
+                            <strong>{currency(pricing.amountDue)}</strong>
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </aside>

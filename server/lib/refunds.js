@@ -22,6 +22,13 @@ const paidCents = (order) => cents(order.amountPaid);
 const refundedCents = (order) => (order.refunds || []).reduce((sum, refund) => sum + Number(refund.amountCents || 0), 0);
 const refundableCents = (order) => Math.max(0, paidCents(order) - refundedCents(order));
 const paidByCard = (order) => Boolean(order.paymentIntentId || order.checkoutSessionId);
+// What can still go back to the card: what was paid, less any store credit used
+// on the order and card refunds already made.
+const cardRefundableCents = (order) => {
+  if (!paidByCard(order)) return 0;
+  const cardRefunded = (order.refunds || []).filter((refund) => refund.method === 'card').reduce((sum, refund) => sum + Number(refund.amountCents || 0), 0);
+  return Math.max(0, paidCents(order) - cents(order.storeCreditUsed) - cardRefunded);
+};
 
 async function paymentIntentFor(order, stripe) {
   if (order.paymentIntentId) return order.paymentIntentId;
@@ -47,6 +54,8 @@ async function refund(order, { amountCents, method, reason, by, customerKey }) {
 
   if (method === 'card') {
     if (!paidByCard(order)) throw fail("This order wasn't paid by card online. Choose how you paid them back instead.");
+    const onCard = cardRefundableCents(order);
+    if (amount > onCard) throw fail(`Only ${dollars(onCard)} can go back to their card; the rest was paid with store credit. Refund that part as store credit.`);
     const stripe = getStripeClient();
     if (!stripe) throw fail('Stripe is not set up, so card refunds are not available.', 503);
     const intent = await paymentIntentFor(order, stripe);
@@ -77,4 +86,4 @@ async function refund(order, { amountCents, method, reason, by, customerKey }) {
   return orders.updateWithHistory(order._id, { refunds, refundedAmount: total / 100, refundStatus }, { type: 'refund', by: entry.by, text });
 }
 
-module.exports = { refund, METHODS, refundableCents, refundedCents, paidByCard };
+module.exports = { refund, METHODS, refundableCents, refundedCents, paidByCard, cardRefundableCents };

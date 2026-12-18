@@ -30,6 +30,8 @@ const discountCodeSchema = new mongoose.Schema(
     timesUsed: { type: Number, default: 0 },
     // When set, only these emails can use the code.
     allowedEmails: { type: [String], default: [] },
+    // ...or these phone numbers (10 digits).
+    allowedPhones: { type: [String], default: [] },
     // Cart subtotal (dollars) needed before the code works.
     minSubtotal: { type: Number, min: 0 },
     benefits: {

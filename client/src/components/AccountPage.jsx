@@ -14,6 +14,11 @@ const describeLine = (item) => {
   return `${item.quantity} x ${item.productId === 'take-home' ? what : what ? `${item.name} (${what})` : item.name}`;
 };
 
+const shortDate = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
 const formatPickup = (value) => {
   const date = new Date(`${value}:00`);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -24,6 +29,8 @@ function AccountPage({ openCart, cartCount = 0 }) {
   const [customer, setCustomer] = useState(session?.customer || null);
   const [orders, setOrders] = useState([]);
   const [loadError, setLoadError] = useState('');
+  const [credit, setCredit] = useState(null);
+  const [codes, setCodes] = useState([]);
 
   useEffect(() => {
     if (!session?.token) {
@@ -34,6 +41,8 @@ function AccountPage({ openCart, cartCount = 0 }) {
       .then((payload) => {
         setCustomer(payload.customer);
         setOrders(payload.orders || []);
+        setCredit(payload.storeCredit || null);
+        setCodes(payload.discountCodes || []);
       })
       .catch((error) => {
         if (error.status === 401) {
@@ -85,6 +94,53 @@ function AccountPage({ openCart, cartCount = 0 }) {
 
           <div className="account-dashboard">
             {currentUser.email ? <CommunicationPreferences email={currentUser.email} /> : null}
+            <section className="account-card account-perks">
+              <h2>Store Credit</h2>
+              <p className="account-credit-balance">{currency(credit?.balance || 0)}</p>
+              {credit?.balance > 0 ? (
+                <>
+                  <p className="account-helper">It comes off your total at checkout automatically while you're signed in.</p>
+                  <a className="button button-primary" href="/order">Order now</a>
+                </>
+              ) : (
+                <p className="account-helper">Credit from refunds or changed orders shows up here.</p>
+              )}
+              {credit?.history?.length ? (
+                <ul className="account-credit-history">
+                  {credit.history.map((entry) => (
+                    <li key={`${entry.at}-${entry.amount}-${entry.reason}`}>
+                      <span>{shortDate(entry.at)} · {entry.reason || (entry.amount > 0 ? 'Credit added' : 'Credit used')}</span>
+                      <strong className={entry.amount > 0 ? 'is-added' : ''}>{entry.amount > 0 ? '+' : '-'}{currency(Math.abs(entry.amount))}</strong>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+
+            <section className="account-card account-perks">
+              <h2>Your Discount Codes</h2>
+              {codes.length ? (
+                codes.map((code) => (
+                  <article className="account-list-item account-code" key={code.code}>
+                    <strong className="account-code-name">{code.code}</strong>
+                    <span>{code.offers.join(' + ')}</span>
+                    {code.description ? <span>{code.description}</span> : null}
+                    <span className="account-order-note">
+                      {[
+                        code.minSubtotal ? `On orders of ${currency(code.minSubtotal)} or more` : '',
+                        code.endsAt ? `Ends ${shortDate(code.endsAt)}` : '',
+                        code.usesLeft !== null && code.usesLeft !== undefined ? `${code.usesLeft} use${code.usesLeft === 1 ? '' : 's'} left` : ''
+                      ].filter(Boolean).join(' · ')}
+                    </span>
+                    <div className="account-order-actions">
+                      <a className="button button-secondary" href={`/order?code=${encodeURIComponent(code.code)}`}>Use code</a>
+                    </div>
+                  </article>
+                ))
+              ) : (
+                <p className="account-helper">Codes sent just to you will show up here.</p>
+              )}
+            </section>
             <section className="account-card">
               <h2>Your Orders</h2>
               {loadError ? <p className="account-error">{loadError}</p> : null}

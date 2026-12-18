@@ -146,7 +146,7 @@ function AdminDiscountsPanel({ authHeaders }) {
       endsAt: dateInput(code.endsAt),
       maxUses: code.maxUses ?? '',
       minSubtotal: code.minSubtotal ?? '',
-      allowedEmails: (code.allowedEmails || []).join('\n'),
+      allowedEmails: [...(code.allowedEmails || []), ...(code.allowedPhones || [])].join('\n'),
       benefits: code.benefits.map((benefit) => ({ ...emptyBenefit(), ...benefit, value: String(benefit.value) }))
     });
   };
@@ -285,7 +285,7 @@ function AdminDiscountsPanel({ authHeaders }) {
             <label>Minimum order ($)<input type="number" min="0" step="0.01" value={form.minSubtotal} onChange={(event) => setField('minSubtotal', event.target.value)} placeholder="None" /></label>
           </div>
           <label>
-            Only these emails can use it (one per line; leave empty for anyone)
+            Only these customers can use it: emails or phone numbers, one per line (leave empty for anyone)
             <textarea rows="3" value={form.allowedEmails} onChange={(event) => setField('allowedEmails', event.target.value)} />
           </label>
         </fieldset>
@@ -319,7 +319,10 @@ function AdminDiscountsPanel({ authHeaders }) {
               <span>{code.benefits.map((benefit) => describeBenefit(benefit, options)).join(' + ')}</span>
               <span>
                 Used {code.timesUsed || 0}{code.maxUses ? ` of ${code.maxUses}` : ''} times
-                {code.allowedEmails?.length ? ` • ${code.allowedEmails.length} email${code.allowedEmails.length === 1 ? '' : 's'} only` : ''}
+                {(() => {
+                  const people = (code.allowedEmails?.length || 0) + (code.allowedPhones?.length || 0);
+                  return people ? ` • ${people} customer${people === 1 ? '' : 's'} only` : '';
+                })()}
                 {code.endsAt ? ` • ends ${new Date(code.endsAt).toLocaleDateString()}` : ''}
               </span>
               <div className="admin-discount-actions">

@@ -11,6 +11,7 @@ const {
 } = require('../lib/orderPayload');
 const { recordUse } = require('../lib/discounts');
 const { deliveryZones } = require('../lib/delivery');
+const customerCredit = require('../lib/customerCredit');
 
 const router = express.Router();
 const { choices } = require('../lib/communicationSecurity');
@@ -56,7 +57,11 @@ function sendError(res, error) {
 router.post('/price-cart', async (req, res) => {
   try {
     const priced = await priceOrder(req.body || {}, { requireDeliveryZip: false });
+    // A signed-in customer's store credit: what they have, and what comes off if they use it.
+    const credit = priced.partyNight ? { customer: null, available: 0, applied: 0 } : await customerCredit.forCheckout(req, amountToCents(priced.total));
     return res.json({
+      storeCredit: credit.customer ? { available: credit.available / 100, applied: credit.applied / 100 } : null,
+      amountDue: (amountToCents(priced.total) - credit.applied) / 100,
       items: priced.items.map((item) => ({ price: item.price, quantity: item.quantity })),
       subtotal: priced.subtotal,
       deliveryZip: priced.deliveryZip,
@@ -85,9 +90,10 @@ router.post('/create-intent', async (req, res) => {
       return res.status(409).json({ error: "Tonight's party orders are paid later by payment link, not by card here.", code: 'PARTY_NIGHT' });
     }
     assertTotalMatches(priced.total, req.body?.total);
-    const totalCents = amountToCents(priced.total);
+    const credit = await customerCredit.forCheckout(req, amountToCents(priced.total));
+    const totalCents = amountToCents(priced.total) - credit.applied;
     if (totalCents <= 0) {
-      return res.status(409).json({ error: 'Nothing to pay: this order is free.', code: 'NO_PAYMENT_NEEDED' });
+      return res.status(409).json({ error: 'Nothing to pay: this order is covered.', code: 'NO_PAYMENT_NEEDED' });
     }
     if (totalCents < STRIPE_MINIMUM_CENTS) {
       return res.status(400).json({ error: 'Card payments must be at least $0.50. Add an item or remove the discount code.', code: 'BELOW_CARD_MINIMUM' });
@@ -95,7 +101,7 @@ router.post('/create-intent', async (req, res) => {
     const stripe = requireStripe();
 
     const paymentIntent = await stripe.paymentIntents.create({
-      amount: amountToCents(priced.total),
+      amount: totalCents,
       currency: 'usd',
       payment_method_types: ['card'],
       receipt_email: req.body?.customer?.email || undefined,
@@ -103,11 +109,14 @@ router.post('/create-intent', async (req, res) => {
         source: req.body?.source || 'web',
         itemCount: String(priced.items.reduce((sum, item) => sum + item.quantity, 0)),
         ...(priced.discountCode ? { discountCode: priced.discountCode } : {}),
-        ...(priced.deliveryZip ? { deliveryZip: priced.deliveryZip } : {})
+        ...(priced.deliveryZip ? { deliveryZip: priced.deliveryZip } : {}),
+        // Store credit is taken from the customer's balance once the card payment succeeds.
+        ...(credit.applied ? { storeCreditCents: String(credit.applied), customerId: String(credit.customer._id) } : {})
       }
     });
 
     return res.json({
+      storeCreditApplied: credit.applied / 100,
       clientSecret: paymentIntent.client_secret,
       paymentIntentId: paymentIntent.id
     });
@@ -115,6 +124,32 @@ router.post('/create-intent', async (req, res) => {
     return sendError(res, error);
   }
 });
+
+// After a website order is saved: take the store credit it used. If the customer's
+// balance changed in the meantime, the order keeps a balance to pay instead.
+async function takeCreditFor(saved, customer, creditCents, cardDollars) {
+  const ordersLib = require('../lib/orders');
+  const plain = saved.toObject ? saved.toObject() : saved;
+  const reference = ordersLib.reference(plain);
+  try {
+    if (!customer) throw new Error('Their account was not found.');
+    await customerCredit.spend(customer, creditCents, { reason: `Used on order #${reference}`, orderId: plain._id, reference });
+    const text = cardDollars > 0
+      ? `Paid $${(creditCents / 100).toFixed(2)} with store credit and $${cardDollars.toFixed(2)} by card`
+      : `Paid $${(creditCents / 100).toFixed(2)} with store credit`;
+    const updated = await ordersLib.updateWithHistory(plain._id, {}, { type: 'payment', by: 'Customer', text });
+    if (saved.set && updated) saved.set('statusHistory', updated.statusHistory);
+  } catch (error) {
+    console.error('Store credit could not be taken for order', reference, error.message);
+    const owed = { amountPaid: cardDollars, storeCreditUsed: 0, paymentStatus: cardDollars > 0 ? 'partial' : 'unpaid', status: 'Awaiting Payment' };
+    const updated = await ordersLib.updateWithHistory(plain._id, owed, {
+      type: 'payment', by: 'System', status: 'Awaiting Payment',
+      text: `Store credit of $${(creditCents / 100).toFixed(2)} could not be used (${error.message}); that amount is still due`
+    });
+    if (saved.set && updated) Object.entries(owed).forEach(([key, value]) => saved.set(key, value));
+    else if (updated) Object.assign(saved, updated);
+  }
+}
 
 router.post('/confirm-order', async (req, res) => {
   try {
@@ -145,9 +180,11 @@ router.post('/confirm-order', async (req, res) => {
     const { orderData, computedTotal } = await normalizeOrderPayload(req.body, { paid: true });
     const paidAmount = Number((paymentIntent.amount_received / 100).toFixed(2));
 
-    if (amountToCents(computedTotal) !== paymentIntent.amount_received) {
+    const creditCents = Number(paymentIntent.metadata?.storeCreditCents || 0);
+    if (amountToCents(computedTotal) !== paymentIntent.amount_received + creditCents) {
       throw createHttpError(400, 'Paid amount does not match the order total.');
     }
+    const creditCustomer = creditCents ? await customerCredit.byId(paymentIntent.metadata?.customerId) : null;
 
     const charge = paymentIntent.latest_charge && typeof paymentIntent.latest_charge === 'object'
       ? paymentIntent.latest_charge
@@ -166,7 +203,8 @@ router.post('/confirm-order', async (req, res) => {
           paymentIntentId,
           paymentStatus: paymentIntent.status,
           status: paymentIntent.status === 'succeeded' ? 'Paid' : 'Pending',
-          amountPaid: paidAmount,
+          amountPaid: paidAmount + creditCents / 100,
+          storeCreditUsed: creditCents / 100,
           paymentMethodBrand: cardDetails.brand,
           paymentMethodLast4: cardDetails.last4,
           paymentWallet: WALLETS[cardDetails.wallet?.type] || undefined
@@ -180,11 +218,14 @@ router.post('/confirm-order', async (req, res) => {
           paymentIntentId,
           paymentStatus: paymentIntent.status,
           status: paymentIntent.status === 'succeeded' ? 'Paid' : 'Pending',
-          amountPaid: paidAmount,
+          amountPaid: paidAmount + creditCents / 100,
+          storeCreditUsed: creditCents / 100,
           paymentMethodBrand: cardDetails.brand,
           paymentMethodLast4: cardDetails.last4,
           paymentWallet: WALLETS[cardDetails.wallet?.type] || undefined
         });
+
+    if (creditCents) await takeCreditFor(saved, creditCustomer, creditCents, paidAmount);
 
     // Before the confirmation goes out, so its "Manage your order" link works.
     await require('../lib/orders').keepCustomerAccount(saved);
@@ -212,25 +253,44 @@ router.post('/free-order', async (req, res) => {
       return res.status(409).json({ error: "Tonight's party orders are saved with Save Order instead.", code: 'PARTY_NIGHT' });
     }
     assertTotalMatches(priced.total, req.body?.total);
-    if (amountToCents(priced.total) !== 0) {
+    // Covered by a discount code (total $0), or by the customer's store credit.
+    const credit = await customerCredit.forCheckout(req, amountToCents(priced.total));
+    if (amountToCents(priced.total) - credit.applied !== 0) {
       throw createHttpError(400, 'This order has a balance to pay, so it needs a card.');
     }
     const { orderData, computedTotal } = await normalizeOrderPayload(req.body);
-    if (amountToCents(computedTotal) !== 0) {
+    if (amountToCents(computedTotal) !== amountToCents(priced.total)) {
       throw createHttpError(400, 'This order has a balance to pay, so it needs a card.');
     }
+    const creditCents = credit.applied;
+    // Take the credit first, so it can't be spent twice; it goes back if saving fails.
+    const taken = creditCents
+      ? await customerCredit.spend(credit.customer, creditCents, { reason: 'Used on a website order' })
+      : [];
     const data = {
       ...orderData,
       communicationConsent: { ...choices(req.body.communicationPreferences), recordedAt: new Date().toISOString() },
       termsAcceptedAt: req.body.termsAccepted === true ? new Date().toISOString() : undefined,
-      paymentProvider: 'none',
+      paymentProvider: creditCents ? 'store credit' : 'none',
       paymentStatus: 'paid',
       status: 'Paid',
-      amountPaid: 0,
+      amountPaid: creditCents / 100,
+      storeCreditUsed: creditCents / 100,
       paidAt: new Date().toISOString(),
-      statusHistory: [{ at: new Date().toISOString(), type: 'payment', by: 'Customer', status: 'Paid', text: `No charge: ${orderData.discountCode ? `discount code ${orderData.discountCode} covered the total` : 'total was $0'}` }]
+      statusHistory: [{
+        at: new Date().toISOString(), type: 'payment', by: 'Customer', status: 'Paid',
+        text: creditCents
+          ? `Paid $${(creditCents / 100).toFixed(2)} with store credit`
+          : `No charge: ${orderData.discountCode ? `discount code ${orderData.discountCode} covered the total` : 'total was $0'}`
+      }]
     };
-    const saved = mongoose.connection.readyState === 1 ? await new Order(data).save() : inMemoryOrders.createOrder(data);
+    let saved;
+    try {
+      saved = mongoose.connection.readyState === 1 ? await new Order(data).save() : inMemoryOrders.createOrder(data);
+    } catch (error) {
+      await customerCredit.giveBack(taken, 'Returned: the order could not be saved');
+      throw error;
+    }
     const plain = saved.toObject ? saved.toObject() : saved;
 
     await require('../lib/orders').keepCustomerAccount(plain);

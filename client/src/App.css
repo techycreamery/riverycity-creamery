@@ -6720,3 +6720,53 @@ body.size-sheet-open .order-support-launcher {
 .account-email-link .button {
   justify-self: start;
 }
+
+/* Account: store credit and the customer's own discount codes */
+.account-credit-balance {
+  margin: 0;
+  font-family: var(--sb-serif, Georgia, serif);
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: var(--sb-navy, #073a50);
+}
+
+.account-perks .button {
+  justify-self: start;
+}
+
+.account-credit-history {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.account-credit-history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(7, 58, 80, 0.12);
+}
+
+.account-credit-history strong.is-added {
+  color: #1f6a48;
+}
+
+.account-code-name {
+  font-family: var(--sb-mono, ui-monospace, monospace);
+  letter-spacing: 0.08em;
+}
+
+.checkout-credit {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(7, 58, 80, 0.12);
+}
+
+.checkout-credit .communication-choice {
+  margin: 0;
+}

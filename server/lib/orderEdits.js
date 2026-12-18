@@ -103,7 +103,7 @@ function summarize(order, priced) {
     paid: paid / 100,
     amountDue: Math.max(0, balance) / 100,
     refundDue: overpaid / 100,
-    cardRefundAllowed: overpaid >= CARD_REFUND_MINIMUM_CENTS && refunds.paidByCard(order),
+    cardRefundAllowed: overpaid >= CARD_REFUND_MINIMUM_CENTS && refunds.paidByCard(order) && overpaid <= refunds.cardRefundableCents(order),
     cardRefundMinimum: CARD_REFUND_MINIMUM_CENTS / 100
   };
 }
@@ -213,6 +213,7 @@ async function applyEdit(order, body = {}, { by = 'customer', actor, customerKey
     if (!staff && !['card', 'store-credit'].includes(refundMethod)) throw fail('Choose store credit or a refund to your card.');
     if (staff && refundMethod !== 'later' && !refunds.METHODS[refundMethod]) throw fail('Choose how to give back the difference.');
     if (refundMethod === 'card' && !refunds.paidByCard(order)) throw fail("This order wasn't paid by card online, so the difference can't go back to a card.");
+    if (refundMethod === 'card' && refundCents > refunds.cardRefundableCents(order)) throw fail('Part of this order was paid with store credit, so the difference goes back as store credit.');
     if (refundMethod === 'store-credit' && !customerKey) throw fail('This customer has no email or phone number to hold store credit.');
   }
 

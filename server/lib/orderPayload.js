@@ -133,7 +133,7 @@ async function priceOrder(body = {}, { requireDeliveryZip = true, paid = false, 
       // The code was deleted since: the order simply loses it.
     } else {
       if (!definition) throw new discounts.DiscountError("That code isn't valid.");
-      if (!keptCode) discounts.assertUsable(definition, { email: body.customer?.email || body.email, subtotalCents, paid });
+      if (!keptCode) discounts.assertUsable(definition, { email: body.customer?.email || body.email, phone: body.customer?.phone || body.phone, subtotalCents, paid });
       const result = discounts.calculateDiscount(definition, items, feeCents);
       // A delivery-only code on a pickup order is kept (it may apply once delivery is chosen).
       const deliveryOnly = definition.benefits.every((benefit) => benefit.target === 'delivery');

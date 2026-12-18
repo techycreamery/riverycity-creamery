@@ -116,11 +116,23 @@ function validateDefinition(input = {}) {
   if (maxUses !== undefined && (!Number.isInteger(maxUses) || maxUses < 1)) throw new DiscountError('Maximum uses must be a whole number of at least 1.');
   const minSubtotal = input.minSubtotal === '' || input.minSubtotal === undefined || input.minSubtotal === null ? undefined : Number(input.minSubtotal);
   if (minSubtotal !== undefined && (!Number.isFinite(minSubtotal) || minSubtotal < 0)) throw new DiscountError('Minimum order must be 0 or more.');
-  const allowedEmails = (Array.isArray(input.allowedEmails) ? input.allowedEmails : String(input.allowedEmails || '').split(/[\s,;]+/))
-    .map((email) => String(email).trim().toLowerCase())
-    .filter(Boolean);
-  const badEmail = allowedEmails.find((email) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email));
-  if (badEmail) throw new DiscountError(`"${badEmail}" isn't a valid email.`);
+  // Who may use it: emails and/or phone numbers, one per line (the admin form sends
+  // them together as allowedEmails; phones are kept apart as 10 digits).
+  const listOf = (value) => (Array.isArray(value) ? value : String(value || '').split(/[\n,;]+/));
+  const entries = [...listOf(input.allowedEmails), ...listOf(input.allowedPhones)].map((entry) => String(entry).trim()).filter(Boolean);
+  const allowedEmails = [];
+  const allowedPhones = [];
+  for (const entry of entries) {
+    if (entry.includes('@')) {
+      const email = entry.replace(/\s+/g, '').toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new DiscountError(`"${entry}" isn't a valid email.`);
+      allowedEmails.push(email);
+    } else {
+      const digits = phoneDigits(entry);
+      if (!digits) throw new DiscountError(`"${entry}" isn't a valid email or 10-digit phone number.`);
+      allowedPhones.push(digits);
+    }
+  }
   return {
     code,
     description: String(input.description || '').trim().slice(0, 200),
@@ -130,6 +142,7 @@ function validateDefinition(input = {}) {
     maxUses,
     minSubtotal,
     allowedEmails: [...new Set(allowedEmails)],
+    allowedPhones: [...new Set(allowedPhones)],
     benefits: cleanBenefits
   };
 }
@@ -137,18 +150,41 @@ function validateDefinition(input = {}) {
 // Whether a code can be used right now by this customer. Throws DiscountError.
 // paid: the customer already paid with this code (it was checked when the payment was
 // set up), so nothing about it may now block saving their order.
-function assertUsable(definition, { email, subtotalCents, now = new Date(), paid = false }) {
+// A US phone number as 10 digits, or '' if it isn't one.
+function phoneDigits(value) {
+  const digits = String(value || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return digits.length === 10 ? digits : '';
+}
+
+// Whether the code is limited to certain people, and whether this email or phone is one of them.
+function restricted(definition) {
+  return Boolean(definition.allowedEmails?.length || definition.allowedPhones?.length);
+}
+function belongsTo(definition, { email, phone } = {}) {
+  const mail = String(email || '').trim().toLowerCase();
+  const digits = phoneDigits(phone);
+  return (Boolean(mail) && (definition.allowedEmails || []).includes(mail)) || (Boolean(digits) && (definition.allowedPhones || []).includes(digits));
+}
+
+// Whether a code can be used right now, ignoring who and how much.
+function isOpen(definition, now = new Date()) {
+  if (!definition?.active) return false;
+  if (definition.startsAt && now < new Date(definition.startsAt)) return false;
+  if (definition.endsAt && now > new Date(definition.endsAt)) return false;
+  if (definition.maxUses && (definition.timesUsed || 0) >= definition.maxUses) return false;
+  return true;
+}
+
+function assertUsable(definition, { email, phone, subtotalCents, now = new Date(), paid = false }) {
   if (!definition) throw new DiscountError('That code isn\'t valid.');
   if (paid) return;
   if (!definition.active) throw new DiscountError('That code isn\'t valid.');
   if (definition.startsAt && now < new Date(definition.startsAt)) throw new DiscountError('That code isn\'t valid right now.');
   if (definition.endsAt && now > new Date(definition.endsAt)) throw new DiscountError('That code has expired.');
   if (definition.maxUses && (definition.timesUsed || 0) >= definition.maxUses) throw new DiscountError('That code has been used up.');
-  if (definition.allowedEmails?.length) {
-    if (!email) throw new DiscountError('Enter the email address this code was sent to, then apply it again.');
-    if (!definition.allowedEmails.includes(String(email).trim().toLowerCase())) {
-      throw new DiscountError('That code belongs to a different email address.');
-    }
+  if (restricted(definition) && !belongsTo(definition, { email, phone })) {
+    if (!email && !phoneDigits(phone)) throw new DiscountError('Enter the email or phone number this code was sent to, then apply it again.');
+    throw new DiscountError('That code belongs to a different email or phone number.');
   }
   if (definition.minSubtotal && subtotalCents < Math.round(definition.minSubtotal * 100)) {
     throw new DiscountError(`That code needs an order of ${dollars(Math.round(definition.minSubtotal * 100))} or more.`);
@@ -239,7 +275,9 @@ async function updateCode(code, input) {
     error.statusCode = 404;
     throw error;
   }
-  const clean = validateDefinition({ ...existing, ...input, code: existing.code });
+  // The admin form sends emails and phones together in allowedEmails: then it replaces both lists.
+  const people = input.allowedEmails !== undefined && input.allowedPhones === undefined ? { allowedPhones: [] } : {};
+  const clean = validateDefinition({ ...existing, ...people, ...input, code: existing.code });
   if (connected()) {
     const optional = ['startsAt', 'endsAt', 'maxUses', 'minSubtotal'];
     const unset = Object.fromEntries(optional.filter((field) => clean[field] === undefined).map((field) => [field, 1]));
@@ -269,7 +307,16 @@ function discountOptions() {
   };
 }
 
+// Codes set aside for this customer (by email or phone) that can be used now.
+async function codesFor({ email, phone }) {
+  if (!email && !phoneDigits(phone)) return [];
+  const now = new Date();
+  return (await listCodes()).filter((code) => restricted(code) && belongsTo(code, { email, phone }) && isOpen(code, now));
+}
+
 module.exports = {
+  codesFor,
+  phoneDigits,
   CATEGORIES,
   PRODUCTS,
   DiscountError,

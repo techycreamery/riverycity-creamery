@@ -3,7 +3,7 @@ const receiptKey = (id) => `riverCityOrderConfirmation:${id}`;
 export function isConfirmedOrder(order) {
   return Boolean(
     order && typeof order._id === 'string' && order._id.trim() &&
-    (order.paymentStatus === 'succeeded' || order.paymentStatus === 'pay-at-pickup') && Array.isArray(order.items) && order.items.length &&
+    ['succeeded', 'paid', 'pay-at-pickup'].includes(order.paymentStatus) && Array.isArray(order.items) && order.items.length &&
     order.items.every((item) => item && typeof item.name === 'string' &&
       Number.isFinite(item.price) && item.price >= 0 && Number.isFinite(item.quantity) && item.quantity > 0) &&
     Number.isFinite(order.total) && order.total >= 0
