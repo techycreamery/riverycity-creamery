@@ -3,14 +3,33 @@
 // so results do not depend on the host's clock zone.
 const DEFAULT_TZ = 'America/Denver';
 
+// Building an Intl.DateTimeFormat is slow (pickup and delivery times format
+// thousands of dates per request), so each one is built once and reused.
+const formatters = new Map();
+function formatter(options) {
+  const key = JSON.stringify(options);
+  let found = formatters.get(key);
+  if (!found) {
+    found = new Intl.DateTimeFormat('en-US', options);
+    formatters.set(key, found);
+  }
+  return found;
+}
+
+const zoneChecks = new Map();
 function timeZone() {
   const tz = process.env.BUSINESS_TIMEZONE || DEFAULT_TZ;
-  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch { return DEFAULT_TZ; }
+  if (!zoneChecks.has(tz)) {
+    let valid = true;
+    try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); } catch { valid = false; }
+    zoneChecks.set(tz, valid);
+  }
+  return zoneChecks.get(tz) ? tz : DEFAULT_TZ;
 }
 
 function localParts(date, tz = timeZone()) {
   const parts = {};
-  for (const { type, value } of new Intl.DateTimeFormat('en-US', {
+  for (const { type, value } of formatter({
     timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit'
   }).formatToParts(date)) if (type !== 'literal') parts[type] = Number(value);
@@ -107,7 +126,7 @@ function reminderPlan(order, resolveDeliveryWindow, now = new Date()) {
 }
 
 function formatLocal(date, options) {
-  return new Intl.DateTimeFormat('en-US', { timeZone: timeZone(), ...options }).format(date);
+  return formatter({ timeZone: timeZone(), ...options }).format(date);
 }
 
 module.exports = {
