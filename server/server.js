@@ -55,6 +55,7 @@ const startServer = () => {
     const added = require('./lib/inMemoryOrders').importOrders(require('./lib/partyOrderLog').readAll());
     if (added) console.log(`Loaded ${added} party orders into the order list.`);
   }
+  require('./lib/flavorPrices').reload();
   app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 };
 

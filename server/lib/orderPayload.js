@@ -91,6 +91,7 @@ function assertTotalMatches(computedTotal, requestedTotal) {
 // existingCode: editing an order keeps the code it was placed with, even if the
 // code has since expired or been used up (it was valid when they ordered).
 async function priceOrder(body = {}, { requireDeliveryZip = true, paid = false, staff = false, existingCode = '' } = {}) {
+  await require('./flavorPrices').ready();
   const items = normalizeItems(body.items, { allowCustom: staff });
   const at = launch.now();
   // Party night: no card payments, so a paid order is never priced as a party order.

@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 
 // Uploads one file to the back office and returns its media entry.
-async function uploadFile(file, authHeaders) {
+export async function uploadFile(file, authHeaders) {
   const response = await fetch('/api/admin/media', {
     method: 'POST',
     headers: { ...authHeaders, 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },

@@ -62,7 +62,7 @@ import tresLechesImage from '../assets/tres_leches.jpg';
 import turtleImage from '../assets/turtle.jpg';
 import whiteChocolateMacadamiaImage from '../assets/white_chocolate_macadamia.jpg';
 import { takeHomeFlavors } from './flavorCatalog';
-import { fallbackTakeHomeSizes, useTakeHomeSizes } from '../lib/takeHomeSizes';
+import { fallbackTakeHomeSizes, sizesForFlavor, useTakeHomeSizes } from '../lib/takeHomeSizes';
 import pupTraxIllustration from '../assets/illustrations/pup_trax.svg';
 import kitTraxIllustration from '../assets/illustrations/kit_trax.svg';
 import { getContainerImage, getScoopImage } from './containerImages';
@@ -677,8 +677,10 @@ function OrderSection({
       return;
     }
 
-    const selectedSize = forcedSize || takeHomeSizes[0].name;
-    const selectedSizeConfig = takeHomeSizes.find((size) => size.name === selectedSize) || takeHomeSizes[0];
+    // A flavor whose product has its own sizes (back office Products) sells in those.
+    const flavorSizes = sizesForFlavor(flavor.name, takeHomeSizes);
+    const selectedSize = forcedSize || flavorSizes[0].name;
+    const selectedSizeConfig = flavorSizes.find((size) => size.name === selectedSize) || flavorSizes[0];
     const glutenFree = Boolean(flavor.glutenFreeOption && glutenFreeSelections[flavor.name]);
     const vegan = Boolean(flavor.veganOption && veganSelections[flavor.name]);
     const cartId = `take-home:${selectedSize}:${flavor.name}${glutenFree ? ':gluten-free' : ''}${vegan ? ':vegan' : ''}`;
@@ -1085,7 +1087,7 @@ function OrderSection({
                 </div>
               ) : (
               <div className="size-sheet-options">
-                {takeHomeSizes.map((size) => (
+                {sizesForFlavor(sizeSheet.name, takeHomeSizes).map((size) => (
                   <button
                     key={size.name}
                     type="button"

@@ -169,6 +169,16 @@ function drinksFloatsPrice(item) {
   throw new PricingError(`Unknown drink type: ${category || '(none)'}.`);
 }
 
+// A flavor with its own purchase lines (back office Products) sells in those
+// sizes at those prices; any other flavor uses the shared list above.
+function takeHomeCents(item) {
+  const own = require('./flavorPrices').sizesFor(item.flavor);
+  if (!own) return pick(TAKE_HOME_SIZES, item.size, 'take-home size');
+  const size = own.find((entry) => entry.name === item.size);
+  if (!size) throw new PricingError(`${item.flavor} doesn't come in ${item.size || 'that size'}. Please choose another size.`);
+  return size.cents;
+}
+
 // Unit price of one item, in cents.
 function unitPriceCents(item) {
   switch (item.productId) {
@@ -177,7 +187,7 @@ function unitPriceCents(item) {
       if (isOutOfStockFlavor(item.flavor)) {
         throw new PricingError(`${item.flavor} is out of stock. Please remove it from your cart.`);
       }
-      return pick(TAKE_HOME_SIZES, item.size, 'take-home size');
+      return takeHomeCents(item);
     case 'ice-cream-cake':
       return cakePrice(item);
     case 'party-box':

@@ -5,14 +5,18 @@ const router = express.Router();
 
 // The take-home sizes and prices, in display order, straight from the server's
 // price list, so the website never shows a size or price the server won't charge.
-router.get('/sizes', (req, res) => {
+// byFlavor: flavors with their own sizes and prices (back office Products).
+router.get('/sizes', async (req, res) => {
+  const flavorPrices = require('../lib/flavorPrices');
+  await flavorPrices.ready();
   res.set('Cache-Control', 'no-cache');
   res.json({
     takeHome: TAKE_HOME_SIZE_LIST.map((size) => ({
       name: size.name,
       price: size.cents / 100,
       ...(size.short ? { short: size.short } : {})
-    }))
+    })),
+    byFlavor: flavorPrices.allFlavorSizes()
   });
 });
 
@@ -21,6 +25,7 @@ router.get('/sizes', (req, res) => {
 router.get('/catalog', async (req, res) => {
   try {
     const layout = await require('../lib/orderLayout').liveLayout();
+    await require('../lib/flavorPrices').ready();
     res.set('Cache-Control', 'no-cache');
     res.json(require('../lib/menu').catalog(layout));
   } catch (error) {

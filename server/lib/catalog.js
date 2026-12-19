@@ -113,6 +113,48 @@ function checkLineUnit(used, unit) {
 
 const STAGES = ['published', 'testing', 'archived'];
 const SELLABLE_KINDS = ['ice-cream', 'merchandise', 'drink', 'other'];
+
+// A purchase line's picture: one of the website's size icons, or an uploaded image.
+const BUILT_IN_ICONS = ['pint', 'quart', 'half-gallon'];
+const MAX_PURCHASE_LINES = 12;
+const cleanIcon = (value) => {
+  const icon = String(value || '').trim();
+  if (!icon) return '';
+  if (BUILT_IN_ICONS.includes(icon)) return icon;
+  if (/^(\/api\/|https:\/\/)[^\s"'<>]{1,400}$/.test(icon)) return icon;
+  throw new CatalogError('That icon is not a picture we can use. Pick one of the size icons or upload an image.');
+};
+
+// Purchase lines: [{ id, name, short, price, quantity, unit, icon }].
+function cleanPurchaseLines(input, recipe) {
+  if (input == null) return [];
+  if (!Array.isArray(input)) throw new CatalogError('Purchase lines must be a list.');
+  if (input.length > MAX_PURCHASE_LINES) throw new CatalogError(`Up to ${MAX_PURCHASE_LINES} purchase lines.`);
+  const names = new Set();
+  return input.map((line, index) => {
+    const name = String(line?.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!name) throw new CatalogError(`Purchase line ${index + 1} needs a name, like Pint.`);
+    if (names.has(name.toLowerCase())) throw new CatalogError(`There are two purchase lines called ${name}.`);
+    names.add(name.toLowerCase());
+    const price = Number(line.price);
+    if (line.price === '' || line.price == null || !(price >= 0)) throw new CatalogError(`Enter a price for ${name}.`);
+    if (!positive(line.quantity)) throw new CatalogError(`Enter how much ${name} holds.`);
+    const unit = UNIT_BY_ID[line.unit];
+    if (!unit) throw new CatalogError(`Choose a unit for ${name}.`);
+    if (recipe) checkLineUnit(recipe, unit);
+    const id = typeof line.id === 'string' && /^[a-z0-9-]{1,40}$/.test(line.id) ? line.id : crypto.randomBytes(5).toString('hex');
+    return {
+      id,
+      name,
+      short: String(line.short || '').trim().slice(0, 12),
+      price: round(price, 2),
+      quantity: round(amount(line.quantity), 4),
+      quantityText: String(line.quantity).trim().slice(0, 20),
+      unit: unit.id,
+      icon: cleanIcon(line.icon)
+    };
+  });
+}
 const LEGACY_STAGE = { current: 'published', old: 'archived' };
 
 // Blank means "not tracked"; otherwise a number, never below 0.
@@ -128,7 +170,10 @@ function cleanItem(input, existingItems = [], selfId = '') {
   const type = ['product', 'equipment', 'sellable'].includes(input.type) ? input.type : 'ingredient';
   const name = String(input.name || '').trim().slice(0, 120);
   if (!name) throw new CatalogError('Give it a name.');
-  const clash = existingItems.find((item) => item._id !== selfId && item.name.toLowerCase() === name.toLowerCase());
+  // A product for sale may share its recipe's name (Chocolate sells Chocolate);
+  // names are unique among products, and among recipes, ingredients and equipment.
+  const forSale = (entryType) => entryType === 'sellable';
+  const clash = existingItems.find((item) => item._id !== selfId && forSale(item.type) === forSale(type) && item.name.toLowerCase() === name.toLowerCase());
   if (clash) throw new CatalogError(`There's already an item called "${clash.name}".`);
 
   const item = {
@@ -208,6 +253,18 @@ function cleanItem(input, existingItems = [], selfId = '') {
         if (!positive(component.quantity)) throw new CatalogError(`Enter how much ${used.name} it uses.`);
         return { itemId: used._id, quantity: round(amount(component.quantity), 4), unit: unit.id };
       });
+    // Ice cream sold in sizes: the recipe it's made from, the website flavor it
+    // sells as, and its purchase lines in `sizes` (Pint, Quart...), each a price and how
+    // much of the recipe it holds. With lines, the website and checkout use them.
+    item.siteFlavor = String(input.siteFlavor || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    item.recipeId = '';
+    if (input.recipeId) {
+      const recipe = byId.get(input.recipeId);
+      if (!recipe || recipe.type !== 'product') throw new CatalogError('Choose a recipe from the list.');
+      item.recipeId = recipe._id;
+    }
+    item.sizes = cleanPurchaseLines(input.sizes, item.recipeId ? byId.get(item.recipeId) : null);
+    if (item.sizes.length) item.price = item.sizes[0].price;
     item.yieldQuantity = 1;
     item.yieldUnit = 'each';
     item.priceUnit = 'each';
@@ -292,7 +349,9 @@ function cleanRecipe(input, byId, selfId, label, cleanSteps) {
 
 // Every item a recipe uses, in any of its versions.
 function allComponents(item) {
-  return [item, ...(item.versions || [])].flatMap((entry) => entry.components || []);
+  const own = [item, ...(item.versions || [])].flatMap((entry) => entry.components || []);
+  // A product sold in sizes uses its recipe too (so the recipe can't be deleted from under it).
+  return item.recipeId ? [...own, { itemId: item.recipeId }] : own;
 }
 function allEquipment(item) {
   return [item, ...(item.versions || [])].flatMap((entry) => entry.equipment || []);
@@ -378,6 +437,24 @@ function withCosts(item, results, items) {
   if (item.type === 'equipment') return { ...item, dimension: '', unitCost: null, costError: '', usedIn };
   const out = { ...item, dimension: result.dimension || UNIT_BY_ID[unit]?.dimension || '', lineDimensions: lineDimensions(item), unitCost, costError: result.error || '', usedIn };
   if (item.type === 'ingredient' && gramsPerMl(item)) out.gramsPerMl = round(gramsPerMl(item), 4);
+  if (item.type === 'sellable' && item.sizes?.length) {
+    // Each purchase line costs its share of the recipe.
+    const recipe = items.find((entry) => entry._id === item.recipeId);
+    const recipeCost = recipe ? results.get(recipe._id) : null;
+    const lineError = !recipe ? 'No recipe chosen' : recipeCost?.error ? `${recipe.name}: ${recipeCost.error}` : '';
+    out.purchaseLines = item.sizes.map((line) => {
+      const base = !lineError && UNIT_BY_ID[line.unit] ? inUsedBase(line.quantity, UNIT_BY_ID[line.unit], recipe) : null;
+      const cost = base == null ? null : round(base * recipeCost.costPerBase, 4);
+      return { ...line, cost, margin: cost != null && line.price > 0 ? round((line.price - cost) / line.price, 4) : null };
+    });
+    out.recipeName = recipe?.name || '';
+    out.costError = lineError;
+    out.unitCost = out.purchaseLines[0].cost;
+    out.priceUnitCost = out.unitCost;
+    out.margin = out.purchaseLines[0].margin;
+    out.lines = [];
+    return out;
+  }
   if (item.type === 'product' || item.type === 'sellable') {
     out.batchCost = result.error ? null : result.totalCost;
     out.lines = result.lines || [];
@@ -402,4 +479,4 @@ function createsLoop(items, id, draft) {
   return Boolean(result && result.error && result.error.includes('Loop:'));
 }
 
-module.exports = { gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };
+module.exports = { BUILT_IN_ICONS, cleanPurchaseLines, gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };

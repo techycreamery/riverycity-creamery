@@ -15,14 +15,35 @@ const takeHomeSizes = [
 
 const ICONS = { Pint: pintIcon, Quart: quartIcon, 'Half Gallon': halfGallonIcon };
 
+// The size icons a product's purchase lines can pick (back office Products).
+export const BUILT_IN_SIZE_ICONS = [
+  { id: 'pint', label: 'Pint', src: pintIcon },
+  { id: 'quart', label: 'Quart', src: quartIcon },
+  { id: 'half-gallon', label: 'Half gallon', src: halfGallonIcon }
+];
+const BUILT_IN_BY_ID = Object.fromEntries(BUILT_IN_SIZE_ICONS.map((icon) => [icon.id, icon.src]));
+
+// A purchase line's icon as a picture address: a built-in icon, or an upload.
+export function purchaseLineIcon(icon) {
+  if (!icon) return '';
+  return BUILT_IN_BY_ID[icon] || (/^(\/api\/|https:\/\/)/.test(icon) ? icon : '');
+}
+
 // A new size shows the pint icon until it gets its own.
 export function sizeIcon(name) {
   return ICONS[name] || pintIcon;
 }
 
 function withIcons(list) {
-  return list.map((size) => ({ ...size, icon: sizeIcon(size.name) }));
+  return list.map((size) => ({ ...size, icon: purchaseLineIcon(size.icon) || sizeIcon(size.name) }));
 }
+
+const validSizes = (list) =>
+  (Array.isArray(list) ? list : []).filter((size) => size && typeof size.name === 'string' && size.name && Number.isFinite(size.price));
+
+// Flavors whose product has its own sizes: { flavor: [{ name, price, short, icon }] }.
+let byFlavor = {};
+const flavorKey = (name) => String(name || '').trim().toLowerCase();
 
 export const fallbackTakeHomeSizes = withIcons(takeHomeSizes);
 
@@ -35,10 +56,13 @@ export function loadTakeHomeSizes() {
     request = fetch('/api/menu/sizes')
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error('sizes'))))
       .then((data) => {
-        const list = (Array.isArray(data?.takeHome) ? data.takeHome : []).filter(
-          (size) => size && typeof size.name === 'string' && size.name && Number.isFinite(size.price)
-        );
+        const list = validSizes(data?.takeHome);
         if (!list.length) throw new Error('sizes');
+        byFlavor = Object.fromEntries(
+          Object.entries(data?.byFlavor || {})
+            .map(([flavor, sizes]) => [flavorKey(flavor), withIcons(validSizes(sizes))])
+            .filter(([, sizes]) => sizes.length)
+        );
         loaded = withIcons(list);
         return loaded;
       })
@@ -50,8 +74,19 @@ export function loadTakeHomeSizes() {
   return request;
 }
 
+// A flavor's own sizes when its product has them, otherwise the usual list.
+export function sizesForFlavor(flavor, usual = loaded || fallbackTakeHomeSizes) {
+  return byFlavor[flavorKey(flavor)] || usual;
+}
+
 // The take-home sizes, in display order: [{ name, price, short?, icon }].
-export function useTakeHomeSizes() {
+// Give a flavor to get that flavor's sizes.
+export function useTakeHomeSizes(flavor) {
+  const usual = useUsualSizes();
+  return flavor ? sizesForFlavor(flavor, usual) : usual;
+}
+
+function useUsualSizes() {
   const [sizes, setSizes] = useState(() => loaded || fallbackTakeHomeSizes);
   useEffect(() => {
     let live = true;

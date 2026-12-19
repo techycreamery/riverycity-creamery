@@ -44,7 +44,8 @@ export default function OrderScreen({ navigation }) {
         item,
         image: cardImage(item),
         prompt: 'Choose a size',
-        options: menu.sizes.map((size) => ({ label: size.name, price: size.price, size }))
+        // A flavor with its own sizes (back office Products) sells in those.
+        options: (item.sizes?.length ? item.sizes : menu.sizes).map((size) => ({ label: size.name, price: size.price, size }))
       });
     } else if (item.id === 'ice-cream-sandwiches') {
       setSheet({

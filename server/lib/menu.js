@@ -230,7 +230,9 @@ function catalog(savedLayout, now = new Date()) {
       vegan: Boolean(flavor.vegan),
       glutenFree: Boolean(flavor.glutenFree),
       outOfStock: OUT_OF_STOCK_FLAVORS.has(flavor.name),
-      key: `take-home:${flavor.name}`
+      key: `take-home:${flavor.name}`,
+      // Its own sizes and prices, when its product has purchase lines.
+      ...(require('./flavorPrices').sizesFor(flavor.name) ? { sizes: require('./flavorPrices').sizesFor(flavor.name).map(({ cents, ...size }) => ({ ...size, price: cents / 100 })) } : {})
     })),
     sizes: pricing.TAKE_HOME_SIZE_LIST.map((size) => ({ name: size.name, short: size.short || size.name, price: dollars(size.cents) })),
     products: PRODUCTS.filter((product) => !HIDDEN_PRODUCT_IDS.has(product.id)).map((product) => ({ ...product, key: product.id })),

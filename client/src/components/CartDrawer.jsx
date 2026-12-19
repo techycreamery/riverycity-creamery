@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getCartItemImage } from './cartImages';
 import { endOrderEdit, readOrderEdit } from './orderEdit';
-import { useTakeHomeSizes } from '../lib/takeHomeSizes';
+import { sizesForFlavor, useTakeHomeSizes } from '../lib/takeHomeSizes';
 
 function currency(value) {
   return new Intl.NumberFormat('en-US', {
@@ -21,7 +21,7 @@ function readCart() {
 // Pints, quarts and half gallons show the flavor as the title and the size picker
 // in place of the separate size and price lines.
 function isSizedPint(item, cartSizes) {
-  return item.id === 'take-home' && cartSizes.some((entry) => entry.name === item.size);
+  return item.id === 'take-home' && sizesForFlavor(item.flavor, cartSizes).some((entry) => entry.name === item.size);
 }
 
 function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
@@ -85,7 +85,7 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
   // already has that flavor in the new size, the two lines merge.
   const changeSize = (cartId, nextSize) => {
     const item = cart.find((entry) => entry.cartId === cartId);
-    const size = cartSizes.find((entry) => entry.name === nextSize);
+    const size = sizesForFlavor(item?.flavor, cartSizes).find((entry) => entry.name === nextSize);
     if (!item || !size || item.size === nextSize) return;
 
     const nextCartId = item.cartId.replace(`take-home:${item.size}:`, `take-home:${nextSize}:`);
@@ -174,7 +174,7 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
                       <label className="cart-size-select">
                         <span className="sr-only">Size for {item.flavor}</span>
                         <select value={item.size} onChange={(event) => changeSize(item.cartId, event.target.value)}>
-                          {cartSizes.map((entry) => (
+                          {sizesForFlavor(item.flavor, cartSizes).map((entry) => (
                             <option key={entry.name} value={entry.name}>
                               {entry.name} · {currency(entry.price)}
                             </option>

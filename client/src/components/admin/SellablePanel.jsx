@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { amountForSave, formatAmount } from './amounts';
 import MediaManager from './MediaManager';
 import { UnitSelect } from './CatalogPanel';
+import PurchaseLines, { defaultPurchaseLines, linesForForm, linesForSave } from './PurchaseLines';
+import { showcaseProducts } from '../OrderSection';
 import { useTakeHomeSizeNames } from '../../lib/takeHomeSizes';
 
 // What the shop sells: ice cream products (which can use recipes), merchandise,
@@ -22,13 +24,33 @@ const KINDS = [
 ];
 const KIND_LABEL = { 'ice-cream': 'Ice cream', drink: 'Drink', merchandise: 'Merchandise', other: 'Other' };
 const PLACEHOLDER = {
-  'ice-cream': ['Chocolate Pint', 'Pints, Cakes, Sandwiches...'],
+  'ice-cream': ['Chocolate', 'Ice cream, Sorbet, Pet treats...'],
   drink: ['Root Beer, 12 oz can', 'Sodas, Coffee, Floats...'],
   merchandise: ['Steel Barrel T-shirt', 'Apparel, Stickers, Mugs...'],
   other: ['Gift card', '']
 };
 
-const blank = (kind) => ({ type: 'sellable', kind, name: '', category: '', sku: '', price: '', cost: '', supplierId: '', supplier: '', onHand: '', components: [], notes: '', media: [], active: true });
+const blank = (kind) => ({
+  type: 'sellable',
+  kind,
+  name: '',
+  category: kind === 'ice-cream' ? 'Ice cream' : '',
+  sku: '',
+  price: '',
+  cost: '',
+  supplierId: '',
+  supplier: '',
+  onHand: '',
+  components: [],
+  notes: '',
+  media: [],
+  active: true,
+  siteFlavor: '',
+  recipeId: '',
+  lines: kind === 'ice-cream' ? defaultPurchaseLines() : []
+});
+// The flavors on the website, for "Sells on the website as".
+const SITE_FLAVORS = showcaseProducts.filter((product) => product.kind === 'take-home').map((product) => product.title);
 
 function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   const sizeNames = useTakeHomeSizeNames();
@@ -120,17 +142,21 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
       components: (item.components || []).map((line) => ({ ...line, quantity: formatAmount(line.quantity, line.unit) })),
       notes: item.notes || '',
       media: item.media || [],
-      active: item.active !== false
+      active: item.active !== false,
+      siteFlavor: item.siteFlavor || '',
+      recipeId: item.recipeId || '',
+      lines: linesForForm(item.sizes)
     });
   };
 
-  const forSave = (current) => ({
+  const forSave = ({ lines: _lines, ...current }) => ({
     ...current,
-    components: current.components.map((line) => ({ ...line, quantity: amountForSave(line.quantity) }))
+    components: current.components.map((line) => ({ ...line, quantity: amountForSave(line.quantity) })),
+    sizes: linesForSave(_lines || [])
   });
 
   // Live cost while editing.
-  const costKey = form ? JSON.stringify([form.name, form.cost, form.price, form.components]) : '';
+  const costKey = form ? JSON.stringify([form.name, form.cost, form.price, form.components, form.recipeId, form.lines]) : '';
   useEffect(() => {
     if (!form) return undefined;
     clearTimeout(previewTimer.current);
@@ -148,6 +174,21 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   }, [costKey, selectedId, request]);
 
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  // The other product already selling a website flavor, if any.
+  const siteFlavorOwner = (flavor) => items.find((item) => item.type === 'sellable' && item._id !== selectedId && item.siteFlavor === flavor)?.name || '';
+  const applyLinesToAll = async () => {
+    const count = items.filter((item) => item.type === 'sellable' && item.kind === 'ice-cream' && item._id !== selectedId).length;
+    if (!window.confirm(`Give all ${count} other ice cream products these sizes, prices, amounts and icons? Their own sizes are replaced, and the website changes right away.`)) return;
+    setError('');
+    setNote('');
+    try {
+      const result = await request(`/catalog/${selectedId}/apply-lines`, { method: 'POST' });
+      await load();
+      setNote(`Updated ${result.updated} product${result.updated === 1 ? '' : 's'}.${result.skipped?.length ? ` Not changed (their recipe is measured another way): ${result.skipped.join(', ')}.` : ''}`);
+    } catch (applyError) {
+      setError(applyError.message);
+    }
+  };
   const setLine = (index, changes) => setForm((current) => ({ ...current, components: current.components.map((line, i) => (i === index ? { ...line, ...changes } : line)) }));
   const addLine = () => setForm((current) => ({ ...current, components: [...current.components, { itemId: '', quantity: '1', unit: 'pint' }] }));
   const removeLine = (index) => setForm((current) => ({ ...current, components: current.components.filter((_, i) => i !== index) }));
@@ -283,18 +324,25 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
                     {item.category ? ` · ${item.category}` : ''}
                     {item.sku ? ` · ${item.sku}` : ''}
                     {item.onHand != null ? ` · ${item.onHand} on hand` : ''}
+                    {item.kind === 'ice-cream' && !item.recipeId ? ' · No recipe yet' : ''}
                   </span>
                 </span>
                 <span className="admin-row-side">
                   <span className={`sellable-ordered${item.ordered ? '' : ' is-zero'}`} title={sizeBreakdown(item) || undefined}>
                     {item.ordered || 0} ordered
                   </span>
-                  <span>{item.price != null ? `Sells ${money(item.price)}` : 'No price yet'}</span>
+                  <span>
+                    {item.sizes?.length
+                      ? item.sizes.map((line) => `${line.short || line.name} ${money(line.price)}`).join(' · ')
+                      : item.price != null
+                        ? `Sells ${money(item.price)}`
+                        : 'No price yet'}
+                  </span>
                   {item.costError ? (
-                    <span className="admin-muted">{item.costError === 'No cost yet' ? 'No cost yet' : 'Cost incomplete'}</span>
+                    <span className="admin-muted">{item.costError === 'No cost yet' || item.costError === 'No recipe chosen' ? 'No cost yet' : 'Cost incomplete'}</span>
                   ) : (
                     <span>
-                      Costs {unitMoney(item.unitCost)}
+                      {item.sizes?.length ? `${item.sizes[0].name} costs` : 'Costs'} {unitMoney(item.unitCost)}
                       {item.margin != null ? ` · ${percent(item.margin)} margin` : ''}
                     </span>
                   )}
@@ -352,111 +400,173 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
                 <input value={form.sku} onChange={(event) => set('sku', event.target.value)} disabled={!canEdit} placeholder="SB-TEE-M" />
               </label>
             </div>
-            <div className="admin-field-row">
-              <label>
-                Sells for (each)
-                <input type="number" min="0" step="0.01" value={form.price} onChange={(event) => set('price', event.target.value)} disabled={!canEdit} placeholder="7.95" />
-              </label>
-              <label>
-                On hand
-                <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
-              </label>
-            </div>
-
-            <div className="admin-recipe">
-              <h3>Made with</h3>
-              <p className="admin-muted">
-                {form.kind === 'ice-cream'
-                  ? 'Choose the recipes and ingredients one of these uses, such as 1 pint of a recipe plus its container.'
-                  : 'Optional. Add recipes or ingredients if you make it here; leave it empty if you buy it in.'}
-              </p>
-              {form.components.map((line, index) => {
-                const used = itemById[line.itemId];
-                const dimension = used ? (used.lineDimensions?.length ? used.lineDimensions : units.find((unit) => unit.id === unitOf(used))?.dimension) : undefined;
-                const lineCost = preview?.lines?.[index]?.cost;
-                return (
-                  <div className="admin-recipe-line" key={index}>
-                    <select value={line.itemId} onChange={(event) => pickLineItem(index, event.target.value)} aria-label="Recipe or ingredient" disabled={!canEdit}>
-                      <option value="">Choose...</option>
-                      <optgroup label="Recipes">
-                        {recipes.map((item) => (
-                          <option key={item._id} value={item._id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Ingredients">
-                        {ingredients.map((item) => (
-                          <option key={item._id} value={item._id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </optgroup>
+            {form.kind === 'ice-cream' ? (
+              <>
+                <div className="admin-field-row">
+                  <label>
+                    Recipe
+                    <select value={form.recipeId} onChange={(event) => set('recipeId', event.target.value)} disabled={!canEdit}>
+                      <option value="">Choose the recipe it's filled with…</option>
+                      {recipes.map((item) => (
+                        <option key={item._id} value={item._id}>
+                          {item.name}
+                        </option>
+                      ))}
                     </select>
-                    <input type="text" inputMode="decimal" value={line.quantity} onChange={(event) => setLine(index, { quantity: event.target.value })} aria-label="Amount" disabled={!canEdit} />
-                    <UnitSelect units={units} dimensions={dimensions} value={line.unit} onChange={(value) => setLine(index, { unit: value })} dimension={dimension} ariaLabel="Unit" />
-                    <span className="admin-recipe-cost">{lineCost == null ? '' : money(lineCost)}</span>
-                    {canEdit ? (
-                      <button type="button" className="admin-link-button" onClick={() => removeLine(index)} aria-label="Remove line">
-                        Remove
-                      </button>
+                  </label>
+                  <label>
+                    Sells on the website as
+                    <select value={form.siteFlavor} onChange={(event) => set('siteFlavor', event.target.value)} disabled={!canEdit}>
+                      <option value="">Not on the website</option>
+                      {form.siteFlavor && !SITE_FLAVORS.includes(form.siteFlavor) ? <option value={form.siteFlavor}>{form.siteFlavor} (not on the site now)</option> : null}
+                      {SITE_FLAVORS.map((flavor) => {
+                        const taken = siteFlavorOwner(flavor);
+                        return (
+                          <option key={flavor} value={flavor} disabled={Boolean(taken)}>
+                            {flavor}
+                            {taken ? ` (${taken})` : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+                </div>
+                {form.recipeId && itemById[form.recipeId] ? (
+                  <p className="admin-muted sellable-recipe-link">
+                    Filled with <strong>{itemById[form.recipeId].name}</strong>
+                    {itemById[form.recipeId].costError ? ` · its cost is incomplete (${itemById[form.recipeId].costError})` : ''}
+                  </p>
+                ) : null}
+                <PurchaseLines
+                  lines={form.lines}
+                  onChange={(next) => set('lines', next)}
+                  units={units}
+                  dimensions={dimensions}
+                  recipe={itemById[form.recipeId] || null}
+                  costs={preview?.purchaseLines || []}
+                  canEdit={canEdit}
+                  authHeaders={authHeaders}
+                  onWebsite={Boolean(form.siteFlavor)}
+                  applyAll={selectedId && !isDirty && canEdit && form.lines.length ? applyLinesToAll : null}
+                />
+                <div className="admin-field-row">
+                  <label>
+                    On hand
+                    <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
+                  </label>
+                  <span />
+                </div>
+              </>
+            ) : (
+              <>
+              <div className="admin-field-row">
+                <label>
+                  Sells for (each)
+                  <input type="number" min="0" step="0.01" value={form.price} onChange={(event) => set('price', event.target.value)} disabled={!canEdit} placeholder="7.95" />
+                </label>
+                <label>
+                  On hand
+                  <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
+                </label>
+              </div>
+  
+              <div className="admin-recipe">
+                <h3>Made with</h3>
+                <p className="admin-muted">
+                  {form.kind === 'ice-cream'
+                    ? 'Choose the recipes and ingredients one of these uses, such as 1 pint of a recipe plus its container.'
+                    : 'Optional. Add recipes or ingredients if you make it here; leave it empty if you buy it in.'}
+                </p>
+                {form.components.map((line, index) => {
+                  const used = itemById[line.itemId];
+                  const dimension = used ? (used.lineDimensions?.length ? used.lineDimensions : units.find((unit) => unit.id === unitOf(used))?.dimension) : undefined;
+                  const lineCost = preview?.lines?.[index]?.cost;
+                  return (
+                    <div className="admin-recipe-line" key={index}>
+                      <select value={line.itemId} onChange={(event) => pickLineItem(index, event.target.value)} aria-label="Recipe or ingredient" disabled={!canEdit}>
+                        <option value="">Choose...</option>
+                        <optgroup label="Recipes">
+                          {recipes.map((item) => (
+                            <option key={item._id} value={item._id}>
+                              {item.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Ingredients">
+                          {ingredients.map((item) => (
+                            <option key={item._id} value={item._id}>
+                              {item.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
+                      <input type="text" inputMode="decimal" value={line.quantity} onChange={(event) => setLine(index, { quantity: event.target.value })} aria-label="Amount" disabled={!canEdit} />
+                      <UnitSelect units={units} dimensions={dimensions} value={line.unit} onChange={(value) => setLine(index, { unit: value })} dimension={dimension} ariaLabel="Unit" />
+                      <span className="admin-recipe-cost">{lineCost == null ? '' : money(lineCost)}</span>
+                      {canEdit ? (
+                        <button type="button" className="admin-link-button" onClick={() => removeLine(index)} aria-label="Remove line">
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+                {canEdit ? (
+                  <button type="button" className="admin-button" onClick={addLine}>
+                    + Add recipe or ingredient
+                  </button>
+                ) : null}
+              </div>
+  
+              <div className="admin-field-row">
+                <label>
+                  {form.components.length ? 'Extra cost to buy (each, optional)' : 'Costs you to buy (each)'}
+                  <input type="number" min="0" step="0.01" value={form.cost} onChange={(event) => set('cost', event.target.value)} disabled={!canEdit} placeholder={form.kind === 'drink' ? '0.85' : '6.50'} />
+                </label>
+                <label>
+                  Supplier
+                  <select
+                    value={form.supplierId}
+                    onChange={(event) => {
+                      const supplier = suppliers.find((entry) => entry._id === event.target.value);
+                      setForm((current) => ({ ...current, supplierId: event.target.value, supplier: supplier ? supplier.name : '' }));
+                    }}
+                    disabled={!canEdit}
+                  >
+                    <option value="">None</option>
+                    {suppliers.map((supplier) => (
+                      <option key={supplier._id} value={supplier._id}>
+                        {supplier.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+  
+              <div className="admin-cost-callout">
+                {preview?.previewError ? (
+                  <span className="admin-muted">{preview.previewError}</span>
+                ) : preview?.costError ? (
+                  <span className={preview.costError === 'No cost yet' ? 'admin-muted' : 'admin-overdue'}>
+                    {preview.costError === 'No cost yet' ? 'Add what it’s made with or what it costs to buy, and the cost shows here.' : preview.costError}
+                  </span>
+                ) : preview ? (
+                  <>
+                    Costs <strong>{unitMoney(preview.unitCost)}</strong> each
+                    {Number(form.price) > 0 && preview.unitCost != null ? (
+                      <>
+                        {' '}
+                        · profit <strong>{money(Number(form.price) - preview.unitCost)}</strong> ({percent((Number(form.price) - preview.unitCost) / Number(form.price))} margin)
+                      </>
                     ) : null}
-                  </div>
-                );
-              })}
-              {canEdit ? (
-                <button type="button" className="admin-button" onClick={addLine}>
-                  + Add recipe or ingredient
-                </button>
-              ) : null}
-            </div>
-
-            <div className="admin-field-row">
-              <label>
-                {form.components.length ? 'Extra cost to buy (each, optional)' : 'Costs you to buy (each)'}
-                <input type="number" min="0" step="0.01" value={form.cost} onChange={(event) => set('cost', event.target.value)} disabled={!canEdit} placeholder={form.kind === 'drink' ? '0.85' : '6.50'} />
-              </label>
-              <label>
-                Supplier
-                <select
-                  value={form.supplierId}
-                  onChange={(event) => {
-                    const supplier = suppliers.find((entry) => entry._id === event.target.value);
-                    setForm((current) => ({ ...current, supplierId: event.target.value, supplier: supplier ? supplier.name : '' }));
-                  }}
-                  disabled={!canEdit}
-                >
-                  <option value="">None</option>
-                  {suppliers.map((supplier) => (
-                    <option key={supplier._id} value={supplier._id}>
-                      {supplier.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div className="admin-cost-callout">
-              {preview?.previewError ? (
-                <span className="admin-muted">{preview.previewError}</span>
-              ) : preview?.costError ? (
-                <span className={preview.costError === 'No cost yet' ? 'admin-muted' : 'admin-overdue'}>
-                  {preview.costError === 'No cost yet' ? 'Add what it’s made with or what it costs to buy, and the cost shows here.' : preview.costError}
-                </span>
-              ) : preview ? (
-                <>
-                  Costs <strong>{unitMoney(preview.unitCost)}</strong> each
-                  {Number(form.price) > 0 && preview.unitCost != null ? (
-                    <>
-                      {' '}
-                      · profit <strong>{money(Number(form.price) - preview.unitCost)}</strong> ({percent((Number(form.price) - preview.unitCost) / Number(form.price))} margin)
-                    </>
-                  ) : null}
-                </>
-              ) : (
-                'Cost appears here as you fill this in.'
-              )}
-            </div>
+                  </>
+                ) : (
+                  'Cost appears here as you fill this in.'
+                )}
+              </div>
+  
+              </>
+            )}
 
             <label className="admin-inline-check">
               <input type="checkbox" checked={form.active} onChange={(event) => set('active', event.target.checked)} disabled={!canEdit} />

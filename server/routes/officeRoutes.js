@@ -1329,16 +1329,46 @@ router.delete('/suppliers/:id', managers, handle(async (req, res) => {
   res.json({ ok: true });
 }));
 
+const flavorPrices = require('../lib/flavorPrices');
+
 router.post('/catalog', managers, handle(async (req, res) => {
   const saved = await saveCatalogItem(req);
+  await flavorPrices.reload();
   const items = await catalogItems.list();
   res.status(201).json({ item: catalog.describe(items).find((item) => item._id === saved._id) });
 }));
 
 router.patch('/catalog/:id', managers, handle(async (req, res) => {
   const saved = await saveCatalogItem(req, req.params.id);
+  await flavorPrices.reload();
   const items = await catalogItems.list();
   res.json({ item: catalog.describe(items).find((item) => item._id === saved._id) });
+}));
+
+// Copies one product's purchase lines (names, prices, amounts, icons) to every
+// other ice cream product, so a price change is made once.
+router.post('/catalog/:id/apply-lines', managers, handle(async (req, res) => {
+  const items = await catalogItems.list();
+  const source = items.find((item) => item._id === req.params.id);
+  if (!source || source.type !== 'sellable' || !source.sizes?.length) throw userError('Save this product with its purchase lines first.');
+  const targets = items.filter((item) => item.type === 'sellable' && item.kind === 'ice-cream' && item._id !== source._id);
+  const by = actorName(req);
+  const skipped = [];
+  let updated = 0;
+  for (const target of targets) {
+    const recipe = target.recipeId ? items.find((item) => item._id === target.recipeId) : null;
+    let lines;
+    try {
+      lines = catalog.cleanPurchaseLines(source.sizes.map(({ id, ...line }) => ({ ...line, quantity: line.quantityText || line.quantity })), recipe);
+    } catch {
+      skipped.push(target.name); // a recipe measured another way keeps its own lines
+      continue;
+    }
+    await catalogItems.update(target._id, { sizes: lines, price: lines[0].price, updatedBy: by });
+    updated += 1;
+  }
+  await flavorPrices.reload();
+  res.json({ updated, skipped });
 }));
 
 router.delete('/catalog/:id', managers, handle(async (req, res) => {
@@ -1346,6 +1376,7 @@ router.delete('/catalog/:id', managers, handle(async (req, res) => {
   const users = items.filter((item) => catalog.allComponents(item).some((component) => component.itemId === req.params.id) || catalog.allEquipment(item).some((line) => line.itemId === req.params.id));
   if (users.length) throw userError(`It's used in ${users.map((item) => item.name).join(', ')}. Remove it from those first.`);
   await catalogItems.remove(req.params.id);
+  await flavorPrices.reload();
   res.json({ ok: true });
 }));
 
