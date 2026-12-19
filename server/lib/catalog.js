@@ -114,6 +114,57 @@ function checkLineUnit(used, unit) {
 const STAGES = ['published', 'testing', 'archived'];
 const SELLABLE_KINDS = ['ice-cream', 'merchandise', 'drink', 'other'];
 
+// The major food allergens (US FDA's nine). Ingredients list the ones they
+// contain; recipes and products show everything their ingredients contain.
+const ALLERGENS = ['Milk', 'Eggs', 'Fish', 'Shellfish', 'Tree nuts', 'Peanuts', 'Wheat', 'Soy', 'Sesame'];
+function cleanAllergens(input) {
+  if (input == null) return [];
+  if (!Array.isArray(input)) throw new CatalogError('Allergens must be a list.');
+  const unknown = input.find((name) => !ALLERGENS.includes(name));
+  if (unknown) throw new CatalogError(`"${String(unknown).slice(0, 30)}" isn't one of the allergens in the list.`);
+  return ALLERGENS.filter((name) => input.includes(name));
+}
+
+// Everything an item contains, from its ingredients down through sub-recipes:
+// { allergens: [{ name, from: [ingredient names] }], notes: [{ from, note }] }.
+// A recipe goes by its published version (its top-level components); a product
+// by its recipe and anything else it uses.
+function allergenMap(items) {
+  const byId = new Map(items.map((item) => [item._id, item]));
+  const memo = new Map();
+  function of(id, visiting) {
+    if (memo.has(id)) return memo.get(id);
+    const item = byId.get(id);
+    const found = { allergens: new Map(), notes: new Map() };
+    if (!item || visiting.has(id)) return found;
+    if (item.type === 'ingredient') {
+      for (const name of item.allergens || []) found.allergens.set(name, new Set([item.name]));
+      if (item.allergenNote) found.notes.set(item.name, item.allergenNote);
+    } else if (item.type === 'product' || item.type === 'sellable') {
+      visiting.add(id);
+      const used = [...(item.components || []).map((line) => line.itemId), ...(item.recipeId ? [item.recipeId] : [])];
+      for (const usedId of used) {
+        const inner = of(usedId, visiting);
+        for (const [name, from] of inner.allergens) {
+          if (!found.allergens.has(name)) found.allergens.set(name, new Set());
+          for (const source of from) found.allergens.get(name).add(source);
+        }
+        for (const [from, note] of inner.notes) found.notes.set(from, note);
+      }
+      visiting.delete(id);
+    }
+    memo.set(id, found);
+    return found;
+  }
+  return (id) => {
+    const found = of(id, new Set());
+    return {
+      allergens: ALLERGENS.filter((name) => found.allergens.has(name)).map((name) => ({ name, from: [...found.allergens.get(name)].sort() })),
+      notes: [...found.notes].map(([from, note]) => ({ from, note })).sort((a, b) => a.from.localeCompare(b.from))
+    };
+  };
+}
+
 // A purchase line's picture: one of the website's size icons, or an uploaded image.
 const BUILT_IN_ICONS = ['pint', 'quart', 'half-gallon'];
 const MAX_PURCHASE_LINES = 12;
@@ -207,6 +258,8 @@ function cleanItem(input, existingItems = [], selfId = '') {
 
   if (type === 'ingredient') {
     if (!UNIT_BY_ID[input.unit]) throw new CatalogError('Choose a unit.');
+    item.allergens = cleanAllergens(input.allergens);
+    item.allergenNote = String(input.allergenNote || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     // The cost can be left blank until it's known; anything made from it then shows "Cost incomplete".
     const noCost = input.cost === '' || input.cost == null;
     if (!noCost && !(Number(input.cost) >= 0)) throw new CatalogError('Enter what it costs.');
@@ -470,7 +523,13 @@ function withCosts(item, results, items) {
 
 function describe(items) {
   const results = computeCosts(items);
-  return items.map((item) => withCosts(item, results, items));
+  const allergensOf = allergenMap(items);
+  return items.map((item) => {
+    const out = withCosts(item, results, items);
+    if (item.type === 'equipment') return out;
+    const { allergens, notes } = allergensOf(item._id);
+    return { ...out, containsAllergens: allergens, allergenNotes: notes };
+  });
 }
 
 // Would saving `draft` as `id` make a product depend on itself?
@@ -480,4 +539,4 @@ function createsLoop(items, id, draft) {
   return Boolean(result && result.error && result.error.includes('Loop:'));
 }
 
-module.exports = { BUILT_IN_ICONS, cleanPurchaseLines, gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };
+module.exports = { ALLERGENS, allergenMap, BUILT_IN_ICONS, cleanPurchaseLines, gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };

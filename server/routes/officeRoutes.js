@@ -1211,7 +1211,7 @@ router.get('/catalog', anyone, handle(async (req, res) => {
   items.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
   const { counts, unmatched } = orderedCounts(items.filter((item) => item.type === 'sellable'), flavorLinks.linkOrders(allOrders, items));
   const described = catalog.describe(items).map((item) => (counts.has(item._id) ? { ...item, ...counts.get(item._id) } : item));
-  res.json({ items: described, units: catalog.UNITS, dimensions: catalog.DIMENSION_LABELS, orderedWithoutProduct: unmatched });
+  res.json({ items: described, units: catalog.UNITS, dimensions: catalog.DIMENSION_LABELS, allergens: catalog.ALLERGENS, orderedWithoutProduct: unmatched });
 }));
 
 // Works out a draft's cost without saving it, for the live total in the form.

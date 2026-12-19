@@ -1,4 +1,5 @@
 import { amountForSave, formatAmount } from './amounts';
+import { AllergenPicker, AllergenSummary } from './Allergens';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MediaManager from './MediaManager';
 import RecipeCard from './RecipeCard';
@@ -17,7 +18,7 @@ const money = (value, digits = 2) =>
 const unitMoney = (value) => (value == null ? '—' : money(value, value > 0 && value < 1 ? 4 : 2));
 
 const blankConversion = { convAmount: '', convUnit: 'g', convEquals: '', convEqualsUnit: 'ml' };
-const blankIngredient = { type: 'ingredient', name: '', category: '', brand: '', supplier: '', cost: '', quantity: '1', unit: 'gallon', notes: '', media: [], supplierId: '', onHand: '', ...blankConversion };
+const blankIngredient = { type: 'ingredient', name: '', category: '', brand: '', supplier: '', cost: '', quantity: '1', unit: 'gallon', notes: '', media: [], supplierId: '', onHand: '', allergens: [], allergenNote: '', ...blankConversion };
 const STAGE_LABEL = { published: 'Published', testing: 'Testing', archived: 'Archived' };
 const RECIPE_FIELDS = ['yieldQuantity', 'yieldUnit', 'components', 'equipment', 'steps', 'notes'];
 // The fields of one version, as the form edits them (numbers as text).
@@ -211,6 +212,8 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
             media: item.media || [],
             supplierId: item.supplierId || '',
             brand: item.brand || '',
+            allergens: item.allergens || [],
+            allergenNote: item.allergenNote || '',
             onHand: item.onHand == null ? '' : String(item.onHand),
             ...(item.conversion
               ? {
@@ -776,6 +779,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                     {conversionHint() ? <p className="admin-conversion-hint">{conversionHint()}</p> : null}
                   </fieldset>
                 ) : null}
+                <AllergenPicker value={form.allergens || []} note={form.allergenNote || ''} onChange={(next) => set('allergens', next)} onNoteChange={(next) => set('allergenNote', next)} canEdit={canEdit} />
                 <div className="admin-field-row">
                   <label>
                     Brand
@@ -920,6 +924,12 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                     'Cost appears here as you add the recipe.'
                   )}
                 </div>
+
+                <AllergenSummary
+                  allergens={(preview?.containsAllergens ? preview : itemById[selectedId])?.containsAllergens || (form.components.length ? null : [])}
+                  notes={(preview?.containsAllergens ? preview : itemById[selectedId])?.allergenNotes || []}
+                  empty={form.components.length ? 'None of its ingredients list an allergen.' : 'Add ingredients and their allergens show here.'}
+                />
 
               </>
             )}

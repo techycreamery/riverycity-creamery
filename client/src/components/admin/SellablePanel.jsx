@@ -3,6 +3,7 @@ import { useUnsavedChanges } from './UnsavedChanges';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { amountForSave, formatAmount } from './amounts';
 import MediaManager from './MediaManager';
+import { AllergenSummary } from './Allergens';
 import { UnitSelect } from './CatalogPanel';
 import PurchaseLines, { defaultPurchaseLines, linesForForm, linesForSave } from './PurchaseLines';
 import { showcaseProducts } from '../OrderSection';
@@ -567,6 +568,14 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   
               </>
             )}
+
+            {form.recipeId || form.components.some((line) => line.itemId) ? (
+              <AllergenSummary
+                allergens={(preview?.containsAllergens ? preview : selected)?.containsAllergens || null}
+                notes={(preview?.containsAllergens ? preview : selected)?.allergenNotes || []}
+                empty={form.recipeId ? 'None of its recipe’s ingredients list an allergen.' : 'None of its ingredients list an allergen.'}
+              />
+            ) : null}
 
             <label className="admin-inline-check">
               <input type="checkbox" checked={form.active} onChange={(event) => set('active', event.target.checked)} disabled={!canEdit} />

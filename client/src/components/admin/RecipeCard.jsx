@@ -1,3 +1,4 @@
+import { allergenLine } from './Allergens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { parseAmount, formatAmount, amountForSave } from './amounts';
@@ -269,6 +270,13 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
         {editError ? <p className="account-error recipe-card-error">{editError}</p> : null}
         {editing ? (
           <p className="recipe-card-edit-note">Editing {form.versions?.[form.vi || 0]?.label ? `version ${form.versions[form.vi || 0].label}` : 'this recipe'}. Amounts can be fractions like 1/8 or 1 1/2.</p>
+        ) : null}
+
+        {!editing && allergenLine(byId.get(itemId)?.containsAllergens) ? (
+          <p className="recipe-card-allergens">
+            <strong>{allergenLine(byId.get(itemId).containsAllergens)}</strong>
+            {(byId.get(itemId).allergenNotes || []).map((entry) => ` ${entry.note}`).join('')}
+          </p>
         ) : null}
 
         <section className="recipe-card-section">

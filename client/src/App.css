@@ -7100,3 +7100,18 @@ body.size-sheet-open .cart-total-bar {
   .purchase-lines-row { grid-template-columns: 44px 1fr 1fr; padding: 8px; border: 1px solid rgba(7, 58, 80, 0.12); border-radius: 12px; }
   .purchase-lines-holds, .purchase-lines-cost, .purchase-lines-actions { grid-column: 2 / -1; }
 }
+
+/* Allergens: picked on ingredients, shown on recipes, products and recipe cards */
+.admin-allergens { margin: 0; padding: 12px 14px; border: 1px solid rgba(7, 58, 80, 0.14); border-radius: 12px; display: grid; gap: 8px; }
+.admin-allergens legend { padding: 0 6px; font-weight: 700; color: #073a50; }
+.admin-allergens .admin-muted { margin: 0; font-size: 0.88rem; }
+.admin-allergen-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-allergen-chip { display: inline-flex !important; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(7, 58, 80, 0.18); background: #fff; font-weight: 600; font-size: 0.88rem; color: #073a50; cursor: pointer; }
+.admin-allergen-chip input { margin: 0; }
+.admin-allergen-chip.is-on { background: #fff1d6; border-color: #e0a13a; color: #6b4300; }
+.admin-allergen-summary { padding: 12px 14px; border-radius: 12px; background: #fffaf0; border: 1px solid rgba(224, 161, 58, 0.35); }
+.admin-allergen-summary h3 { margin: 0 0 6px; }
+.admin-allergen-summary ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.admin-allergen-summary p { margin: 0; }
+.admin-allergen-notes { margin-top: 6px !important; list-style: none; padding-left: 0 !important; font-size: 0.9rem; }
+.recipe-card-allergens { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: #fff1d6; color: #6b4300; }
