@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getCartItemImage } from './cartImages';
 import { endOrderEdit, readOrderEdit } from './orderEdit';
+import { useTakeHomeSizes } from '../lib/takeHomeSizes';
 
 function currency(value) {
   return new Intl.NumberFormat('en-US', {
@@ -17,19 +18,15 @@ function readCart() {
   }
 }
 
-const cartSizes = [
-  { name: 'Pint', price: 7.95 },
-  { name: 'Quart', price: 11.95 },
-  { name: 'Half Gallon', price: 17.95 }
-];
-
 // Pints, quarts and half gallons show the flavor as the title and the size picker
 // in place of the separate size and price lines.
-function isSizedPint(item) {
+function isSizedPint(item, cartSizes) {
   return item.id === 'take-home' && cartSizes.some((entry) => entry.name === item.size);
 }
 
 function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
+  // Pint, Quart, Half Gallon... from the server's price list.
+  const cartSizes = useTakeHomeSizes();
   const [cart, setCart] = useState([]);
   // Changing a placed order: the cart holds that order's items.
   const [editing, setEditing] = useState(readOrderEdit);
@@ -143,10 +140,10 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
                 <div className="cart-drawer-item-main">
                   <div className="cart-item-top-row">
                     <div className="cart-item-top-main">
-                      <strong>{isSizedPint(item) ? item.flavor : item.name}</strong>
+                      <strong>{isSizedPint(item, cartSizes) ? item.flavor : item.name}</strong>
                       <div className="cart-drawer-meta">
-                        {item.size && !isSizedPint(item) ? <span>Size: {item.size}</span> : null}
-                        {item.flavor && !isSizedPint(item) ? <span>Flavor: {item.flavor}</span> : null}
+                        {item.size && !isSizedPint(item, cartSizes) ? <span>Size: {item.size}</span> : null}
+                        {item.flavor && !isSizedPint(item, cartSizes) ? <span>Flavor: {item.flavor}</span> : null}
                         {item.cakeBuild?.message ? <span>Top: {item.cakeBuild.message}</span> : null}
                         {item.cakeBuild?.additionalMiddleLayers?.length ? (
                           <span>Extra Middles: {item.cakeBuild.additionalMiddleLayers.join(', ')}</span>
@@ -171,9 +168,9 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
                             {String(item.customizations.iceCreamSandwiches.flavor || '').includes(' and ') ? ' (3 of each)' : ''}
                           </span>
                         ) : null}
-                        {isSizedPint(item) ? null : <span>{currency(item.price)} each</span>}
+                        {isSizedPint(item, cartSizes) ? null : <span>{currency(item.price)} each</span>}
                       </div>
-                    {isSizedPint(item) ? (
+                    {isSizedPint(item, cartSizes) ? (
                       <label className="cart-size-select">
                         <span className="sr-only">Size for {item.flavor}</span>
                         <select value={item.size} onChange={(event) => changeSize(item.cartId, event.target.value)}>

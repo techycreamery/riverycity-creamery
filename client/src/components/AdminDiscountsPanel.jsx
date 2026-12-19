@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { takeHomeFlavorNames } from './flavorCatalog';
+import { useTakeHomeSizeNames } from '../lib/takeHomeSizes';
 
 const TARGETS = [
   { id: 'delivery', label: 'Delivery fee' },
@@ -7,7 +8,6 @@ const TARGETS = [
   { id: 'category', label: 'A type of item' },
   { id: 'item', label: 'One item' }
 ];
-const SIZES = ['Pint', 'Quart', 'Half Gallon'];
 
 const emptyBenefit = () => ({ target: 'order', type: 'percent', value: '', category: '', productId: '', flavor: '', size: '' });
 const emptyForm = () => ({
@@ -64,6 +64,7 @@ function codeStatus(code) {
 
 // Discounts tab: create, edit and switch off discount codes.
 function AdminDiscountsPanel({ authHeaders }) {
+  const sizeNames = useTakeHomeSizeNames();
   const authorization = authHeaders.Authorization || '';
   const [codes, setCodes] = useState([]);
   const [options, setOptions] = useState({ categories: [], products: [] });
@@ -226,7 +227,7 @@ function AdminDiscountsPanel({ authHeaders }) {
                         Size
                         <select value={benefit.size} onChange={(event) => setBenefit(index, 'size', event.target.value)}>
                           <option value="">Any size</option>
-                          {SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+                          {sizeNames.map((size) => <option key={size} value={size}>{size}</option>)}
                         </select>
                       </label>
                     </div>

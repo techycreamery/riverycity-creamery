@@ -15,6 +15,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const staffRoutes = require('./routes/staffRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 app.use('/api/delivery-windows', deliveryWindowsRoutes);
+app.use('/api/menu', require('./routes/menuRoutes'));
 app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/order-support', orderSupportRoutes);

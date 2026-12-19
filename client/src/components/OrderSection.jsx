@@ -61,12 +61,8 @@ import sweetCornImage from '../assets/sweet_corn.jpg';
 import tresLechesImage from '../assets/tres_leches.jpg';
 import turtleImage from '../assets/turtle.jpg';
 import whiteChocolateMacadamiaImage from '../assets/white_chocolate_macadamia.jpg';
-import pintIcon from '../assets/pint_icon.svg';
-import quartIcon from '../assets/quart_icon.svg';
-import halfGallonIcon from '../assets/half_gallon_icon.svg';
-import roundCakeIcon from '../assets/round_cake_icon.svg';
-import sheetCakeIcon from '../assets/sheet_cake_icon.svg';
 import { takeHomeFlavors } from './flavorCatalog';
+import { fallbackTakeHomeSizes, useTakeHomeSizes } from '../lib/takeHomeSizes';
 import pupTraxIllustration from '../assets/illustrations/pup_trax.svg';
 import kitTraxIllustration from '../assets/illustrations/kit_trax.svg';
 import { getContainerImage, getScoopImage } from './containerImages';
@@ -76,18 +72,8 @@ import partyBoxIllustration from '../assets/illustrations/party_in_a_box.svg';
 import { isHiddenOrderFilter, isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
 import { HOLIDAY_FILTER, SEASONAL_FILTER, getSeasonalTags, isHolidaySeason } from './seasonal';
 
-const takeHomeSizes = [
-  { name: 'Pint', price: 7.95, icon: pintIcon },
-  { name: 'Quart', price: 11.95, icon: quartIcon },
-  { name: 'Half Gallon', price: 17.95, icon: halfGallonIcon }
-];
 
 const cakeBasePrice = 28.95;
-
-const cakeShapeOptions = [
-  { name: 'Round Cake', icon: roundCakeIcon },
-  { name: 'Sheet Cake', icon: sheetCakeIcon }
-];
 
 // Must match FIXED_PRICES['ice-cream-sandwiches'] in server/lib/pricing.js.
 const sandwichPackPrice = 12.95;
@@ -122,7 +108,7 @@ const menu = [
       {
         id: 'take-home',
         name: 'Prepackaged',
-        price: takeHomeSizes[0].price,
+        price: fallbackTakeHomeSizes[0].price,
         description: 'Choose your size and favorite flavor for a freezer-ready prepackaged order.',
         requiresFlavor: true,
         requiresSize: true
@@ -587,8 +573,10 @@ function OrderSection({
   const [activeQuickFilter, setActiveQuickFilter] = useState(initialFilter);
   const [glutenFreeSelections, setGlutenFreeSelections] = useState({});
   const [veganSelections, setVeganSelections] = useState({});
-  // Phones: the flavor whose size sheet is open.
+  // The flavor (or pack) whose size sheet is open.
   const [sizeSheet, setSizeSheet] = useState(null);
+  // Pint, Quart, Half Gallon... from the server's price list.
+  const takeHomeSizes = useTakeHomeSizes();
 
   useEffect(() => {
     if (!sizeSheet) return undefined;
@@ -940,13 +928,13 @@ function OrderSection({
                         <img className="flavor-showcase-image flavor-showcase-image-phone" src={productImages.phoneImage} alt="" aria-hidden="true" loading="lazy" decoding="async" />
                       ) : null}
                       {(product.id === 'ice-cream-sandwiches' || product.id === 'homemade-waffle-cones') && !soldOut ? (
-                        // Phones only: the pack choices open in the bottom sheet.
+                        // The pack choices open in the size sheet.
                         <button type="button" className="flavor-phone-add flavor-phone-add-pack" onClick={(event) => { event.stopPropagation(); setSizeSheet({ ...product, sheetImage: productImages.defaultImage }); }} aria-label={`Add ${product.title}`}>
                           + Add
                         </button>
                       ) : null}
                       {product.kind === 'take-home' && !soldOut ? (
-                        // Phones only: opens the size sheet (hidden on desktop, which uses hover).
+                        // Opens the size sheet: one row per size.
                         <button type="button" className="flavor-phone-add" onClick={() => setSizeSheet(product)} aria-label={`Add ${product.name}`}>
                           + Add
                         </button>
@@ -958,91 +946,9 @@ function OrderSection({
                           <span className="holiday-frame-tag">Holiday Flavor</span>
                         </div>
                       ) : null}
-                      {soldOut ? (
-                        <span className="out-of-stock-badge">Out of Stock</span>
-                      ) : product.kind === 'take-home' || product.id === 'homemade-waffle-cones' ? (
-                        // Shows until the card is hovered, so people know there's something to add.
-                        <span className="flavor-image-add-hint" aria-hidden="true">Add</span>
-                      ) : null}
-                      {soldOut ? null : product.kind === 'take-home' ? (
-                        <div className="take-home-selector-panel" role="group" aria-label={`Choose a size for ${product.name}`}>
-                          {takeHomeSizes.map((size) => (
-                            <button
-                              key={size.name}
-                              type="button"
-                              className="take-home-image-size-button"
-                              onClick={() => addFlavorCardItem(product, size.name)}
-                              aria-label={`${product.name} ${size.name} ${currency(size.price)}`}
-                            >
-                              <img src={size.icon} alt="" aria-hidden="true" className="take-home-size-icon" />
-                              <span className="take-home-image-size-name">{size.name === 'Half Gallon' ? (<><span className="size-name-long">Half Gallon</span><span className="size-name-short">½ Gal</span></>) : size.name}</span>
-                              <span className="take-home-image-size-price">{currency(size.price)}</span>
-                            </button>
-                          ))}
-                        </div>
-                      ) : product.id === 'ice-cream-cake' ? (
-                        <>
-                          <button type="button" className="flavor-image-add-button" onClick={() => addShowcaseProduct(product)}>
-                            Build
-                          </button>
-                          <div className="cake-shape-overlay-buttons" role="group" aria-label="Choose a cake shape">
-                            {cakeShapeOptions.map((shape) => (
-                              <button
-                                key={shape.name}
-                                type="button"
-                                className="cake-shape-overlay-button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openCakeBuilder && openCakeBuilder(shape.name);
-                                }}
-                              >
-                                <img src={shape.icon} alt="" aria-hidden="true" className="cake-shape-overlay-icon" />
-                                <span>{shape.name}</span>
-                              </button>
-                            ))}
-                          </div>
-                        </>
-                      ) : product.id === 'ice-cream-sandwiches' ? (
-                        <>
-                          <button type="button" className="flavor-image-add-button" onClick={() => addShowcaseProduct(product)}>
-                            Add
-                          </button>
-                          <div className="sandwich-overlay-buttons" role="group" aria-label="Choose an ice cream sandwich flavor">
-                            {sandwichFlavorOptions.map((option) => (
-                              <button
-                                key={option}
-                                type="button"
-                                className="sandwich-overlay-button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  addIceCreamSandwichPack(product, option);
-                                }}
-                              >
-                                <span>{option}</span>
-                                <small>{option.includes(' and ') ? '3 of each' : 'Pack of 6'} · ${sandwichPackPrice.toFixed(2)}</small>
-                              </button>
-                            ))}
-                          </div>
-                        </>
-                      ) : product.id === 'homemade-waffle-cones' ? (
-                        <div className="sandwich-overlay-buttons" role="group" aria-label="Choose a waffle cone flavor">
-                          {waffleConeOptions.map((option) => (
-                            <button
-                              key={option.flavor}
-                              type="button"
-                              className="sandwich-overlay-button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                addWaffleConePack(product, option);
-                              }}
-                            >
-                              <span>{option.flavor.replace('Chocolate-Dipped ', 'Dipped ')}</span>
-                              <small>{option.flavor.includes(' and ') ? '3 of each' : 'Pack of 6'} · ${option.price}</small>
-                            </button>
-                          ))}
-                        </div>
-                      ) : product.id === 'take-home-scoops' || product.id === 'party-box' || product.id === 'affogato' || product.id === 'drinks-floats' ? (
-                        <button type="button" className="flavor-image-add-button" onClick={() => addShowcaseProduct(product)}>
+                      {soldOut ? <span className="out-of-stock-badge">Out of Stock</span> : null}
+                      {soldOut || product.kind === 'take-home' || product.id === 'ice-cream-sandwiches' || product.id === 'homemade-waffle-cones' ? null : product.id === 'ice-cream-cake' || product.id === 'take-home-scoops' || product.id === 'party-box' || product.id === 'affogato' || product.id === 'drinks-floats' ? (
+                        <button type="button" className="flavor-image-add-button" onClick={(event) => { event.stopPropagation(); addShowcaseProduct(product); }}>
                           Build
                         </button>
                       ) : (

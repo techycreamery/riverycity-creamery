@@ -128,8 +128,8 @@ function clientNumber(file, constName) {
 }
 
 test("the website's displayed prices match the server's price list", () => {
-  assert.deepEqual(clientPrices('OrderSection.jsx', 'takeHomeSizes'), pricing.TAKE_HOME_SIZES);
-  assert.deepEqual(clientPrices('CartDrawer.jsx', 'cartSizes'), pricing.TAKE_HOME_SIZES);
+  // The website's backup copy of the sizes, shown until /api/menu/sizes loads.
+  assert.deepEqual(clientPrices('../lib/takeHomeSizes.js', 'takeHomeSizes'), pricing.TAKE_HOME_SIZES);
   assert.deepEqual(clientPrices('CakeBuilderDrawer.jsx', 'cakeSizes'), pricing.CAKE_SIZES);
   assert.equal(clientNumber('CakeBuilderDrawer.jsx', 'extraLayerCost'), pricing.CAKE_EXTRA_MIDDLE_LAYER);
   assert.deepEqual(clientPrices('PartyBoxDrawer.jsx', 'partyBoxSizes'), pricing.PARTY_BOX_SIZES);
@@ -218,4 +218,24 @@ test('out-of-stock flavors are refused, and the website lists the same ones', ()
   const block = source.slice(source.indexOf('OUT_OF_STOCK_FLAVORS = new Set(['), source.indexOf(']);', source.indexOf('OUT_OF_STOCK_FLAVORS')));
   const clientList = [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(clientList, [...stock.OUT_OF_STOCK_FLAVORS].sort());
+});
+
+test('the sizes endpoint serves the take-home sizes in order, in dollars', async () => {
+  const express = require('express');
+  const app = express();
+  app.use('/api/menu', require('../routes/menuRoutes'));
+  const server = app.listen(0);
+  try {
+    const { port } = server.address();
+    const response = await fetch(`http://127.0.0.1:${port}/api/menu/sizes`);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.takeHome.map((size) => size.name), pricing.TAKE_HOME_SIZE_LIST.map((size) => size.name));
+    for (const size of body.takeHome) {
+      assert.equal(Math.round(size.price * 100), pricing.TAKE_HOME_SIZES[size.name]);
+    }
+    assert.equal(body.takeHome.find((size) => size.name === 'Half Gallon').short, '½ Gal');
+  } finally {
+    server.close();
+  }
 });

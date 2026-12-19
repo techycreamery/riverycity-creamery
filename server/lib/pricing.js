@@ -5,7 +5,16 @@
 //
 // All amounts are in cents.
 
-const TAKE_HOME_SIZES = { Pint: 795, Quart: 1195, 'Half Gallon': 1795 };
+// Pints, quarts and half gallons. This is the one list of take-home sizes: the
+// website, cart and back office load it from GET /api/menu/sizes, so a new size
+// goes here (in the order it should be shown) and nowhere else. `short` is an
+// optional shorter name for tight spaces.
+const TAKE_HOME_SIZE_LIST = [
+  { name: 'Pint', cents: 795 },
+  { name: 'Quart', cents: 1195 },
+  { name: 'Half Gallon', cents: 1795, short: '½ Gal' }
+];
+const TAKE_HOME_SIZES = Object.fromEntries(TAKE_HOME_SIZE_LIST.map((size) => [size.name, size.cents]));
 
 const CAKE_SIZES = {
   '7 Inch Cake': 2895,
@@ -205,6 +214,7 @@ module.exports = {
   PricingError,
   SCOOP_SIZES,
   TAKE_HOME_SIZES,
+  TAKE_HOME_SIZE_LIST,
   WAFFLE_CONE_PACKS,
   FIXED_PRICES,
   quantityOf,

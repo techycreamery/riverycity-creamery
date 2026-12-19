@@ -3,6 +3,7 @@ import { takeHomeFlavorNames } from '../flavorCatalog';
 import { isOutOfStockFlavor } from '../hiddenProducts';
 import TimeSlotPicker from '../TimeSlotPicker';
 import { currency } from './adminApi';
+import { useTakeHomeSizeNames } from '../../lib/takeHomeSizes';
 
 // What staff can ring up. Prices come from the server (/orders/quote), so these
 // lists only say what to send. Keep the names in step with the order page.
@@ -14,7 +15,6 @@ const PRODUCTS = [
   { id: 'party-box', label: 'Ice Cream Party in a Box' },
   { id: 'custom', label: 'Custom item (you set the price)' }
 ];
-const SIZES = ['Pint', 'Quart', 'Half Gallon'];
 const SANDWICHES = ['Vanilla', 'Chocolate', 'Vanilla and Chocolate', 'Strawberry', 'Cake Batter', 'Strawberry and Cake Batter'];
 const CONES = ['Vanilla', 'Chocolate', 'Vanilla and Chocolate', 'Chocolate-Dipped Vanilla', 'Chocolate-Dipped Chocolate', 'Chocolate-Dipped Vanilla and Chocolate'];
 const CAKE_SIZES = ['7 Inch Cake', '8 Inch Cake', '9 Inch Cake', '11 Inch Cake', '13 Inch Cake', '15 Inch Cake'];
@@ -78,13 +78,13 @@ function toItem(line) {
 // An order's line as a form line. Anything this form can't show exactly (a scoop
 // cup, a drink, a website-only option) is kept as it was ordered: staff can change
 // how many or remove it, but not its options.
-function fromItem(item) {
+function fromItem(item, sizeNames) {
   const keep = { ...newLine(), productId: 'keep', item, quantity: item.quantity };
   const inList = (list, value) => list.includes(value);
   const allIn = (list, values = []) => values.every((value) => list.includes(value));
   switch (item.productId) {
     case 'take-home':
-      return inList(takeHomeFlavorNames, item.flavor) && inList(SIZES, item.size)
+      return inList(takeHomeFlavorNames, item.flavor) && inList(sizeNames, item.size)
         ? { ...newLine('take-home'), quantity: item.quantity, flavor: item.flavor, size: item.size, customizations: item.customizations }
         : keep;
     case 'ice-cream-sandwiches':
@@ -173,6 +173,7 @@ const nowLocal = () => {
 // editOrder: change an existing order instead (same form, filled in from it).
 function NewOrderForm({ request, onClose, onCreated, editOrder = null, canRefund = false }) {
   const editing = Boolean(editOrder);
+  const sizeNames = useTakeHomeSizeNames();
   const [source, setSource] = useState('phone');
   const [customer, setCustomer] = useState(() => ({
     firstName: editOrder?.customer?.firstName || '',
@@ -181,7 +182,7 @@ function NewOrderForm({ request, onClose, onCreated, editOrder = null, canRefund
     email: editOrder?.customer?.email || '',
     address: editOrder?.customer?.address || ''
   }));
-  const [lines, setLines] = useState(() => (editOrder?.items?.length ? editOrder.items.map(fromItem) : [newLine()]));
+  const [lines, setLines] = useState(() => (editOrder?.items?.length ? editOrder.items.map((item) => fromItem(item, sizeNames)) : [newLine()]));
   const [fulfillmentMethod, setFulfillmentMethod] = useState(editOrder?.fulfillmentMethod || 'pickup');
   const [pickupTime, setPickupTime] = useState(editOrder ? editOrder.pickupTime || '' : nowLocal());
   const [stores, setStores] = useState([]);
@@ -511,7 +512,7 @@ function NewOrderForm({ request, onClose, onCreated, editOrder = null, canRefund
                   <label>
                     Size
                     <select value={line.size} onChange={(event) => setLine(line.key, { size: event.target.value })}>
-                      {SIZES.map((size) => (
+                      {sizeNames.map((size) => (
                         <option key={size}>{size}</option>
                       ))}
                     </select>

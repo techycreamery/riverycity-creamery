@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { amountForSave, formatAmount } from './amounts';
 import MediaManager from './MediaManager';
 import { UnitSelect } from './CatalogPanel';
+import { useTakeHomeSizeNames } from '../../lib/takeHomeSizes';
 
 // What the shop sells: ice cream products (which can use recipes), merchandise,
 // drinks and anything else. Stored as catalog items of type "sellable".
@@ -30,6 +31,7 @@ const PLACEHOLDER = {
 const blank = (kind) => ({ type: 'sellable', kind, name: '', category: '', sku: '', price: '', cost: '', supplierId: '', supplier: '', onHand: '', components: [], notes: '', media: [], active: true });
 
 function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
+  const sizeNames = useTakeHomeSizeNames();
   const merchMode = mode === 'merchandise';
   const [items, setItems] = useState([]);
   const [units, setUnits] = useState([]);
@@ -79,7 +81,7 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   if (sortBy === 'ordered') visible.sort((a, b) => (b.ordered || 0) - (a.ordered || 0) || a.name.localeCompare(b.name));
   const sizeBreakdown = (item) =>
     Object.entries(item.orderedBySize || {})
-      .sort(([a], [b]) => ['Pint', 'Quart', 'Half Gallon'].indexOf(a) - ['Pint', 'Quart', 'Half Gallon'].indexOf(b))
+      .sort(([a], [b]) => sizeNames.indexOf(a) - sizeNames.indexOf(b))
       .map(([size, count]) => `${count} ${size.toLowerCase()}${count === 1 ? '' : 's'}`)
       .join(', ');
 
