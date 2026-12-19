@@ -307,6 +307,9 @@ function OrderLayoutPanel({ request }) {
                     <button type="button" onClick={() => setKeys(move(keys, index, index + 1))} disabled={index === keys.length - 1} aria-label={`Move ${titleOf(key)} down`}>
                       ↓
                     </button>
+                    <button type="button" onClick={() => setKeys(move(keys, index, keys.length - 1))} disabled={index === keys.length - 1} aria-label={`Move ${titleOf(key)} to the bottom`}>
+                      ⤓
+                    </button>
                     {current ? (
                       <button type="button" onClick={() => setKeys(keys.filter((entry) => entry !== key))} aria-label={`Take ${titleOf(key)} out of ${current.name}`}>
                         ×
