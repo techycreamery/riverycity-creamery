@@ -1248,3 +1248,12 @@ body {
     padding: 2px;
   }
 }
+
+/* Desktop order cards: draw each card picture (and its shadow) once, so
+   pointing at a card only cross-fades two ready pictures. */
+@media (min-width: 721px) {
+  .flavor-showcase-grid .flavor-showcase-image-phone,
+  .flavor-showcase-grid .flavor-showcase-image-hover {
+    will-change: opacity;
+  }
+}
