@@ -16,4 +16,17 @@ router.get('/sizes', (req, res) => {
   });
 });
 
+// Everything the customer app needs to show the menu: flavors, sizes, products,
+// builder choices with prices, and today's quick filters (lib/menu.js).
+router.get('/catalog', async (req, res) => {
+  try {
+    const layout = await require('../lib/orderLayout').getLayout();
+    res.set('Cache-Control', 'no-cache');
+    res.json(require('../lib/menu').catalog(layout));
+  } catch (error) {
+    console.error('Menu catalog error:', error.message);
+    res.status(500).json({ error: 'The menu could not be loaded. Try again.' });
+  }
+});
+
 module.exports = router;

@@ -1,209 +1,144 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMenu } from '../context/MenuContext';
 import { useCart } from '../context/CartContext';
-import {
-  cakeSizes,
-  cakeShapeOptions,
-  cakeLayerOptions,
-  cakeMiddleOptions,
-  sauces,
-  extraLayerCost,
-  maxAdditionalMiddleLayers,
-  formatCurrency
-} from '../lib/menuData';
-import { palette } from '../lib/theme';
+import { productImages } from '../lib/images';
+import { colors, fonts } from '../lib/theme';
+import { currency } from '../lib/format';
+import { Choice, Field } from '../components/ui';
+import BuilderLayout, { BuilderSection, ChoiceGrid } from '../components/BuilderLayout';
 
-export default function CakeBuilderScreen({ navigation }) {
-  const { addItem } = useCart();
-  const [cakeShape, setCakeShape] = useState(cakeShapeOptions[0]);
-  const [cakeSize, setCakeSize] = useState(cakeSizes[0]);
-  const [cakeTopLayer, setCakeTopLayer] = useState(cakeLayerOptions[0]);
-  const [cakeMiddle, setCakeMiddle] = useState(cakeMiddleOptions[0]);
-  const [cakeBottomLayer, setCakeBottomLayer] = useState(cakeLayerOptions[1]);
-  const [cakeSauces, setCakeSauces] = useState([]);
-  const [cakeMessage, setCakeMessage] = useState('');
-  const [additionalMiddleLayers, setAdditionalMiddleLayers] = useState([]);
+// Build an ice cream cake: shape, size, layers, extra middles, sauces, writing.
+// Sends the same cakeBuild the website does; the server prices it.
+export default function CakeBuilderScreen({ navigation, route }) {
+  const { menu } = useMenu();
+  const cart = useCart();
+  const cake = menu.cake;
+  const editing = route.params?.cartId ? cart.items.find((item) => item.cartId === route.params.cartId) : null;
+  const saved = editing?.cakeBuild;
 
-  const selectedCakeLayerCount = useMemo(
-    () => additionalMiddleLayers.filter((layer) => cakeLayerOptions.includes(layer)).length,
-    [additionalMiddleLayers]
+  const [shape, setShape] = useState(saved?.shape || cake.shapes[0]);
+  const [size, setSize] = useState(editing?.size || cake.sizes[0].name);
+  const [topLayer, setTopLayer] = useState(saved?.topLayer || cake.layers[0]);
+  const [middle, setMiddle] = useState(saved?.middle || cake.middles[0]);
+  const [extraMiddles, setExtraMiddles] = useState(saved?.additionalMiddleLayers || []);
+  const [bottomLayer, setBottomLayer] = useState(saved?.bottomLayer || cake.layers[1] || cake.layers[0]);
+  const [sauces, setSauces] = useState(saved?.sauces || []);
+  const [message, setMessage] = useState(saved?.message || '');
+
+  const chosenSize = cake.sizes.find((entry) => entry.name === size) || cake.sizes[0];
+  const total = chosenSize.price + extraMiddles.length * cake.extraMiddleLayerPrice;
+  // Only one middle layer can be a cake layer (as on the website).
+  const cakeLayerMiddles = [middle, ...extraMiddles].filter((layer) => cake.layers.includes(layer)).length;
+
+  const middleChoices = (current, onPick) => (
+    <ChoiceGrid>
+      {cake.middles.map((option) => (
+        <Choice key={option} label={option} selected={current === option} onPress={() => onPick(option)} style={styles.half} />
+      ))}
+      {cake.layers.map((option) => (
+        <Choice
+          key={`cake-${option}`}
+          label={`${option} Cake Layer`}
+          selected={current === option}
+          disabled={current !== option && cakeLayerMiddles >= 1 && !cake.layers.includes(current)}
+          onPress={() => onPick(option)}
+          style={styles.half}
+        />
+      ))}
+    </ChoiceGrid>
   );
-  const total = useMemo(
-    () => cakeSize.price + additionalMiddleLayers.length * extraLayerCost,
-    [additionalMiddleLayers.length, cakeSize.price]
-  );
 
-  const toggleSauce = (value) => {
-    setCakeSauces((current) => (current.includes(value) ? current.filter((item) => item !== value) : [...current, value]));
-  };
-
-  const addToCart = () => {
-    addItem({
-      cartId: `ice-cream-cake:${cakeShape}:${cakeSize.name}:${cakeTopLayer}:${cakeMiddle}:${additionalMiddleLayers.join('|')}:${cakeBottomLayer}:${cakeSauces.join('|')}:${cakeMessage}`,
+  const add = () => {
+    const line = {
       id: 'ice-cream-cake',
       name: 'Ice Cream Cake',
-      size: cakeSize.name,
-      flavor: `${cakeTopLayer} / ${cakeBottomLayer}`,
-      quantity: 1,
+      description: 'Custom ice cream cake',
+      cartId: editing?.cartId || `ice-cream-cake:${Date.now()}`,
       price: total,
-      cakeBuild: {
-        shape: cakeShape,
-        topLayer: cakeTopLayer,
-        middle: cakeMiddle,
-        additionalMiddleLayers,
-        bottomLayer: cakeBottomLayer,
-        sauces: cakeSauces,
-        message: cakeMessage
-      }
-    });
-    navigation.navigate('Main', { screen: 'Cart' });
+      size,
+      cakeBuild: { shape, topLayer, middle, additionalMiddleLayers: extraMiddles, bottomLayer, sauces, message: message.trim() }
+    };
+    if (editing) cart.replace(editing.cartId, line);
+    else cart.add(line);
+    navigation.goBack();
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero} />
-        <Text style={styles.title}>Ice Cream Cake</Text>
-        <Text style={styles.subtitle}>Choose your shape, layers, sauces, and writing for pickup.</Text>
-
-        <Text style={styles.sectionTitle}>Shape</Text>
-        <View style={styles.optionWrap}>
-          {cakeShapeOptions.map((option) => (
-            <Pressable key={option} onPress={() => setCakeShape(option)} style={[styles.option, cakeShape === option && styles.optionActive]}>
-              <Text style={[styles.optionLabel, cakeShape === option && styles.optionLabelActive]}>{option}</Text>
-            </Pressable>
+    <BuilderLayout
+      title={editing ? 'Edit your cake' : 'Build your cake'}
+      image={productImages['ice-cream-cake']}
+      onClose={() => navigation.goBack()}
+      total={total}
+      addLabel={editing ? 'Save cake' : 'Add to cart'}
+      onAdd={add}
+    >
+      <BuilderSection title="Shape">
+        <ChoiceGrid>
+          {cake.shapes.map((option) => (
+            <Choice key={option} label={option} selected={shape === option} onPress={() => setShape(option)} style={styles.half} />
           ))}
-        </View>
-
-        <Text style={styles.sectionTitle}>Size</Text>
-        <View style={styles.optionWrap}>
-          {cakeSizes.map((size) => (
-            <Pressable key={size.name} onPress={() => setCakeSize(size)} style={[styles.option, cakeSize.name === size.name && styles.optionActive]}>
-              <Text style={[styles.optionLabel, cakeSize.name === size.name && styles.optionLabelActive]}>{size.name}</Text>
-              <Text style={[styles.optionSub, cakeSize.name === size.name && styles.optionLabelActive]}>{size.servings}</Text>
-              <Text style={[styles.optionSub, cakeSize.name === size.name && styles.optionLabelActive]}>{formatCurrency(size.price)}</Text>
-            </Pressable>
+        </ChoiceGrid>
+      </BuilderSection>
+      <BuilderSection title="Size">
+        <ChoiceGrid>
+          {cake.sizes.map((option) => (
+            <Choice key={option.name} label={option.name} detail={`${option.servings} · ${currency(option.price)}`} selected={size === option.name} onPress={() => setSize(option.name)} style={styles.half} />
           ))}
-        </View>
-
-        <Text style={styles.sectionTitle}>Top Layer</Text>
-        <View style={styles.optionWrap}>
-          {cakeLayerOptions.map((option) => (
-            <Pressable key={`top-${option}`} onPress={() => setCakeTopLayer(option)} style={[styles.chip, cakeTopLayer === option && styles.optionActive]}>
-              <Text style={[styles.chipLabel, cakeTopLayer === option && styles.optionLabelActive]}>{option}</Text>
-            </Pressable>
+        </ChoiceGrid>
+      </BuilderSection>
+      <BuilderSection title="Top ice cream">
+        <ChoiceGrid>
+          {cake.layers.map((option) => (
+            <Choice key={option} label={option} selected={topLayer === option} onPress={() => setTopLayer(option)} style={styles.half} />
           ))}
-        </View>
-
-        <Text style={styles.sectionTitle}>Middle</Text>
-        <View style={styles.optionWrap}>
-          {cakeMiddleOptions.map((option) => (
-            <Pressable key={`middle-${option}`} onPress={() => setCakeMiddle(option)} style={[styles.chip, cakeMiddle === option && styles.optionActive]}>
-              <Text style={[styles.chipLabel, cakeMiddle === option && styles.optionLabelActive]}>{option}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <Text style={styles.sectionTitle}>Additional Middle Layers</Text>
-        <Text style={styles.helper}>+$7 each, 5 middle layers total max including the first. Only one added layer can be a cake layer.</Text>
-        <Pressable
-          style={[styles.addSmallButton, additionalMiddleLayers.length >= maxAdditionalMiddleLayers && styles.disabled]}
-          onPress={() => setAdditionalMiddleLayers((current) => [...current, cakeMiddleOptions[0]])}
-          disabled={additionalMiddleLayers.length >= maxAdditionalMiddleLayers}
-        >
-          <Text style={styles.addSmallLabel}>Add Layer</Text>
-        </Pressable>
-        {additionalMiddleLayers.map((layer, index) => (
-          <View key={`${layer}-${index}`} style={styles.fieldGroup}>
-            <View style={styles.optionWrap}>
-              {[...cakeMiddleOptions, ...cakeLayerOptions.map((option) => `${option} Cake Layer`)].map((option) => {
-                const normalized = option.endsWith(' Cake Layer') ? option.replace(' Cake Layer', '') : option;
-                const isCakeLayer = cakeLayerOptions.includes(normalized);
-                const disabled = isCakeLayer && normalized !== layer && selectedCakeLayerCount >= 1;
-                return (
-                  <Pressable
-                    key={`${index}-${option}`}
-                    onPress={() =>
-                      !disabled &&
-                      setAdditionalMiddleLayers((current) =>
-                        current.map((entry, entryIndex) => (entryIndex === index ? normalized : entry))
-                      )
-                    }
-                    style={[styles.chip, layer === normalized && styles.optionActive, disabled && styles.disabledChip]}
-                  >
-                    <Text style={[styles.chipLabel, layer === normalized && styles.optionLabelActive]}>{option}</Text>
-                  </Pressable>
-                );
-              })}
+        </ChoiceGrid>
+      </BuilderSection>
+      <BuilderSection title="Middle layer" hint="A crunchy middle, or one cake layer.">
+        {middleChoices(middle, setMiddle)}
+      </BuilderSection>
+      <BuilderSection title="Extra middle layers" hint={`${currency(cake.extraMiddleLayerPrice)} each, up to ${cake.maxExtraMiddleLayers}.`}>
+        {extraMiddles.map((layer, index) => (
+          <View key={index} style={styles.extra}>
+            <View style={styles.extraHead}>
+              <Text style={styles.extraTitle}>Extra layer {index + 1}</Text>
+              <Pressable accessibilityRole="button" onPress={() => setExtraMiddles((list) => list.filter((_, i) => i !== index))} hitSlop={8}>
+                <Text style={styles.remove}>Remove</Text>
+              </Pressable>
             </View>
-            <Text style={styles.remove} onPress={() => setAdditionalMiddleLayers((current) => current.filter((_, layerIndex) => layerIndex !== index))}>
-              Remove
-            </Text>
+            {middleChoices(layer, (option) => setExtraMiddles((list) => list.map((entry, i) => (i === index ? option : entry))))}
           </View>
         ))}
-
-        <Text style={styles.sectionTitle}>Sauces</Text>
-        <View style={styles.optionWrap}>
-          {sauces.map((option) => (
-            <Pressable key={option} onPress={() => toggleSauce(option)} style={[styles.chip, cakeSauces.includes(option) && styles.optionActive]}>
-              <Text style={[styles.chipLabel, cakeSauces.includes(option) && styles.optionLabelActive]}>{option}</Text>
-            </Pressable>
+        {extraMiddles.length < cake.maxExtraMiddleLayers ? (
+          <Choice label={`+ Add a middle layer (${currency(cake.extraMiddleLayerPrice)})`} onPress={() => setExtraMiddles((list) => [...list, cake.middles[0]])} />
+        ) : null}
+      </BuilderSection>
+      <BuilderSection title="Bottom ice cream">
+        <ChoiceGrid>
+          {cake.layers.map((option) => (
+            <Choice key={option} label={option} selected={bottomLayer === option} onPress={() => setBottomLayer(option)} style={styles.half} />
           ))}
-        </View>
-
-        <Text style={styles.sectionTitle}>Bottom Layer</Text>
-        <View style={styles.optionWrap}>
-          {cakeLayerOptions.map((option) => (
-            <Pressable key={`bottom-${option}`} onPress={() => setCakeBottomLayer(option)} style={[styles.chip, cakeBottomLayer === option && styles.optionActive]}>
-              <Text style={[styles.chipLabel, cakeBottomLayer === option && styles.optionLabelActive]}>{option}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <Text style={styles.sectionTitle}>Writing On Top</Text>
-        <TextInput
-          value={cakeMessage}
-          onChangeText={setCakeMessage}
-          placeholder="Happy Birthday Emma"
-          placeholderTextColor={palette.muted}
-          style={styles.input}
-        />
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <Pressable style={styles.addButton} onPress={addToCart}>
-          <Text style={styles.addButtonLabel}>Add to Bag · {formatCurrency(total)}</Text>
-        </Pressable>
-      </View>
-    </SafeAreaView>
+        </ChoiceGrid>
+      </BuilderSection>
+      <BuilderSection title="Sauces" hint="Pick any you'd like on the cake.">
+        <ChoiceGrid>
+          {cake.sauces.map((option) => {
+            const on = sauces.includes(option);
+            return <Choice key={option} label={option} selected={on} onPress={() => setSauces((list) => (on ? list.filter((s) => s !== option) : [...list, option]))} style={styles.half} />;
+          })}
+        </ChoiceGrid>
+      </BuilderSection>
+      <BuilderSection title="Writing on top" hint="Optional, like “Happy Birthday, Sam!”">
+        <Field value={message} onChangeText={setMessage} placeholder="Message on the cake" maxLength={60} accessibilityLabel="Message on the cake" />
+      </BuilderSection>
+    </BuilderLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: palette.page },
-  content: { padding: 20, paddingBottom: 120, gap: 16 },
-  hero: { height: 220, borderRadius: 28, backgroundColor: palette.mist },
-  title: { color: palette.navy, fontSize: 34, lineHeight: 36, fontWeight: '900' },
-  subtitle: { color: palette.muted, lineHeight: 21 },
-  sectionTitle: { color: palette.river, fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1.4 },
-  helper: { color: palette.muted, lineHeight: 20 },
-  optionWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  option: { borderWidth: 1, borderColor: palette.border, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: palette.page, minWidth: 100 },
-  chip: { borderWidth: 1, borderColor: palette.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: palette.page },
-  optionActive: { backgroundColor: palette.river, borderColor: palette.river },
-  optionLabel: { color: palette.navy, fontWeight: '700' },
-  optionSub: { color: palette.muted, fontSize: 12, marginTop: 4 },
-  optionLabelActive: { color: '#ffffff' },
-  chipLabel: { color: palette.navy, fontWeight: '600' },
-  fieldGroup: { gap: 10 },
-  addSmallButton: { backgroundColor: palette.mist, borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
-  addSmallLabel: { color: palette.river, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8 },
-  disabled: { opacity: 0.5 },
-  disabledChip: { opacity: 0.45 },
-  remove: { color: '#9c3845', fontSize: 13, fontWeight: '700' },
-  input: { borderWidth: 1, borderColor: palette.border, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 14, color: palette.text, minHeight: 54 },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, backgroundColor: 'rgba(255,255,255,0.96)' },
-  addButton: { backgroundColor: palette.navy, borderRadius: 999, paddingVertical: 18, alignItems: 'center' },
-  addButtonLabel: { color: '#fff', fontSize: 15, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8 }
+  half: { width: '48.5%', marginBottom: 0 },
+  extra: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, marginBottom: 10 },
+  extraHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  extraTitle: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.navy },
+  remove: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.errorText }
 });

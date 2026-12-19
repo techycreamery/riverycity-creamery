@@ -1,391 +1,99 @@
 import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '../context/CartContext';
-import { formatCurrency } from '../lib/menuData';
-import { palette } from '../lib/theme';
+import { flavorImage, productImages } from '../lib/images';
+import { itemDetails, itemTitle } from '../lib/describe';
+import { colors, fonts, radius, shadow } from '../lib/theme';
+import { currency, plural } from '../lib/format';
+import { Button, Stepper } from '../components/ui';
 
-const addOnCards = [
-  {
-    id: 'addon:fudge',
-    name: 'Fudge Sauce',
-    price: 1.0,
-    image: require('../assets/scoops/chocolate_scoop.png')
-  },
-  {
-    id: 'addon:salted-caramel',
-    name: 'Salted Caramel',
-    price: 1.0,
-    image: require('../assets/scoops/honeycomb_scoop.png')
-  },
-  {
-    id: 'addon:sprinkles',
-    name: 'Sprinkles',
-    price: 0.75,
-    image: require('../assets/scoops/bubblegum_scoop.png')
-  },
-  {
-    id: 'addon:cookie-crumble',
-    name: 'Cookie Crumble',
-    price: 0.75,
-    image: require('../assets/scoops/cookies_and_cream_scoop.png')
-  }
-];
-
-function itemSummary(item) {
-  if (item.cakeBuild?.shape) {
-    return [item.size, item.flavor, `Shape: ${item.cakeBuild.shape}`].filter(Boolean).join(' · ');
-  }
-
-  if (item.customizations?.takeHomeScoops) {
-    return [
-      item.customizations.takeHomeScoops.scoopSize,
-      item.customizations.takeHomeScoops.vessel,
-      item.flavor
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  }
-
-  return [item.size, item.flavor].filter(Boolean).join(' · ');
+function lineImage(item) {
+  if (item.id === 'take-home') return flavorImage(item.flavor);
+  return productImages[item.id] || null;
 }
 
 export default function CartScreen({ navigation }) {
-  const { items, subtotal, itemCount, addItem, updateQuantity, removeItem } = useCart();
+  const cart = useCart();
+  const insets = useSafeAreaInsets();
 
-  const addQuickItem = (addon) => {
-    addItem({
-      cartId: addon.id,
-      id: addon.id,
-      name: addon.name,
-      size: 'Add-on',
-      flavor: '',
-      quantity: 1,
-      price: addon.price
-    });
-  };
+  if (!cart.items.length) {
+    return (
+      <SafeAreaView style={[styles.screen, styles.empty]}>
+        <Text style={styles.title}>Your cart is empty</Text>
+        <Text style={styles.lede}>Pick a few pints, a cake or a party box to get started.</Text>
+        <Button title="Start an order" onPress={() => navigation.navigate('OrderTab')} style={{ alignSelf: 'stretch', marginTop: 20 }} />
+      </SafeAreaView>
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <Text style={styles.eyebrow}>Bag</Text>
-          <Text style={styles.title}>{itemCount} item{itemCount === 1 ? '' : 's'}</Text>
-        </View>
-
-        {items.length ? (
-          <View style={styles.cartList}>
-            {items.map((item) => (
-              <View key={item.cartId} style={styles.cartItem}>
-                <View style={styles.cartItemTop}>
-                  <View style={styles.cartItemMain}>
-                    <Text style={styles.cartName}>{item.name}</Text>
-                    {itemSummary(item) ? <Text style={styles.cartMeta}>{itemSummary(item)}</Text> : null}
-                    {item.cakeBuild?.sauces?.length ? (
-                      <Text style={styles.cartMeta}>Sauces: {item.cakeBuild.sauces.join(', ')}</Text>
-                    ) : null}
-                    {item.cakeBuild?.message ? <Text style={styles.cartMeta}>Writing: {item.cakeBuild.message}</Text> : null}
-                  </View>
-                  <Text style={styles.cartPrice}>{formatCurrency(item.price * item.quantity)}</Text>
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.body}>
+        <Text style={styles.title}>Your cart</Text>
+        <Text style={styles.lede}>{plural(cart.count, 'item')}</Text>
+        {cart.items.map((item) => {
+          const image = lineImage(item);
+          const editable = item.id === 'ice-cream-cake' || item.id === 'party-box';
+          return (
+            <View key={item.cartId} style={styles.line}>
+              <View style={styles.thumb}>{image ? <Image source={image} style={styles.thumbImage} resizeMode="contain" /> : null}</View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.name}>{itemTitle(item)}</Text>
+                {itemDetails(item).map((line, index) => (
+                  <Text key={index} style={styles.detail}>
+                    {line}
+                  </Text>
+                ))}
+                <View style={styles.lineFoot}>
+                  <Stepper value={item.quantity} onChange={(next) => cart.setQuantity(item.cartId, next)} min={0} max={50} label={itemTitle(item)} />
+                  <Text style={styles.price}>{currency(item.price * item.quantity)}</Text>
                 </View>
-
-                <View style={styles.cartItemActions}>
-                  <View style={styles.qtyControl}>
-                    <Pressable onPress={() => updateQuantity(item.cartId, item.quantity - 1)} style={styles.qtyButton}>
-                      <Text style={styles.qtyButtonLabel}>−</Text>
+                <View style={styles.actions}>
+                  {editable ? (
+                    <Pressable accessibilityRole="button" hitSlop={6} onPress={() => navigation.navigate(item.id === 'ice-cream-cake' ? 'CakeBuilder' : 'PartyBoxBuilder', { cartId: item.cartId })}>
+                      <Text style={styles.action}>Edit</Text>
                     </Pressable>
-                    <Text style={styles.qtyValue}>{item.quantity}</Text>
-                    <Pressable onPress={() => updateQuantity(item.cartId, item.quantity + 1)} style={styles.qtyButton}>
-                      <Text style={styles.qtyButtonLabel}>+</Text>
-                    </Pressable>
-                  </View>
-                  <View style={styles.linkRow}>
-                    <Text style={styles.actionLink} onPress={() => removeItem(item.cartId)}>
-                      Remove
-                    </Text>
-                    <Text style={styles.actionLink} onPress={() => addItem({ ...item, cartId: `${item.cartId}:duplicate:${Date.now()}` })}>
-                      Duplicate
-                    </Text>
-                  </View>
+                  ) : null}
+                  <Pressable accessibilityRole="button" hitSlop={6} onPress={() => cart.remove(item.cartId)}>
+                    <Text style={[styles.action, { color: colors.errorText }]}>Remove</Text>
+                  </Pressable>
                 </View>
               </View>
-            ))}
-          </View>
-        ) : (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Your cart is empty.</Text>
-            <Text style={styles.emptyCopy}>Add some scoops, cakes, or freezer-ready pints from the menu.</Text>
-          </View>
-        )}
-
-        <View style={styles.completeCard}>
-          <View style={styles.completeHeader}>
-            <Text style={styles.completeTitle}>Complete your order</Text>
-          </View>
-
-          <View style={styles.addonRow}>
-            {addOnCards.map((addon) => (
-              <Pressable key={addon.id} style={styles.addonCard} onPress={() => addQuickItem(addon)}>
-                <Image source={addon.image} style={styles.addonImage} resizeMode="contain" />
-                <Text style={styles.addonName}>{addon.name}</Text>
-                <Text style={styles.addonPrice}>{formatCurrency(addon.price)}</Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Pressable style={styles.menuButton} onPress={() => navigation.navigate('Order')}>
-            <Text style={styles.menuButtonLabel}>+ Add Another Menu Item</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.totalsCard}>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Bag Total</Text>
-            <Text style={styles.totalValue}>{formatCurrency(subtotal)}</Text>
-          </View>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Subtotal</Text>
-            <Text style={styles.totalValue}>{formatCurrency(subtotal)}</Text>
-          </View>
-        </View>
+            </View>
+          );
+        })}
       </ScrollView>
-
-      <View style={styles.footer}>
-        <View style={styles.footerTotalRow}>
-          <Text style={styles.footerTotalLabel}>Total</Text>
-          <Text style={styles.footerTotalValue}>{formatCurrency(subtotal)}</Text>
+      <View style={[styles.foot, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        <View style={styles.subtotalRow}>
+          <Text style={styles.subtotalLabel}>Subtotal</Text>
+          <Text style={styles.subtotal}>{currency(cart.subtotal)}</Text>
         </View>
-        <Pressable style={[styles.checkoutButton, !items.length && styles.checkoutButtonDisabled]} onPress={() => navigation.navigate('Checkout')} disabled={!items.length}>
-          <Text style={styles.checkoutButtonLabel}>Continue to Payment</Text>
-        </Pressable>
+        <Text style={styles.footNote}>Delivery and any discount are added at checkout.</Text>
+        <Button title="Checkout" onPress={() => navigation.navigate('Checkout')} />
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: palette.page
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 150,
-    gap: 20
-  },
-  header: {
-    gap: 4
-  },
-  eyebrow: {
-    color: palette.river,
-    fontSize: 12,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 1.4
-  },
-  title: {
-    color: palette.navy,
-    fontSize: 32,
-    fontWeight: '900'
-  },
-  cartList: {
-    gap: 22
-  },
-  cartItem: {
-    borderBottomWidth: 1,
-    borderBottomColor: palette.border,
-    paddingBottom: 18,
-    gap: 12
-  },
-  cartItemTop: {
-    flexDirection: 'row',
-    gap: 12
-  },
-  cartItemMain: {
-    flex: 1,
-    gap: 4
-  },
-  cartName: {
-    color: palette.navy,
-    fontSize: 28,
-    lineHeight: 30,
-    fontWeight: '900'
-  },
-  cartMeta: {
-    color: palette.muted,
-    lineHeight: 20
-  },
-  cartPrice: {
-    color: palette.navy,
-    fontSize: 26,
-    fontWeight: '900'
-  },
-  cartItemActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 14
-  },
-  qtyControl: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10
-  },
-  qtyButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: palette.mist,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  qtyButtonLabel: {
-    color: palette.river,
-    fontSize: 20,
-    fontWeight: '900'
-  },
-  qtyValue: {
-    color: palette.navy,
-    fontWeight: '900',
-    minWidth: 16,
-    textAlign: 'center'
-  },
-  linkRow: {
-    flexDirection: 'row',
-    gap: 18
-  },
-  actionLink: {
-    color: palette.river,
-    fontSize: 13,
-    fontWeight: '800',
-    textTransform: 'uppercase'
-  },
-  emptyCard: {
-    backgroundColor: palette.card,
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: palette.border,
-    gap: 8
-  },
-  emptyTitle: {
-    color: palette.navy,
-    fontSize: 24,
-    fontWeight: '900'
-  },
-  emptyCopy: {
-    color: palette.muted,
-    lineHeight: 21
-  },
-  completeCard: {
-    gap: 16
-  },
-  completeHeader: {
-    gap: 12
-  },
-  completeTitle: {
-    color: palette.navy,
-    fontSize: 28,
-    lineHeight: 30,
-    fontWeight: '900'
-  },
-  addonRow: {
-    flexDirection: 'row',
-    gap: 12
-  },
-  addonCard: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 8
-  },
-  addonImage: {
-    width: 74,
-    height: 74,
-    borderRadius: 37
-  },
-  addonName: {
-    color: palette.navy,
-    fontSize: 14,
-    lineHeight: 16,
-    fontWeight: '800',
-    textAlign: 'center'
-  },
-  addonPrice: {
-    color: palette.muted,
-    fontSize: 13
-  },
-  menuButton: {
-    borderWidth: 1,
-    borderColor: palette.river,
-    borderRadius: 999,
-    paddingVertical: 14,
-    alignItems: 'center'
-  },
-  menuButtonLabel: {
-    color: palette.river,
-    fontSize: 14,
-    fontWeight: '800',
-    textTransform: 'uppercase'
-  },
-  totalsCard: {
-    gap: 10
-  },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  totalLabel: {
-    color: palette.navy,
-    fontSize: 18,
-    fontWeight: '800'
-  },
-  totalValue: {
-    color: palette.navy,
-    fontSize: 18,
-    fontWeight: '800'
-  },
-  footer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    backgroundColor: 'rgba(255,255,255,0.97)',
-    gap: 10
-  },
-  footerTotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  footerTotalLabel: {
-    color: palette.navy,
-    fontSize: 18,
-    fontWeight: '900'
-  },
-  footerTotalValue: {
-    color: palette.navy,
-    fontSize: 18,
-    fontWeight: '900'
-  },
-  checkoutButton: {
-    backgroundColor: palette.navy,
-    borderRadius: 999,
-    paddingVertical: 18,
-    alignItems: 'center'
-  },
-  checkoutButtonDisabled: {
-    opacity: 0.55
-  },
-  checkoutButtonLabel: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8
-  }
+  screen: { flex: 1, backgroundColor: colors.cream },
+  empty: { alignItems: 'center', justifyContent: 'center', padding: 28 },
+  body: { padding: 16, paddingBottom: 24 },
+  title: { fontFamily: fonts.serif, fontSize: 32, color: colors.navy, textAlign: 'left' },
+  lede: { fontFamily: fonts.sans, fontSize: 15, color: colors.muted, marginTop: 4, marginBottom: 14 },
+  line: { flexDirection: 'row', gap: 12, backgroundColor: colors.white, borderRadius: radius.card, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(12, 41, 64, 0.08)' },
+  thumb: { width: 72, height: 72, borderRadius: radius.tile, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  thumbImage: { width: 64, height: 64 },
+  name: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.navy },
+  detail: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted, marginTop: 2, lineHeight: 18 },
+  lineFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  price: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.navy },
+  actions: { flexDirection: 'row', gap: 18, marginTop: 8 },
+  action: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.steel },
+  foot: { backgroundColor: colors.white, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line, ...shadow },
+  subtotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  subtotalLabel: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.5, textTransform: 'uppercase', color: colors.steel },
+  subtotal: { fontFamily: fonts.serif, fontSize: 24, color: colors.navy },
+  footNote: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted, marginTop: 2, marginBottom: 10 }
 });
