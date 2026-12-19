@@ -182,14 +182,18 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
   const version = form.versions?.[form.vi];
   const ingredients = (form.components || []).filter((line) => line.itemId);
   const unitById = new Map(units.map((unit) => [unit.id, unit]));
+  // The unit types a line can use: its own, or weight and volume both for an
+  // ingredient with a conversion.
   const dimensionOf = (id) => {
     const used = byId.get(id);
-    return unitById.get(used?.type === 'product' ? used.yieldUnit : used?.unit)?.dimension;
+    if (used?.lineDimensions?.length) return used.lineDimensions;
+    const own = unitById.get(used?.type === 'product' ? used.yieldUnit : used?.unit)?.dimension;
+    return own ? [own] : [];
   };
   const choices = items.filter((item) => (item.type === 'ingredient' || item.type === 'product') && item._id !== itemId).sort((a, b) => a.name.localeCompare(b.name));
   const unitSelect = (value, onChange, dimension, label) => (
     <select value={value} onChange={(event) => onChange(event.target.value)} aria-label={label}>
-      {units.filter((unit) => !dimension || unit.dimension === dimension || unit.id === value).map((unit) => (
+      {units.filter((unit) => !dimension?.length || dimension.includes(unit.dimension) || unit.id === value).map((unit) => (
         <option key={unit.id} value={unit.id}>{unit.label || unit.id}</option>
       ))}
     </select>
@@ -281,7 +285,7 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
                     value={line.itemId}
                     onChange={(event) => {
                       const dimension = dimensionOf(event.target.value);
-                      const keep = !dimension || unitById.get(line.unit)?.dimension === dimension;
+                      const keep = !dimension.length || dimension.includes(unitById.get(line.unit)?.dimension);
                       const used = byId.get(event.target.value);
                       setLine(index, { itemId: event.target.value, unit: keep ? line.unit : (used?.type === 'product' ? used.yieldUnit : used?.unit) || line.unit });
                     }}

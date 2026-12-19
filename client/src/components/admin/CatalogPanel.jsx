@@ -17,7 +17,8 @@ const money = (value, digits = 2) =>
 const unitMoney = (value) => (value == null ? '—' : money(value, value > 0 && value < 1 ? 4 : 2));
 const percent = (value) => (value == null ? '' : `${Math.round(value * 100)}%`);
 
-const blankIngredient = { type: 'ingredient', name: '', category: '', brand: '', supplier: '', cost: '', quantity: '1', unit: 'gallon', notes: '', media: [], supplierId: '', onHand: '' };
+const blankConversion = { convAmount: '', convUnit: 'g', convEquals: '', convEqualsUnit: 'ml' };
+const blankIngredient = { type: 'ingredient', name: '', category: '', brand: '', supplier: '', cost: '', quantity: '1', unit: 'gallon', notes: '', media: [], supplierId: '', onHand: '', ...blankConversion };
 const STAGE_LABEL = { published: 'Published', testing: 'Testing', archived: 'Archived' };
 const RECIPE_FIELDS = ['yieldQuantity', 'yieldUnit', 'components', 'equipment', 'steps', 'notes'];
 // The fields of one version, as the form edits them (numbers as text).
@@ -41,8 +42,10 @@ const blankProduct = { type: 'product', name: '', category: '', siteFlavors: '',
 const blankEquipment = { type: 'equipment', name: '', category: '', location: '', model: '', supplierId: '', supplier: '', notes: '', media: [], steps: [] };
 const TYPE_LABEL = { ingredient: 'Ingredient', product: 'Recipe', equipment: 'Equipment' };
 
+// dimension: one unit type ('weight'), several (['weight', 'volume']) or any (blank).
 export function UnitSelect({ units, dimensions, value, onChange, dimension, ariaLabel }) {
-  const groups = Object.keys(dimensions).filter((key) => !dimension || key === dimension);
+  const allowed = [].concat(dimension || []);
+  const groups = Object.keys(dimensions).filter((key) => !allowed.length || allowed.includes(key));
   return (
     <select value={value} onChange={(event) => onChange(event.target.value)} aria-label={ariaLabel}>
       {groups.map((group) => (
@@ -211,7 +214,15 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
             media: item.media || [],
             supplierId: item.supplierId || '',
             brand: item.brand || '',
-            onHand: item.onHand == null ? '' : String(item.onHand)
+            onHand: item.onHand == null ? '' : String(item.onHand),
+            ...(item.conversion
+              ? {
+                  convAmount: item.conversion.amountText || String(item.conversion.amount),
+                  convUnit: item.conversion.unit,
+                  convEquals: item.conversion.equalsText || String(item.conversion.equals),
+                  convEqualsUnit: item.conversion.equalsUnit
+                }
+              : blankConversion)
           }
     );
   };
@@ -305,7 +316,11 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
         form.type === 'product'
           ? { ...recipeForSave(form), versions: syncVersions(form).map(recipeForSave), priceUnit: form.priceUnit || form.yieldUnit }
           : form.type === 'ingredient'
-            ? { ...form, quantity: amountForSave(form.quantity) }
+            ? {
+                ...form,
+                quantity: amountForSave(form.quantity),
+                conversion: { amount: form.convAmount, unit: form.convUnit, equals: form.convEquals, equalsUnit: form.convEqualsUnit }
+              }
             : form;
       const payload = selectedId
         ? await request(`/catalog/${selectedId}`, { method: 'PATCH', body })
@@ -359,6 +374,22 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
     });
     return blocked;
   }, [items, itemById, selectedId]);
+  // "1 cup weighs about 227 g": a check that the conversion makes sense.
+  const conversionHint = () => {
+    const first = unitById[form.convUnit];
+    const second = unitById[form.convEqualsUnit];
+    const a = amountForSave(form.convAmount);
+    const b = amountForSave(form.convEquals);
+    if (!first || !second || !(a > 0) || !(b > 0)) return '';
+    if (first.dimension === second.dimension) return 'Use one weight and one volume, like 60 g = 56 ml.';
+    const grams = first.dimension === 'weight' ? a * first.toBase : b * second.toBase;
+    const ml = first.dimension === 'volume' ? a * first.toBase : b * second.toBase;
+    const perCup = (grams / ml) * unitById.cup.toBase;
+    const perTbsp = (grams / ml) * unitById.tbsp.toBase;
+    const round = (value) => (value >= 100 ? Math.round(value) : Math.round(value * 10) / 10);
+    return `That's about ${round(perCup)} g per cup, or ${round(perTbsp)} g per tablespoon.`;
+  };
+
   const ingredientCostLabel = () => {
     const cost = Number(form.cost);
     const quantity = Number(form.quantity);
@@ -733,6 +764,27 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                   </label>
                 </div>
                 <p className="admin-cost-callout">{ingredientCostLabel() || 'Enter a cost to see the cost per unit.'}</p>
+                {unitById[form.unit]?.dimension !== 'count' ? (
+                  <fieldset className="admin-conversion">
+                    <legend>Weight and volume</legend>
+                    <p className="admin-muted">
+                      What a weight of it measures by volume, so recipes can use either. For example 60 g = 56 ml, or 1/3 cup = 250 g. Leave blank if recipes only use {unitById[form.unit]?.dimension === 'weight' ? 'weight' : 'volume'}.
+                    </p>
+                    <div className="admin-conversion-row">
+                      <input type="text" inputMode="decimal" value={form.convAmount} placeholder="60" onChange={(event) => set('convAmount', event.target.value)} aria-label="Conversion amount" disabled={!canEdit} />
+                      <UnitSelect units={units} dimensions={dimensions} value={form.convUnit} onChange={(value) => set('convUnit', value)} dimension={['weight', 'volume']} ariaLabel="Conversion unit" />
+                      <span className="admin-conversion-equals">=</span>
+                      <input type="text" inputMode="decimal" value={form.convEquals} placeholder="56" onChange={(event) => set('convEquals', event.target.value)} aria-label="Converts to amount" disabled={!canEdit} />
+                      <UnitSelect units={units} dimensions={dimensions} value={form.convEqualsUnit} onChange={(value) => set('convEqualsUnit', value)} dimension={['weight', 'volume']} ariaLabel="Converts to unit" />
+                      {canEdit && (form.convAmount || form.convEquals) ? (
+                        <button type="button" className="admin-link-button" onClick={() => setForm((current) => ({ ...current, ...blankConversion }))}>
+                          Clear
+                        </button>
+                      ) : null}
+                    </div>
+                    {conversionHint() ? <p className="admin-conversion-hint">{conversionHint()}</p> : null}
+                  </fieldset>
+                ) : null}
                 <div className="admin-field-row">
                   <label>
                     Brand
@@ -783,7 +835,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                   {!form.components.length ? <p className="admin-muted">Add the ingredients and other recipes that go into one batch.</p> : null}
                   {form.components.map((line, index) => {
                     const used = itemById[line.itemId];
-                    const dimension = used ? used.dimension : '';
+                    const dimension = used ? (used.lineDimensions?.length ? used.lineDimensions : used.dimension) : '';
                     const lineCost = preview?.lines?.[index]?.cost;
                     return (
                       <div className="admin-recipe-line" key={index}>

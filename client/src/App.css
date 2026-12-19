@@ -4824,6 +4824,15 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
 .admin-pref-table th { font-size: 0.78rem; color: #5b7480; font-weight: 700; }
 .admin-pref-table td:first-child { font-weight: 600; color: #173847; }
 .admin-field-row-3 { grid-template-columns: 1fr 1fr 1.3fr; }
+/* Ingredients: what a weight of it measures by volume */
+.admin-conversion { margin: 0; padding: 12px 14px; border: 1px solid rgba(7, 58, 80, 0.14); border-radius: 12px; display: grid; gap: 8px; }
+.admin-conversion legend { padding: 0 6px; font-weight: 700; color: #073a50; }
+.admin-conversion .admin-muted { margin: 0; font-size: 0.88rem; }
+.admin-conversion-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.admin-conversion-row input { width: 80px; }
+.admin-conversion-row select { flex: 1 1 140px; min-width: 0; }
+.admin-conversion-equals { font-weight: 700; color: #073a50; }
+.admin-conversion-hint { margin: 0; font-size: 0.85rem; color: #3f5a66; }
 .admin-form-card select { font: inherit; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; width: 100%; }
 .admin-cost-callout { margin: 0; padding: 10px 14px; background: #f1f6f8; border-radius: 12px; color: #173847; }
 .admin-recipe { display: grid; gap: 8px; padding: 12px; border: 1px solid rgba(7, 58, 80, 0.12); border-radius: 14px; }

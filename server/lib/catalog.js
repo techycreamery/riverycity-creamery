@@ -50,6 +50,67 @@ const positive = (value) => Number.isFinite(amount(value)) && amount(value) > 0;
 
 class CatalogError extends Error {}
 
+// ---- Weight and volume ----
+// An ingredient can say what a weight of it measures by volume (60 g = 56 ml, or
+// 1/3 cup = 250 g), so recipes can use it either way. Saved as written; used as
+// grams per millilitre.
+function cleanConversion(input) {
+  if (!input || typeof input !== 'object') return null;
+  const blank = (value) => value === '' || value == null;
+  if (blank(input.amount) && blank(input.equals)) return null;
+  const first = UNIT_BY_ID[input.unit];
+  const second = UNIT_BY_ID[input.equalsUnit];
+  if (!positive(input.amount) || !positive(input.equals)) throw new CatalogError('Enter both amounts for the weight and volume conversion (more than 0).');
+  if (!first || !second) throw new CatalogError('Choose both units for the weight and volume conversion.');
+  const kinds = [first.dimension, second.dimension].sort().join('+');
+  if (kinds !== 'volume+weight') throw new CatalogError('A conversion needs one weight and one volume, like 60 g = 56 ml.');
+  return { amount: round(amount(input.amount), 4), amountText: String(input.amount).trim().slice(0, 20), unit: first.id, equals: round(amount(input.equals), 4), equalsText: String(input.equals).trim().slice(0, 20), equalsUnit: second.id };
+}
+
+// Grams per millilitre, from an ingredient's conversion (or null).
+function gramsPerMl(item) {
+  const conversion = item && item.type === 'ingredient' ? item.conversion : null;
+  if (!conversion) return null;
+  const first = UNIT_BY_ID[conversion.unit];
+  const second = UNIT_BY_ID[conversion.equalsUnit];
+  if (!first || !second) return null;
+  // The amounts as typed ("1/3"), so a fraction isn't rounded.
+  const exact = (text, saved) => (Number.isFinite(amount(text)) && amount(text) > 0 ? amount(text) : saved);
+  const a = exact(conversion.amountText, conversion.amount) * first.toBase;
+  const b = exact(conversion.equalsText, conversion.equals) * second.toBase;
+  const ratio = first.dimension === 'weight' ? a / b : b / a;
+  return ratio > 0 && Number.isFinite(ratio) ? ratio : null;
+}
+
+// The unit types a recipe line can use for an item: its own, or weight and volume
+// both when it's an ingredient with a conversion.
+function lineDimensions(used) {
+  const own = UNIT_BY_ID[used.type === 'product' || used.type === 'sellable' ? used.yieldUnit : used.unit]?.dimension;
+  if (!own) return [];
+  return gramsPerMl(used) && ['weight', 'volume'].includes(own) ? ['weight', 'volume'] : [own];
+}
+
+// A line's amount in the base unit (ml, g or each) of the item it uses.
+function inUsedBase(quantity, unit, used) {
+  const own = UNIT_BY_ID[used.type === 'product' || used.type === 'sellable' ? used.yieldUnit : used.unit]?.dimension;
+  const base = quantity * unit.toBase;
+  if (unit.dimension === own) return base;
+  const ratio = gramsPerMl(used);
+  if (!ratio) return null;
+  if (own === 'volume' && unit.dimension === 'weight') return base / ratio;
+  if (own === 'weight' && unit.dimension === 'volume') return base * ratio;
+  return null;
+}
+
+function checkLineUnit(used, unit) {
+  const allowed = lineDimensions(used);
+  if (allowed.length && !allowed.includes(unit.dimension)) {
+    const own = DIMENSION_LABELS[allowed[0]].toLowerCase();
+    const hint = used.type === 'ingredient' && ['weight', 'volume'].includes(allowed[0]) ? ' (or add a weight and volume conversion to it)' : '';
+    throw new CatalogError(`${used.name} is measured by ${own}, so use a ${own} unit for it${hint}.`);
+  }
+}
+
 const STAGES = ['published', 'testing', 'archived'];
 const SELLABLE_KINDS = ['ice-cream', 'merchandise', 'drink', 'other'];
 const LEGACY_STAGE = { current: 'published', old: 'archived' };
@@ -108,6 +169,7 @@ function cleanItem(input, existingItems = [], selfId = '') {
     item.cost = noCost ? null : round(Number(input.cost), 4);
     item.quantity = round(amount(input.quantity), 4);
     item.unit = input.unit;
+    item.conversion = cleanConversion(input.conversion);
     item.brand = String(input.brand || '').trim().slice(0, 120);
     item.supplier = String(input.supplier || '').trim().slice(0, 120);
     item.supplierId = String(input.supplierId || '').slice(0, 64);
@@ -142,10 +204,7 @@ function cleanItem(input, existingItems = [], selfId = '') {
         if (used.type === 'equipment' || used.type === 'sellable') throw new CatalogError(`${used.name} can't be used here. Choose a recipe or an ingredient.`);
         const unit = UNIT_BY_ID[component.unit];
         if (!unit) throw new CatalogError(`Choose a unit for ${used.name}.`);
-        const usedUnit = UNIT_BY_ID[used.type === 'product' ? used.yieldUnit : used.unit];
-        if (usedUnit && usedUnit.dimension !== unit.dimension) {
-          throw new CatalogError(`${used.name} is measured by ${DIMENSION_LABELS[usedUnit.dimension].toLowerCase()}, so use a ${DIMENSION_LABELS[usedUnit.dimension].toLowerCase()} unit for it.`);
-        }
+        checkLineUnit(used, unit);
         if (!positive(component.quantity)) throw new CatalogError(`Enter how much ${used.name} it uses.`);
         return { itemId: used._id, quantity: round(amount(component.quantity), 4), unit: unit.id };
       });
@@ -224,10 +283,7 @@ function cleanRecipe(input, byId, selfId, label, cleanSteps) {
       if (used._id === selfId) throw new CatalogError("A product can't be made from itself.");
       const unit = UNIT_BY_ID[component.unit];
       if (!unit) throw new CatalogError(`Choose a unit for ${used.name}.`);
-      const usedUnit = UNIT_BY_ID[used.type === 'product' ? used.yieldUnit : used.unit];
-      if (usedUnit && usedUnit.dimension !== unit.dimension) {
-        throw new CatalogError(`${used.name} is measured by ${DIMENSION_LABELS[usedUnit.dimension].toLowerCase()}, so use a ${DIMENSION_LABELS[usedUnit.dimension].toLowerCase()} unit for it.`);
-      }
+      checkLineUnit(used, unit);
       if (!positive(component.quantity)) throw new CatalogError(`Enter how much ${used.name} it uses.`);
       return { itemId: used._id, quantity: round(amount(component.quantity), 4), unit: unit.id };
     });
@@ -276,10 +332,11 @@ function computeCosts(items) {
         const unit = UNIT_BY_ID[component.unit];
         const usedItem = byId.get(component.itemId);
         let lineCost = null;
+        const baseAmount = unit && usedItem ? inUsedBase(component.quantity, unit, usedItem) : null;
         if (used.error) error = error || `${usedItem ? usedItem.name : 'An item'}: ${used.error}`;
-        else if (!unit || unit.dimension !== used.dimension) error = error || `${usedItem.name}: unit doesn't match`;
+        else if (baseAmount == null) error = error || `${usedItem.name}: unit doesn't match${usedItem.type === 'ingredient' ? ' (add a weight and volume conversion to it)' : ''}`;
         else {
-          lineCost = component.quantity * unit.toBase * used.costPerBase;
+          lineCost = baseAmount * used.costPerBase;
           total += lineCost;
         }
         lines.push({ itemId: component.itemId, cost: lineCost === null ? null : round(lineCost, 4) });
@@ -319,7 +376,8 @@ function withCosts(item, results, items) {
     .filter((other) => allComponents(other).some((component) => component.itemId === item._id) || allEquipment(other).some((line) => line.itemId === item._id))
     .map((other) => ({ _id: other._id, name: other.name, required: allEquipment(other).find((line) => line.itemId === item._id)?.required }));
   if (item.type === 'equipment') return { ...item, dimension: '', unitCost: null, costError: '', usedIn };
-  const out = { ...item, dimension: result.dimension || UNIT_BY_ID[unit]?.dimension || '', unitCost, costError: result.error || '', usedIn };
+  const out = { ...item, dimension: result.dimension || UNIT_BY_ID[unit]?.dimension || '', lineDimensions: lineDimensions(item), unitCost, costError: result.error || '', usedIn };
+  if (item.type === 'ingredient' && gramsPerMl(item)) out.gramsPerMl = round(gramsPerMl(item), 4);
   if (item.type === 'product' || item.type === 'sellable') {
     out.batchCost = result.error ? null : result.totalCost;
     out.lines = result.lines || [];
@@ -344,4 +402,4 @@ function createsLoop(items, id, draft) {
   return Boolean(result && result.error && result.error.includes('Loop:'));
 }
 
-module.exports = { SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };
+module.exports = { gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };

@@ -372,7 +372,7 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
               </p>
               {form.components.map((line, index) => {
                 const used = itemById[line.itemId];
-                const dimension = used ? units.find((unit) => unit.id === unitOf(used))?.dimension : undefined;
+                const dimension = used ? (used.lineDimensions?.length ? used.lineDimensions : units.find((unit) => unit.id === unitOf(used))?.dimension) : undefined;
                 const lineCost = preview?.lines?.[index]?.cost;
                 return (
                   <div className="admin-recipe-line" key={index}>
