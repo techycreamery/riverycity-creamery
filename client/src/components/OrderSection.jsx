@@ -69,8 +69,9 @@ import { getContainerImage, getScoopImage } from './containerImages';
 import { flavorAllergens, flavorDescription } from './flavorDescriptions';
 import cakeIllustration from '../assets/illustrations/ice_cream_cake.svg';
 import partyBoxIllustration from '../assets/illustrations/party_in_a_box.svg';
-import { isHiddenOrderFilter, isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
-import { HOLIDAY_FILTER, SEASONAL_FILTER, getSeasonalTags, isHolidaySeason } from './seasonal';
+import { isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
+import { useOrderLayout, visibleFilters } from './orderLayout';
+import { getSeasonalTags } from './seasonal';
 
 
 const cakeBasePrice = 28.95;
@@ -178,21 +179,6 @@ const menu = [
     ]
   }
 ];
-
-const quickFilters = [
-  'All',
-  // The Holiday filter only shows during the holiday season (see seasonal.js).
-  ...(isHolidaySeason() ? [HOLIDAY_FILTER] : []),
-  SEASONAL_FILTER,
-  'Prepackaged',
-  'Bundles',
-  'Ice Cream Sandwiches',
-  'Cakes',
-  'Cones and Toppings',
-  'Party Boxes',
-  'Affogato',
-  'Containers and Extras'
-].filter((filter) => !isHiddenOrderFilter(filter));
 
 const petFlavorImages = {
   'Pup Trax': pupTraxIllustration,
@@ -536,6 +522,37 @@ function getProductImages(product) {
   };
 }
 
+// Every product on the order page, in menu order. productKey names it in the
+// back office's Order page layout ("take-home:<Flavor>" or a product id).
+function buildShowcaseProducts() {
+  const takeHomeProducts = takeHomeFlavors.map((flavor) => ({
+    ...flavor,
+    kind: 'take-home',
+    productKey: `take-home:${flavor.name}`,
+    title: flavor.name,
+    quickFilter: 'Prepackaged'
+  }));
+  takeHomeProducts.forEach((product) => {
+    product.filterTags = getSeasonalTags(product);
+  });
+
+  const specialProducts = menu
+    .flatMap((group) => group.items)
+    .filter((item) => item.id !== 'take-home' && !isHiddenProduct(item.id))
+    .map((item) => ({
+      ...item,
+      kind: item.id === 'ice-cream-cake' ? 'cake' : item.id === 'take-home-scoops' || item.id === 'party-box' ? 'builder' : 'special',
+      productKey: item.id,
+      title: item.name,
+      quickFilter: getQuickFilter(item),
+      filterTags: getSeasonalTags({ ...item, kind: 'special' })
+    }));
+
+  return [...takeHomeProducts, ...specialProducts];
+}
+
+export const showcaseProducts = buildShowcaseProducts();
+
 function isDrawerBuilderProduct(product) {
   return ['ice-cream-cake', 'take-home-scoops', 'party-box', 'affogato', 'drinks-floats', 'ice-cream-sandwiches'].includes(product.id);
 }
@@ -563,11 +580,8 @@ function OrderSection({
   openDrinksFloatsBuilder,
   openPartyBoxBuilder
 }) {
-  const initialFilter = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    const filter = params.get('filter');
-    return quickFilters.includes(filter) ? filter : 'All';
-  }, []);
+  // The ?filter= from the link; checked against the filters once the layout loads.
+  const initialFilter = useMemo(() => new URLSearchParams(window.location.search).get('filter') || 'All', []);
   const [cart, setCart] = useState(() => readCart());
   const [filterText, setFilterText] = useState('');
   const [activeQuickFilter, setActiveQuickFilter] = useState(initialFilter);
@@ -593,50 +607,25 @@ function OrderSection({
       document.body.classList.remove('size-sheet-open');
     };
   }, [sizeSheet]);
-  const showcaseProducts = useMemo(() => {
-    const takeHomeProducts = takeHomeFlavors.map((flavor) => ({
-      ...flavor,
-      kind: 'take-home',
-      productKey: `take-home:${flavor.name}`,
-      title: flavor.name,
-      quickFilter: 'Prepackaged'
-    }));
-    takeHomeProducts.forEach((product) => {
-      product.filterTags = getSeasonalTags(product);
-    });
+  const { layout: orderLayout, ready: layoutReady } = useOrderLayout(showcaseProducts);
 
-    const specialProducts = menu
-      .flatMap((group) => group.items)
-      .filter((item) => item.id !== 'take-home' && !isHiddenProduct(item.id))
-      .map((item) => ({
-        ...item,
-        kind: item.id === 'ice-cream-cake' ? 'cake' : item.id === 'take-home-scoops' || item.id === 'party-box' ? 'builder' : 'special',
-        productKey: item.id,
-        title: item.name,
-        quickFilter: getQuickFilter(item),
-        filterTags: getSeasonalTags({ ...item, kind: 'special' })
-      }));
-
-    return [...takeHomeProducts, ...specialProducts];
-  }, []);
+  // The quick filters shown today (All first), from the back office's Order page layout.
+  const quickFilters = useMemo(() => ['All', ...visibleFilters(orderLayout).map((filter) => filter.name)], [orderLayout]);
+  // A ?filter= link to a filter that isn't showing falls back to All.
+  const currentFilter = quickFilters.includes(activeQuickFilter) ? activeQuickFilter : 'All';
 
   const filteredShowcaseProducts = useMemo(() => {
-    const matches = showcaseProducts.filter((product) => {
-      const matchesQuickFilter =
-        activeQuickFilter === 'All' ||
-        product.quickFilter === activeQuickFilter ||
-        product.filterTags.includes(activeQuickFilter);
-      const searchValue = `${product.title} ${product.badge || ''} ${product.description || ''} ${getSearchTags(product).join(' ')} ${product.filterTags.join(' ')}`.toLowerCase();
-      const matchesText = !filterText || searchValue.includes(filterText.toLowerCase());
-
-      return matchesQuickFilter && matchesText;
-    });
-    // Holiday shoppers see the gathering-sized items (cake, party box, sandwiches) first.
-    if (activeQuickFilter === HOLIDAY_FILTER) {
-      return [...matches.filter((product) => product.kind !== 'take-home'), ...matches.filter((product) => product.kind === 'take-home')];
-    }
-    return matches;
-  }, [activeQuickFilter, filterText, showcaseProducts]);
+    const byKey = new Map(showcaseProducts.map((product) => [product.productKey, product]));
+    const keys = currentFilter === 'All'
+      ? orderLayout.all
+      : orderLayout.filters.find((filter) => filter.name === currentFilter)?.products || [];
+    const ordered = keys.map((key) => byKey.get(key)).filter(Boolean);
+    if (!filterText) return ordered;
+    const text = filterText.toLowerCase();
+    return ordered.filter((product) =>
+      `${product.title} ${product.badge || ''} ${product.description || ''} ${getSearchTags(product).join(' ')} ${product.filterTags.join(' ')}`.toLowerCase().includes(text)
+    );
+  }, [currentFilter, filterText, orderLayout]);
 
   // The cart as last read from storage. A cart that came from storage is never written
   // back: another tab may already have changed it again (for example, emptied it at checkout).
@@ -670,17 +659,18 @@ function OrderSection({
   }, [cart]);
 
   useEffect(() => {
+    if (!layoutReady) return;
     const params = new URLSearchParams(window.location.search);
-    if (activeQuickFilter === 'All') {
+    if (currentFilter === 'All') {
       params.delete('filter');
     } else {
-      params.set('filter', activeQuickFilter);
+      params.set('filter', currentFilter);
     }
 
     const nextSearch = params.toString();
     const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
     window.history.replaceState({}, '', nextUrl);
-  }, [activeQuickFilter]);
+  }, [currentFilter, layoutReady]);
 
   const addFlavorCardItem = (flavor, forcedSize) => {
     if (isOutOfStockFlavor(flavor.name)) {
@@ -878,7 +868,7 @@ function OrderSection({
                 <button
                   key={filterOption}
                   type="button"
-                  className={`flavor-filter-pill${activeQuickFilter === filterOption ? ' flavor-filter-pill-active' : ''}`}
+                  className={`flavor-filter-pill${currentFilter === filterOption ? ' flavor-filter-pill-active' : ''}`}
                   onClick={() => setActiveQuickFilter(filterOption)}
                 >
                   {filterOption}

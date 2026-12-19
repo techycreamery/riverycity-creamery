@@ -1,0 +1,108 @@
+// The order page's quick filters (Holiday, Prepackaged, Cakes...) and the order
+// products appear in, as staff arrange them in the back office.
+//
+// Products are named by their keys from the website: "take-home:<Flavor>" for
+// pints and quarts, or a product id such as "ice-cream-cake". The website owns
+// the product list; this only stores where each one goes.
+//
+// Saved as one record:
+//   filters  [{ id, name, products: [key...], showFrom?: 'MM-DD', showUntil?: 'MM-DD' }]
+//   all      [key...]   the order of the "All" view
+//   known    [key...]   every product the editor knew about when it saved, so the
+//                       website can tell a brand-new product (placed by its own
+//                       defaults) from one staff took out of a filter on purpose.
+// No record yet means the website uses its built-in filters.
+
+const crypto = require('crypto');
+const store = require('./store');
+
+const layouts = store.collection('order_layout');
+const LAYOUT_ID = 'order-page';
+
+const MAX_FILTERS = 30;
+const MAX_PRODUCTS = 600;
+const MAX_KEY = 120;
+const MAX_NAME = 40;
+const DATE = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+function userError(message, status = 400) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+function cleanKeys(value, label) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw userError(`${label} must be a list.`);
+  if (value.length > MAX_PRODUCTS) throw userError(`${label} has too many products.`);
+  const seen = new Set();
+  const keys = [];
+  for (const raw of value) {
+    const key = typeof raw === 'string' ? raw.trim() : '';
+    if (!key || key.length > MAX_KEY) throw userError(`${label} has a product that isn't valid.`);
+    if (!seen.has(key)) {
+      seen.add(key);
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
+function cleanDate(value, label) {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string' || !DATE.test(value)) throw userError(`${label} must be a month and day like 11-15.`);
+  return value;
+}
+
+function cleanLayout(body = {}) {
+  if (!Array.isArray(body.filters)) throw userError('Send the list of filters.');
+  if (body.filters.length > MAX_FILTERS) throw userError(`Up to ${MAX_FILTERS} filters.`);
+  const names = new Set();
+  const ids = new Set();
+  const filters = body.filters.map((filter, index) => {
+    const name = typeof filter?.name === 'string' ? filter.name.replace(/\s+/g, ' ').trim() : '';
+    if (!name) throw userError(`Filter ${index + 1} needs a name.`);
+    if (name.length > MAX_NAME) throw userError(`"${name.slice(0, 20)}…" is too long. Up to ${MAX_NAME} characters.`);
+    if (name.toLowerCase() === 'all') throw userError('"All" is always there. Pick another name.');
+    if (names.has(name.toLowerCase())) throw userError(`There are two filters called "${name}".`);
+    names.add(name.toLowerCase());
+    let id = typeof filter.id === 'string' && /^[a-z0-9-]{1,40}$/.test(filter.id) ? filter.id : '';
+    if (!id || ids.has(id)) id = crypto.randomBytes(6).toString('hex');
+    ids.add(id);
+    const showFrom = cleanDate(filter.showFrom, `"${name}" start date`);
+    const showUntil = cleanDate(filter.showUntil, `"${name}" end date`);
+    if (Boolean(showFrom) !== Boolean(showUntil)) throw userError(`"${name}" needs both a start and an end date, or neither.`);
+    return {
+      id,
+      name,
+      products: cleanKeys(filter.products, `"${name}"`),
+      ...(showFrom ? { showFrom, showUntil } : {})
+    };
+  });
+  return {
+    filters,
+    all: cleanKeys(body.all, 'All'),
+    known: cleanKeys(body.known, 'The product list')
+  };
+}
+
+const publicLayout = (doc) => (doc ? { filters: doc.filters || [], all: doc.all || [], known: doc.known || [], updatedAt: doc.updatedAt || null } : null);
+
+async function getLayout() {
+  return publicLayout(await layouts.get(LAYOUT_ID));
+}
+
+async function saveLayout(body, by) {
+  const layout = { ...cleanLayout(body), updatedBy: by || 'Staff', updatedAt: new Date().toISOString() };
+  if (await layouts.get(LAYOUT_ID)) await layouts.update(LAYOUT_ID, layout);
+  else await layouts.insert({ _id: LAYOUT_ID, ...layout });
+  return getLayout();
+}
+
+// Back to the website's built-in filters.
+async function resetLayout() {
+  if (await layouts.get(LAYOUT_ID)) await layouts.remove(LAYOUT_ID);
+  return null;
+}
+
+module.exports = { getLayout, saveLayout, resetLayout, cleanLayout };
