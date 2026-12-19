@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const auth = require('./auth');
 const { formatName, formatFullName } = require('./names');
 const store = require('./store');
@@ -12,7 +13,7 @@ const RESET_HOURS = 48;
 
 function publicCustomer(customer) {
   if (!customer) return null;
-  const { passwordHash, resetTokenHash, photoId, ...rest } = customer;
+  const { passwordHash, resetTokenHash, signInCode, photoId, ...rest } = customer;
   return { ...rest, photoUrl: photoId ? `/api/account/photos/${photoId}` : '', hasAccount: Boolean(passwordHash || customer.googleId), signsInWithGoogle: Boolean(customer.googleId), active: customer.active !== false };
 }
 
@@ -261,11 +262,62 @@ async function signInWithLink(token) {
     : customer && auth.normalizeEmail(customer.email) === auth.normalizeEmail(payload.email);
   if (!stillMatches) throw new Error('This sign-in link is no longer valid. Ask for a new one.');
   if (customer.active === false) throw new Error('This account is turned off. Please contact the creamery.');
+  return finishSignIn(customer, viaText);
+}
+
+// Signing in with a link or code proves they own that email or phone.
+async function finishSignIn(customer, viaText, extra = {}) {
   const now = new Date().toISOString();
-  const changes = { lastLoginAt: now };
-  if (viaText) Object.assign(changes, { verifiedPhone: payload.phone, phoneVerifiedAt: now });
+  const changes = { lastLoginAt: now, ...extra };
+  if (viaText) Object.assign(changes, { verifiedPhone: phoneDigits(customer.phone), phoneVerifiedAt: now });
   else changes.emailConfirmedAt = customer.emailConfirmedAt || now;
   return sessionFor(await customers.update(customer._id, changes));
+}
+
+// ---- Sign-in codes (the phone app) ----
+// The app can't open the emailed or texted link, so the same message carries a
+// 6-digit code to type in. It works for 15 minutes and allows 5 tries; asking
+// again replaces it. Only a keyed hash of it is stored.
+const CODE_MINUTES = 15;
+const CODE_TRIES = 5;
+const codeHash = (customerId, code) => crypto.createHmac('sha256', TOKEN_SECRET()).update(`${customerId}:${code}`).digest('hex');
+
+async function newSignInCode(customer, { via = 'email' } = {}) {
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  await customers.update(customer._id, {
+    signInCode: {
+      hash: codeHash(customer._id, code),
+      via,
+      contact: via === 'sms' ? phoneDigits(customer.phone) : auth.normalizeEmail(customer.email),
+      expiresAt: Date.now() + CODE_MINUTES * 60000,
+      tries: 0
+    }
+  });
+  return code;
+}
+
+async function signInWithCode({ email, phone, code } = {}) {
+  const wrong = 'That code is wrong or has expired. Ask for a new one.';
+  const normalized = auth.normalizeEmail(email);
+  const digits = phoneDigits(phone);
+  const via = normalized ? 'email' : 'sms';
+  const contact = normalized || digits;
+  if (!contact) throw new Error('Enter your email or phone number.');
+  // Whichever account holds a live code for this email or phone.
+  const record = (await customers.list()).find((entry) => entry.signInCode && entry.signInCode.via === via && entry.signInCode.contact === contact);
+  const saved = record?.signInCode;
+  if (!saved || !(saved.expiresAt > Date.now()) || saved.tries >= CODE_TRIES) throw new Error(wrong);
+  const given = String(code || '').replace(/\D/g, '');
+  const ok = given.length === 6 && crypto.timingSafeEqual(Buffer.from(codeHash(record._id, given)), Buffer.from(saved.hash));
+  if (!ok) {
+    await customers.update(record._id, { signInCode: { ...saved, tries: saved.tries + 1 } });
+    throw new Error(saved.tries + 1 >= CODE_TRIES ? 'Too many wrong tries. Ask for a new code.' : wrong);
+  }
+  // Still theirs? (The email or phone could have changed since the code was sent.)
+  const stillMatches = via === 'sms' ? phoneDigits(record.phone) === contact : auth.normalizeEmail(record.email) === contact;
+  if (!stillMatches) throw new Error(wrong);
+  if (record.active === false) throw new Error('This account is turned off. Please contact the creamery.');
+  return finishSignIn(record, via === 'sms', { signInCode: null });
 }
 
 // "Send me an account link": finds the account for an email or phone number, or
@@ -288,4 +340,4 @@ async function accountForContact({ email, phone } = {}) {
   return customers.insert({ email: '', firstName: '', lastName: '', phone: digits, active: true, source: 'Account link', accountCreatedAt: new Date().toISOString() });
 }
 
-module.exports = { ensureForOrder, syncFromOrders, linkToken, emailLinkToken, signInWithLink, accountForContact, customers, publicCustomer, findByEmail, findByPhoneOnly, upsertByPhone, phoneDigits, signup, login, googleLogin, fromToken, updateProfile, newResetLink, resetPassword, upsertByEmail };
+module.exports = { ensureForOrder, syncFromOrders, newSignInCode, signInWithCode, linkToken, emailLinkToken, signInWithLink, accountForContact, customers, publicCustomer, findByEmail, findByPhoneOnly, upsertByPhone, phoneDigits, signup, login, googleLogin, fromToken, updateProfile, newResetLink, resetPassword, upsertByEmail };

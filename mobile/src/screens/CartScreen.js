@@ -17,12 +17,25 @@ export default function CartScreen({ navigation }) {
   const cart = useCart();
   const insets = useSafeAreaInsets();
 
+  const editing = cart.editing;
+  // Changing a placed order: say so, and offer to stop (their own cart comes back).
+  const editBanner = editing ? (
+    <View style={styles.banner}>
+      <Text style={styles.bannerTitle}>Changing order #{editing.reference}</Text>
+      <Text style={styles.bannerText}>Add, remove or change items, then review the new total. Your own cart is set aside until you're done.</Text>
+      <Pressable accessibilityRole="button" hitSlop={6} onPress={cart.endEdit}>
+        <Text style={styles.bannerAction}>Stop changing</Text>
+      </Pressable>
+    </View>
+  ) : null;
+
   if (!cart.items.length) {
     return (
       <SafeAreaView style={[styles.screen, styles.empty]}>
-        <Text style={styles.title}>Your cart is empty</Text>
-        <Text style={styles.lede}>Pick a few pints, a cake or a party box to get started.</Text>
-        <Button title="Start an order" onPress={() => navigation.navigate('OrderTab')} style={{ alignSelf: 'stretch', marginTop: 20 }} />
+        {editBanner}
+        <Text style={styles.title}>{editing ? 'No items left' : 'Your cart is empty'}</Text>
+        <Text style={styles.lede}>{editing ? 'An order needs at least one item. Add something, or stop changing. To cancel the whole order, call the creamery.' : 'Pick a few pints, a cake or a party box to get started.'}</Text>
+        <Button title={editing ? 'Add items' : 'Start an order'} onPress={() => navigation.navigate('OrderTab')} style={{ alignSelf: 'stretch', marginTop: 20 }} />
       </SafeAreaView>
     );
   }
@@ -30,7 +43,8 @@ export default function CartScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={styles.title}>Your cart</Text>
+        {editBanner}
+        <Text style={styles.title}>{editing ? 'Your changed order' : 'Your cart'}</Text>
         <Text style={styles.lede}>{plural(cart.count, 'item')}</Text>
         {cart.items.map((item) => {
           const image = lineImage(item);
@@ -69,8 +83,17 @@ export default function CartScreen({ navigation }) {
           <Text style={styles.subtotalLabel}>Subtotal</Text>
           <Text style={styles.subtotal}>{currency(cart.subtotal)}</Text>
         </View>
-        <Text style={styles.footNote}>Delivery and any discount are added at checkout.</Text>
-        <Button title="Checkout" onPress={() => navigation.navigate('Checkout')} />
+        {editing ? (
+          <>
+            <Text style={styles.footNote}>Was {currency(editing.total)}. You'll see the new total, and any difference, next.</Text>
+            <Button title="Review changes" onPress={() => navigation.navigate('OrderEdit')} />
+          </>
+        ) : (
+          <>
+            <Text style={styles.footNote}>Delivery and any discount are added at checkout.</Text>
+            <Button title="Checkout" onPress={() => navigation.navigate('Checkout')} />
+          </>
+        )}
       </View>
     </SafeAreaView>
   );
@@ -95,5 +118,9 @@ const styles = StyleSheet.create({
   subtotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   subtotalLabel: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.5, textTransform: 'uppercase', color: colors.steel },
   subtotal: { fontFamily: fonts.serif, fontSize: 24, color: colors.navy },
+  banner: { alignSelf: 'stretch', backgroundColor: colors.frost, borderRadius: radius.card, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.sky },
+  bannerTitle: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.navy },
+  bannerText: { fontFamily: fonts.sans, fontSize: 13, color: colors.ink, marginTop: 4, lineHeight: 18 },
+  bannerAction: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.raspberry, marginTop: 8 },
   footNote: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted, marginTop: 2, marginBottom: 10 }
 });

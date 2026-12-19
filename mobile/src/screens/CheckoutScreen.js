@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { orderItems, useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
 import * as api from '../lib/api';
 import { usePaymentSheet, paymentsAvailable } from '../lib/payments';
 import { stripePublishableKey } from '../lib/StripeRoot';
@@ -43,6 +44,7 @@ const groupByDay = (slots) => {
 
 export default function CheckoutScreen({ navigation }) {
   const cart = useCart();
+  const auth = useAuth();
   const pay = usePaymentSheet();
   const insets = useSafeAreaInsets();
   const [form, setForm] = useState(blankForm);
@@ -62,6 +64,20 @@ export default function CheckoutScreen({ navigation }) {
   const [appliedCode, setAppliedCode] = useState('');
   const [codeMessage, setCodeMessage] = useState({ type: 'idle', text: '' });
   const [status, setStatus] = useState({ type: 'idle', message: '' });
+  const [useCredit, setUseCredit] = useState(true);
+
+  // Signed in: their details are filled in (anything already typed stays).
+  const customer = auth.customer;
+  useEffect(() => {
+    if (!customer) return;
+    setForm((current) => ({
+      ...current,
+      firstName: current.firstName || customer.firstName || '',
+      lastName: current.lastName || customer.lastName || '',
+      email: current.email || customer.email || '',
+      phone: current.phone || customer.phone || ''
+    }));
+  }, [customer]);
 
   const isDelivery = form.fulfillmentMethod === 'delivery';
   const zip = form.deliveryZip.trim();
@@ -125,8 +141,9 @@ export default function CheckoutScreen({ navigation }) {
           fulfillmentMethod: form.fulfillmentMethod,
           deliveryZip: isDelivery && zipReady ? zip : '',
           discountCode: appliedCode,
-          customer: { email: form.email.trim(), phone: form.phone.trim() }
-        });
+          customer: { email: form.email.trim(), phone: form.phone.trim() },
+          useStoreCredit: useCredit
+        }, auth.token);
         if (!live) return;
         setPricingError('');
         setZipMessage('');
@@ -160,15 +177,19 @@ export default function CheckoutScreen({ navigation }) {
     };
     // The email and phone only matter for a code tied to a customer; they're read when a code is applied.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, form.fulfillmentMethod, zip, zipReady, appliedCode]);
+  }, [items, form.fulfillmentMethod, zip, zipReady, appliedCode, useCredit, auth.token]);
 
   const partyNight = Boolean(pricing?.partyNight);
+  // Store credit the server says they have, and how much comes off this order.
+  const credit = { available: Number(pricing?.storeCredit?.available || 0), applied: Number(pricing?.storeCredit?.applied || 0) };
+  const savedCodes = (auth.account?.discountCodes || []).filter((code) => code.code !== appliedCode);
   const amountDue = pricing ? Number(pricing.amountDue ?? pricing.total) : null;
   const freeOrder = pricing && !partyNight && Math.round(amountDue * 100) === 0 && !pricing.needsDeliveryZip;
   const deliveryClosed = pricing ? !pricing.deliveryOpen : false;
 
-  const applyCode = () => {
-    const next = codeInput.trim().toUpperCase();
+  const applyCode = (picked) => {
+    const next = (typeof picked === 'string' ? picked : codeInput).trim().toUpperCase();
+    if (typeof picked === 'string') setCodeInput(next);
     if (!next) {
       setCodeMessage({ type: 'error', text: 'Enter a code.' });
       return;
@@ -197,6 +218,7 @@ export default function CheckoutScreen({ navigation }) {
       address: isDelivery ? form.address.trim() : ''
     },
     total: pricing.total,
+    useStoreCredit: Boolean(credit.applied),
     items
   });
 
@@ -204,6 +226,7 @@ export default function CheckoutScreen({ navigation }) {
 
   const finish = (order) => {
     cart.clear();
+    if (auth.signedIn) auth.refresh();
     navigation.reset({ index: 1, routes: [{ name: 'Tabs' }, { name: 'Confirmation', params: { order } }] });
   };
 
@@ -226,17 +249,17 @@ export default function CheckoutScreen({ navigation }) {
       if (!isDelivery) await api.checkPickup(storeId, form.pickupTime);
       const order = payload();
       if (partyNight) return finish(await api.savePartyOrder(order));
-      if (freeOrder) return finish(await api.placeFreeOrder(order));
+      if (freeOrder) return finish(await api.placeFreeOrder(order, auth.token));
       if (!paymentsAvailable) throw new Error('Card payment works in the iPhone and Android app, not in the browser preview.');
       if (!stripePublishableKey) throw new Error('Card payments are not set up in this build.');
 
-      const intent = await api.createPaymentIntent(order);
+      const intent = await api.createPaymentIntent(order, auth.token);
       const result = await pay({ clientSecret: intent.clientSecret, customer: order.customer, testMode: stripePublishableKey.startsWith('pk_test_') });
       if (result === 'cancelled') {
         setStatus({ type: 'idle', message: '' });
         return;
       }
-      finish(await api.confirmPaidOrder({ ...order, paymentIntentId: intent.paymentIntentId }));
+      finish(await api.confirmPaidOrder({ ...order, paymentIntentId: intent.paymentIntentId }, auth.token));
     } catch (error) {
       fail(error.message || 'There was a problem placing your order.');
     }
@@ -310,6 +333,11 @@ export default function CheckoutScreen({ navigation }) {
           </Section>
 
           <Section title="Your details">
+            {!auth.signedIn ? (
+              <Text style={styles.signIn} onPress={() => navigation.navigate('SignIn')} accessibilityRole="link">
+                Ordered with us before? Sign in for your details, store credit and codes.
+              </Text>
+            ) : null}
             <View style={styles.row}>
               <Field label="First name" value={form.firstName} onChangeText={set('firstName')} style={{ flex: 1 }} autoComplete="given-name" textContentType="givenName" />
               <Field label="Last name" value={form.lastName} onChangeText={set('lastName')} style={{ flex: 1 }} autoComplete="family-name" textContentType="familyName" />
@@ -355,6 +383,17 @@ export default function CheckoutScreen({ navigation }) {
               )}
             </View>
             {codeMessage.type === 'error' ? <Message type="error">{codeMessage.text}</Message> : null}
+            {savedCodes.length && !(appliedCode && codeMessage.type === 'success') ? (
+              <View style={styles.savedCodes}>
+                <Text style={styles.savedLabel}>Your codes:</Text>
+                {savedCodes.map((code) => (
+                  <Pill key={code.code} label={code.code} onPress={() => applyCode(code.code)} />
+                ))}
+              </View>
+            ) : null}
+            {credit.available > 0 && !partyNight ? (
+              <Checkbox checked={useCredit} onChange={setUseCredit} title={`Use my store credit (${currency(credit.available)})`} detail={useCredit && credit.applied ? `${currency(credit.applied)} comes off this order.` : undefined} />
+            ) : null}
             {pricing ? (
               <View style={{ marginTop: 10 }}>
                 <TotalLine label="Subtotal" value={currency(pricing.subtotal)} />
@@ -366,6 +405,12 @@ export default function CheckoutScreen({ navigation }) {
                   <Text style={styles.totalLabel}>Total</Text>
                   <Text style={styles.total}>{currency(pricing.total)}</Text>
                 </View>
+                {credit.applied > 0 ? (
+                  <>
+                    <TotalLine label="Store credit" value={`-${currency(credit.applied)}`} discount />
+                    <TotalLine label="Left to pay" value={currency(amountDue)} />
+                  </>
+                ) : null}
               </View>
             ) : pricingError ? (
               <Message type="error">{pricingError}</Message>
@@ -457,6 +502,9 @@ const styles = StyleSheet.create({
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   time: { width: '31.5%', alignItems: 'center', paddingHorizontal: 4, marginBottom: 0 },
   row: { flexDirection: 'row', gap: 10 },
+  signIn: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.steel, marginBottom: 12, lineHeight: 20 },
+  savedCodes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10 },
+  savedLabel: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },
   groupTitle: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.steel },
   disclosure: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted, lineHeight: 17, marginTop: 8 },
   codeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

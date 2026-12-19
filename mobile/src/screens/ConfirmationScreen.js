@@ -5,8 +5,10 @@ import { colors, fonts, radius } from '../lib/theme';
 import { currency, orderReference } from '../lib/format';
 import { itemDetails, itemTitle } from '../lib/describe';
 import { Button } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
 
 export default function ConfirmationScreen({ navigation, route }) {
+  const auth = useAuth();
   const order = route.params?.order || {};
   const when = order.fulfillmentMethod === 'delivery' ? order.deliveryWindow : order.pickupTime ? new Date(order.pickupTime).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   return (
@@ -40,6 +42,12 @@ export default function ConfirmationScreen({ navigation, route }) {
           </View>
         </View>
         <Button title="Back to the menu" onPress={() => navigation.navigate('Tabs', { screen: 'OrderTab' })} />
+        <Button
+          variant="secondary"
+          title={auth.signedIn ? 'Track it in your account' : 'Sign in to track your orders'}
+          onPress={() => navigation.navigate('Tabs', { screen: 'AccountTab' })}
+          style={{ marginTop: 10 }}
+        />
       </ScrollView>
     </SafeAreaView>
   );

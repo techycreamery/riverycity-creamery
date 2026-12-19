@@ -5,12 +5,12 @@ import { lookupOrder } from '../lib/api';
 import { colors, fonts, radius } from '../lib/theme';
 import { currency } from '../lib/format';
 import { itemDetails, itemTitle } from '../lib/describe';
-import { Button, Field, Message } from '../components/ui';
+import { Button, CloseButton, Field, Message } from '../components/ui';
 
 const statusNames = { Pending: 'New', 'In Progress': 'Making it' };
 
 // Find an order by its 6-character number, or by email and phone together.
-export default function OrderLookupScreen() {
+export default function OrderLookupScreen({ navigation }) {
   const [reference, setReference] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -40,7 +40,10 @@ export default function OrderLookupScreen() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <Text style={styles.title}>Find an order</Text>
+          <View style={styles.head}>
+            <Text style={styles.title}>Find an order</Text>
+            {navigation?.canGoBack() ? <CloseButton onPress={() => navigation.goBack()} /> : null}
+          </View>
           <Text style={styles.lede}>Use the order number from your confirmation, or the email and phone you ordered with.</Text>
           <View style={styles.card}>
             <Field label="Order number" value={reference} onChangeText={(value) => setReference(value.toUpperCase())} placeholder="e.g. EAE3D4" autoCapitalize="characters" autoCorrect={false} maxLength={24} />
@@ -77,6 +80,7 @@ export default function OrderLookupScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   body: { padding: 16 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontFamily: fonts.serif, fontSize: 32, color: colors.navy },
   lede: { fontFamily: fonts.sans, fontSize: 15, color: colors.ink, marginTop: 6, marginBottom: 14, lineHeight: 21 },
   card: { backgroundColor: colors.white, borderRadius: radius.card, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: 'rgba(12, 41, 64, 0.08)' },

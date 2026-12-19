@@ -4,17 +4,22 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // The cart, in the same shape as the website's, so checkout sends the same order.
 // Each line has a cartId: adding the same thing again adds to its quantity.
 const STORAGE_KEY = 'steelBarrelCart';
+// Changing a placed order: its items go in the cart, so the builders work as when
+// ordering, and the shopper's own cart is set aside until they're done.
+const EDIT_KEY = 'steelBarrelOrderEdit';
 const CartContext = createContext(null);
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState([]);
+  const [editing, setEditing] = useState(null);
   const loaded = useRef(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((saved) => {
+    Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(EDIT_KEY)])
+      .then(([saved, edit]) => {
         const parsed = saved ? JSON.parse(saved) : [];
         if (Array.isArray(parsed)) setItems(parsed);
+        if (edit) setEditing(JSON.parse(edit));
       })
       .catch(() => {})
       .finally(() => {
@@ -25,6 +30,12 @@ export function CartProvider({ children }) {
   useEffect(() => {
     if (loaded.current) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(items)).catch(() => {});
   }, [items]);
+
+  useEffect(() => {
+    if (!loaded.current) return;
+    if (editing) AsyncStorage.setItem(EDIT_KEY, JSON.stringify(editing)).catch(() => {});
+    else AsyncStorage.removeItem(EDIT_KEY).catch(() => {});
+  }, [editing]);
 
   const value = useMemo(() => {
     const add = (line) =>
@@ -43,16 +54,52 @@ export function CartProvider({ children }) {
       );
     const remove = (cartId) => setItems((current) => current.filter((item) => item.cartId !== cartId));
     const clear = () => setItems([]);
+    // Starting on another order keeps the cart that was set aside first.
+    const startEdit = (order) => {
+      setEditing({ id: order.id, reference: order.reference, total: order.total, notes: order.notes || '', savedCart: editing ? editing.savedCart : items });
+      setItems(cartItemsFromOrder(order));
+    };
+    // Saved or stopped: the shopper's own cart comes back.
+    const endEdit = () => {
+      setItems(editing?.savedCart || []);
+      setEditing(null);
+    };
     const count = items.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    return { items, add, replace, setQuantity, remove, clear, count, subtotal };
-  }, [items]);
+    return { items, add, replace, setQuantity, remove, clear, count, subtotal, editing, startEdit, endEdit };
+  }, [items, editing]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
 export function useCart() {
   return useContext(CartContext);
+}
+
+// A cart line for each line of a placed order (as the website does). A pint keeps
+// the id the order page gives it, so adding more of it adds to the same line.
+export function cartItemsFromOrder(order) {
+  const used = new Set();
+  return (order.items || []).map((item, index) => {
+    const flags = item.customizations?.prepacked || {};
+    let cartId =
+      item.productId === 'take-home' && item.size
+        ? `take-home:${item.size}:${item.flavor}${flags.glutenFree ? ':gluten-free' : ''}${flags.vegan ? ':vegan' : ''}`
+        : `order-${order.reference}-${index}-${item.productId}`;
+    if (used.has(cartId)) cartId = `${cartId}:${index}`;
+    used.add(cartId);
+    return {
+      id: item.productId,
+      name: item.name,
+      flavor: item.flavor,
+      size: item.size,
+      cakeBuild: item.cakeBuild,
+      customizations: item.customizations,
+      quantity: item.quantity,
+      price: item.price,
+      cartId
+    };
+  });
 }
 
 // What checkout sends for each line (as the website does).

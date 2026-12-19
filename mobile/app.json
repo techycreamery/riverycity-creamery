@@ -8,29 +8,55 @@
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "backgroundColor": "#faf6ee",
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.steelbarrelcreamery.app",
-      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.steelbarrelcreamery.app",
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#a8d4e6" }
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#a8d4e6"
+      }
     },
-    "web": { "favicon": "./assets/adaptive-icon.png" },
+    "web": {
+      "favicon": "./assets/adaptive-icon.png"
+    },
     "extra": {
       "apiBaseUrl": "https://steelbarrelcreamery.com"
     },
     "plugins": [
       [
         "@stripe/stripe-react-native",
-        { "merchantIdentifier": "merchant.com.steelbarrelcreamery", "enableGooglePay": true }
+        {
+          "merchantIdentifier": "merchant.com.steelbarrelcreamery",
+          "enableGooglePay": true
+        }
       ],
       "expo-font",
       [
         "expo-splash-screen",
-        { "image": "./assets/splash-icon.png", "imageWidth": 180, "backgroundColor": "#faf6ee" }
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#faf6ee"
+        }
+      ],
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Steel Barrel uses your photos so you can pick a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ]
   }

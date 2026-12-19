@@ -318,7 +318,7 @@ function tooMany(key, limit, minutes) {
   return false;
 }
 
-async function sendAccountLink(req, { email, phone }) {
+async function sendAccountLink(req, { email, phone, app = false }) {
   const viaText = !email && Boolean(phone);
   const where = viaText ? `phone:${customers.phoneDigits(phone)}` : `email:${auth.normalizeEmail(email)}`;
   // Behind Render's proxy the client is the last address the proxy added.
@@ -332,9 +332,18 @@ async function sendAccountLink(req, { email, phone }) {
     const to = phoneNumber(record.phone);
     const blocked = to && (await store.current().suppressions.get(to))?.blocked;
     if (!to || blocked) return;
-    await communications.sendSms(to, `Steel Barrel Creamery: tap to open your account (works for 1 hour): ${link}`).catch(() => {});
+    // From the app: a code to type in (the app can't open the link).
+    const text = app
+      ? `Steel Barrel Creamery: your sign-in code is ${await customers.newSignInCode(record, { via: 'sms' })}. It works for 15 minutes.`
+      : `Steel Barrel Creamery: tap to open your account (works for 1 hour): ${link}`;
+    await communications.sendSms(to, text).catch(() => {});
   } else if (communications.emailConfigured('support')) {
-    await communications.sendEmail(record.email, 'Your Steel Barrel Creamery account link', `Tap to open your account. The link works for one hour: ${link}`, 'support').catch(() => {});
+    if (app) {
+      const code = await customers.newSignInCode(record, { via: 'email' });
+      await communications.sendEmail(record.email, `Your Steel Barrel sign-in code: ${code}`, `Your sign-in code is ${code}. Type it into the Steel Barrel app. It works for 15 minutes.\n\nOn a computer instead? This link opens your account on the website for one hour: ${link}`, 'support').catch(() => {});
+    } else {
+      await communications.sendEmail(record.email, 'Your Steel Barrel Creamery account link', `Tap to open your account. The link works for one hour: ${link}`, 'support').catch(() => {});
+    }
   }
 }
 
@@ -343,11 +352,22 @@ router.post('/account/link', handle(async (req, res) => {
   const phone = String(req.body?.phone || '').trim();
   if (!email && !phone) throw fail('Enter your email or phone number.');
   try {
-    await sendAccountLink(req, { email, phone: email ? '' : phone });
+    await sendAccountLink(req, { email, phone: email ? '' : phone, app: req.body?.app === true });
   } catch (error) {
     throw fail(error.message, error.status || 400);
   }
   res.json({ ok: true });
+}));
+
+// The app's half: the code from that email or text signs them in.
+router.post('/account/code/verify', handle(async (req, res) => {
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',').map((part) => part.trim()).filter(Boolean).pop() || req.ip;
+  if (tooMany(`code-ip:${ip}`, 20, 15)) throw fail('Too many tries. Please wait a few minutes and try again.', 429);
+  try {
+    res.json(await customers.signInWithCode({ email: req.body?.email, phone: req.body?.email ? '' : req.body?.phone, code: req.body?.code }));
+  } catch (error) {
+    throw fail(error.message, 401);
+  }
 }));
 
 // Older name for the email version.

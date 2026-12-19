@@ -10,6 +10,7 @@ import { DMMono_500Medium } from '@expo-google-fonts/dm-mono';
 import RootNavigator from './src/navigation/RootNavigator';
 import StripeRoot from './src/lib/StripeRoot';
 import { CartProvider } from './src/context/CartContext';
+import { AuthProvider } from './src/context/AuthContext';
 import { MenuProvider } from './src/context/MenuContext';
 import { colors } from './src/lib/theme';
 
@@ -31,12 +32,14 @@ export default function App() {
     <SafeAreaProvider>
       <StripeRoot>
         <MenuProvider>
-          <CartProvider>
-            <NavigationContainer theme={navTheme}>
-              <StatusBar style="dark" />
-              <RootNavigator />
-            </NavigationContainer>
-          </CartProvider>
+          <AuthProvider>
+            <CartProvider>
+              <NavigationContainer theme={navTheme}>
+                <StatusBar style="dark" />
+                <RootNavigator />
+              </NavigationContainer>
+            </CartProvider>
+          </AuthProvider>
         </MenuProvider>
       </StripeRoot>
     </SafeAreaProvider>
