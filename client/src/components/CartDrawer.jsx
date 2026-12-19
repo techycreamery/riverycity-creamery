@@ -112,8 +112,8 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
           <h2>
             {editing ? `Changing Order #${editing.reference}` : 'Your Cart'} <span className="cart-drawer-count">({itemCount} Items)</span>
           </h2>
-          <button type="button" className="cart-close" onClick={onClose}>
-            Close
+          <button type="button" className="cart-close" onClick={onClose} aria-label="Close">
+            <span aria-hidden="true">×</span>
           </button>
         </div>
 

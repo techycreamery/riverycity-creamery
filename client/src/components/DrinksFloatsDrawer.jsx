@@ -92,8 +92,8 @@ function DrinksFloatsDrawer({ open, withCart, onClose, onAddDrinksFloats, initia
     >
       <div className="cart-drawer-head">
         <h2>Build Drinks and Floats</h2>
-        <button type="button" className="cart-close" onClick={onClose}>
-          Close
+        <button type="button" className="cart-close" onClick={onClose} aria-label="Close">
+          <span aria-hidden="true">×</span>
         </button>
       </div>
 

@@ -128,8 +128,8 @@ function CakeBuilderDrawer({ open, withCart, onClose, onAddCake, initialShape, i
     >
       <div className="cart-drawer-head">
         <h2>Build Your Cake</h2>
-        <button type="button" className="cart-close" onClick={onClose}>
-          Close
+        <button type="button" className="cart-close" onClick={onClose} aria-label="Close">
+          <span aria-hidden="true">×</span>
         </button>
       </div>
 

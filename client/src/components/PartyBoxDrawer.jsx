@@ -138,8 +138,8 @@ function PartyBoxDrawer({ open, withCart, onClose, onAddPartyBox, initialPartyBo
     >
       <div className="cart-drawer-head">
         <h2>Build Ice Cream Party in a Box</h2>
-        <button type="button" className="cart-close" onClick={onClose}>
-          Close
+        <button type="button" className="cart-close" onClick={onClose} aria-label="Close">
+          <span aria-hidden="true">×</span>
         </button>
       </div>
 

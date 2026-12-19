@@ -83,8 +83,8 @@ function IceCreamBoxDrawer({ open, withCart, onClose, onAddBox, initialBox }) {
     >
       <div className="cart-drawer-head">
         <h2>Build Ice Cream Boxes</h2>
-        <button type="button" className="cart-close" onClick={onClose}>
-          Close
+        <button type="button" className="cart-close" onClick={onClose} aria-label="Close">
+          <span aria-hidden="true">×</span>
         </button>
       </div>
 

@@ -143,8 +143,8 @@ function TakeHomeScoopsDrawer({ open, withCart, onClose, onAddScoops, initialSco
     >
       <div className="cart-drawer-head">
         <h2>Build Take Home Scoops</h2>
-        <button type="button" className="cart-close" onClick={onClose}>
-          Close
+        <button type="button" className="cart-close" onClick={onClose} aria-label="Close">
+          <span aria-hidden="true">×</span>
         </button>
       </div>
 

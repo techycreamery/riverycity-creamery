@@ -630,25 +630,6 @@ body {
   font-size: 1.6rem;
 }
 
-.cake-builder-drawer .cart-close {
-  padding: 7px 14px;
-  border: 2px solid var(--sb-navy);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--sb-navy);
-  font-family: var(--sb-mono);
-  font-weight: 500;
-  font-size: 0.78rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.cake-builder-drawer .cart-close:hover,
-.cake-builder-drawer .cart-close:focus-visible {
-  background: var(--sb-navy);
-  color: var(--sb-cream);
-}
-
 .cake-builder-drawer .checkout-section {
   padding: 18px;
   border: 2px solid var(--sb-navy);
@@ -1068,4 +1049,131 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .size-sheet { animation: none; }
   .size-sheet-option { transition: none; }
+}
+
+/* ==========================================================================
+   One look for every pop-up: cart, builders and the size list.
+   ========================================================================== */
+
+/* The round × close button (cart, builders, size list). */
+.cart-close,
+.size-sheet-close {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--sb-navy);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--sb-navy);
+  font-family: var(--sb-sans, inherit);
+  font-size: 1.35rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.cart-close:hover,
+.cart-close:focus-visible,
+.size-sheet-close:hover,
+.size-sheet-close:focus-visible {
+  background: var(--sb-navy);
+  color: var(--sb-cream);
+}
+
+.size-sheet-close {
+  top: 14px;
+  right: 14px;
+}
+
+/* The cart drawer looks like the builders: cream, a navy edge, a navy line
+   over the total, and the same rounded button. */
+.cart-drawer {
+  background: var(--sb-cream);
+  border-left: 2px solid var(--sb-navy);
+}
+
+.cart-drawer .cart-drawer-head h2,
+.cake-builder-drawer .cart-drawer-head h2 {
+  font-family: var(--sb-serif);
+  font-size: 1.6rem;
+}
+
+.cart-drawer .cart-drawer-foot {
+  padding-top: 14px;
+  border-top: 2px solid var(--sb-navy);
+}
+
+.cart-drawer .cart-drawer-total {
+  font-family: var(--sb-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.86rem;
+  color: var(--sb-navy);
+}
+
+.cart-drawer .cart-drawer-total strong {
+  font-family: var(--sb-serif);
+  font-size: 1.3rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cart-drawer .cart-drawer-item {
+  padding: 12px;
+  border: 2px solid rgba(7, 58, 80, 0.16);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.cart-drawer-foot .button {
+  border-radius: 12px;
+}
+
+/* Every card picture has the same rounded corners, phones included. */
+.flavor-showcase-grid .flavor-showcase-image-frame {
+  border-radius: 14px;
+}
+
+/* The size list matches the builders: cream, serif title, and rows that look
+   like the builders' choices (navy outline, blush when pointed at). */
+.size-sheet {
+  background: var(--sb-cream);
+}
+
+@media (max-width: 720px) {
+  .size-sheet {
+    border-top: 2px solid var(--sb-navy);
+  }
+}
+
+.size-sheet-options {
+  gap: 10px;
+}
+
+.size-sheet-option {
+  border: 2px solid rgba(7, 58, 80, 0.22);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.size-sheet-option:hover,
+.size-sheet-option:focus-visible {
+  border-color: var(--sb-navy);
+  background: var(--sb-blush);
+  box-shadow: 3px 3px 0 var(--sb-copper);
+}
+
+.size-sheet-option-add {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--sb-navy);
+  color: var(--sb-cream);
+}
+
+.size-sheet-tub {
+  border-radius: 12px;
 }
