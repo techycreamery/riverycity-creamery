@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as api from '../lib/api';
 import { clearSession, readSession, saveSession } from '../lib/session';
+import { getPushToken, platformName, savedPushToken } from '../lib/notifications';
 
 // The signed-in customer: their session token, and their account (orders, store
 // credit, discount codes), loaded from the server and refreshed on demand.
@@ -14,11 +15,14 @@ export function AuthProvider({ children }) {
   const [error, setError] = useState('');
 
   const signOut = useCallback(async () => {
+    // This phone stops getting their notifications.
+    const pushToken = await savedPushToken();
+    if (token && pushToken) await api.removePushDevice(token, pushToken).catch(() => {});
     await clearSession();
     setToken('');
     setAccount(null);
     setError('');
-  }, []);
+  }, [token]);
 
   const refresh = useCallback(
     async (useToken = token) => {
@@ -41,11 +45,23 @@ export function AuthProvider({ children }) {
     [token, signOut]
   );
 
+  // Notifications already allowed: tell the server this phone is theirs (on each
+  // launch, since the token can change). Never asks; the Account tab does that.
+  const linkPhone = useCallback(async (useToken) => {
+    try {
+      const { token: pushToken } = await getPushToken({ ask: false });
+      if (pushToken) await api.savePushDevice(useToken, { token: pushToken, platform: platformName });
+    } catch {
+      // Not important enough to bother them about.
+    }
+  }, []);
+
   useEffect(() => {
     readSession().then((saved) => {
       if (saved?.token) {
         setToken(saved.token);
         refresh(saved.token);
+        linkPhone(saved.token);
       }
       setReady(true);
     });
@@ -58,9 +74,10 @@ export function AuthProvider({ children }) {
       await saveSession({ token: session.token });
       setToken(session.token);
       setAccount((current) => current || { customer: session.customer, orders: [], storeCredit: null, discountCodes: [] });
+      linkPhone(session.token);
       return refresh(session.token);
     },
-    [refresh]
+    [refresh, linkPhone]
   );
 
   // A changed profile or photo comes back as the new customer record.

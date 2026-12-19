@@ -16,6 +16,7 @@ import ConfirmationScreen from '../screens/ConfirmationScreen';
 import CakeBuilderScreen from '../screens/CakeBuilderScreen';
 import PartyBoxBuilderScreen from '../screens/PartyBoxBuilderScreen';
 import { useCart } from '../context/CartContext';
+import NotificationTaps from '../components/NotificationTaps';
 import { colors, fonts } from '../lib/theme';
 
 const Tab = createBottomTabNavigator();
@@ -55,16 +56,19 @@ function Tabs() {
 
 export default function RootNavigator() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream } }}>
-      <Stack.Screen name="Tabs" component={Tabs} />
-      <Stack.Screen name="CakeBuilder" component={CakeBuilderScreen} options={{ presentation: 'modal' }} />
-      <Stack.Screen name="PartyBoxBuilder" component={PartyBoxBuilderScreen} options={{ presentation: 'modal' }} />
-      <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ presentation: 'modal' }} />
-      <Stack.Screen name="OrderLookup" component={OrderLookupScreen} options={{ presentation: 'modal' }} />
-      <Stack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ presentation: 'modal' }} />
-      <Stack.Screen name="OrderEdit" component={OrderEditScreen} options={{ presentation: 'modal' }} />
-      <Stack.Screen name="SignIn" component={SignInScreen} options={{ presentation: 'modal' }} />
-      <Stack.Screen name="Confirmation" component={ConfirmationScreen} options={{ gestureEnabled: false }} />
-    </Stack.Navigator>
+    <>
+      <NotificationTaps />
+      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream } }}>
+        <Stack.Screen name="Tabs" component={Tabs} />
+        <Stack.Screen name="CakeBuilder" component={CakeBuilderScreen} options={{ presentation: 'modal' }} />
+        <Stack.Screen name="PartyBoxBuilder" component={PartyBoxBuilderScreen} options={{ presentation: 'modal' }} />
+        <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ presentation: 'modal' }} />
+        <Stack.Screen name="OrderLookup" component={OrderLookupScreen} options={{ presentation: 'modal' }} />
+        <Stack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ presentation: 'modal' }} />
+        <Stack.Screen name="OrderEdit" component={OrderEditScreen} options={{ presentation: 'modal' }} />
+        <Stack.Screen name="SignIn" component={SignInScreen} options={{ presentation: 'modal' }} />
+        <Stack.Screen name="Confirmation" component={ConfirmationScreen} options={{ gestureEnabled: false }} />
+      </Stack.Navigator>
+    </>
   );
 }

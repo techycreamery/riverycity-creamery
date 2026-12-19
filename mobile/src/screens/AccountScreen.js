@@ -11,6 +11,7 @@ import { colors, fonts, radius } from '../lib/theme';
 import { currency } from '../lib/format';
 import { isOpen, whenText } from '../lib/orders';
 import SignInPanel from '../components/SignInPanel';
+import NotificationsCard from '../components/NotificationsCard';
 import { Button, Field, Message, Tag } from '../components/ui';
 
 export default function AccountScreen({ navigation }) {
@@ -130,6 +131,8 @@ function SignedIn({ navigation }) {
               </>
             ) : null}
           </View>
+
+          <NotificationsCard />
 
           <View style={styles.card}>
             <View style={styles.cardHead}>

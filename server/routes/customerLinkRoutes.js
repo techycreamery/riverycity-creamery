@@ -302,6 +302,31 @@ router.post('/account/orders/:id/edit', handle(async (req, res) => {
   res.json({ order: accountOrder(updated, auth.siteBase(req)), money: result.money, refundMethod: result.refundMethod, payUrl, linkSent });
 }));
 
+// ---- Push notifications (the phone app) ----
+// The app sends its push token once the customer allows notifications.
+const push = require('../lib/push');
+router.post('/account/push-device', handle(async (req, res) => {
+  const customer = await requireCustomer(req);
+  try {
+    const device = await push.register(customer, { token: req.body?.token, platform: req.body?.platform, orderUpdates: req.body?.orderUpdates });
+    res.json({ device: { orderUpdates: device.orderUpdates !== false } });
+  } catch (error) {
+    throw fail(error.message);
+  }
+}));
+
+router.get('/account/push-device', handle(async (req, res) => {
+  const customer = await requireCustomer(req);
+  const device = await push.forCustomer(customer, req.query.token);
+  res.json({ device: device ? { orderUpdates: device.orderUpdates !== false } : null });
+}));
+
+router.delete('/account/push-device', handle(async (req, res) => {
+  const customer = await requireCustomer(req);
+  await push.unregister(customer, req.body?.token || req.query.token);
+  res.json({ ok: true });
+}));
+
 // ---- "Send me an account link" (email or text) ----
 // Everyone who has ordered has an account; this is how they get in without a
 // password. Asking with an email or phone that has no account makes one. The

@@ -6,6 +6,7 @@ import { currency, orderReference } from '../lib/format';
 import { itemDetails, itemTitle } from '../lib/describe';
 import { Button } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { NotificationsNudge } from '../components/NotificationsCard';
 
 export default function ConfirmationScreen({ navigation, route }) {
   const auth = useAuth();
@@ -41,6 +42,7 @@ export default function ConfirmationScreen({ navigation, route }) {
             <Text style={styles.total}>{currency(order.total)}</Text>
           </View>
         </View>
+        {auth.signedIn ? <NotificationsNudge /> : null}
         <Button title="Back to the menu" onPress={() => navigation.navigate('Tabs', { screen: 'OrderTab' })} />
         <Button
           variant="secondary"

@@ -65,6 +65,9 @@ export const updateProfile = (token, changes) => request('/api/account/me', { me
 export const uploadPhoto = (token, blob, type) => request('/api/account/photo', { method: 'POST', body: blob, raw: true, headers: { 'Content-Type': type }, token });
 export const removePhoto = (token) => request('/api/account/photo', { method: 'DELETE', token });
 export const quoteOrderEdit = (token, orderId, items) => request(`/api/account/orders/${orderId}/edit/quote`, { method: 'POST', body: { items }, token });
+export const savePushDevice = (token, device) => request('/api/account/push-device', { method: 'POST', body: device, token });
+export const getPushDevice = (token, pushToken) => request(`/api/account/push-device?token=${encodeURIComponent(pushToken)}`, { token });
+export const removePushDevice = (token, pushToken) => request('/api/account/push-device', { method: 'DELETE', body: { token: pushToken }, token });
 export const saveOrderEdit = (token, orderId, body) => request(`/api/account/orders/${orderId}/edit`, { method: 'POST', body, token });
 
 // Addresses the server gives relative to itself (profile photos).
