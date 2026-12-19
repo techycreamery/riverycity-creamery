@@ -4856,6 +4856,9 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
 .admin-step-head { display: flex; justify-content: space-between; align-items: center; }
 .admin-step-number { font-weight: 700; color: #073a50; }
 .admin-row-thumb { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex: none; }
+/* With a picture the row has three parts: keep the name beside the picture, not spread to the middle. */
+.admin-row-thumb { align-self: center; }
+.admin-row-thumb + .admin-row-main { flex: 1; }
 .admin-form-card .admin-media-check { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; margin: 0; font-weight: 600; }
 .admin-form-card .admin-media-check input { width: auto; margin: 0; }
 .admin-media-controls > span { display: inline-flex; gap: 2px; white-space: nowrap; }
