@@ -58,7 +58,7 @@ export function resolveLayout(products, saved) {
   });
   const savedAll = (saved.all || []).filter((key) => keys.has(key));
   const all = [...savedAll, ...products.map((product) => product.productKey).filter((key) => !savedAll.includes(key))];
-  return { filters, all };
+  return { filters, all, allSort: saved.allSort || { sort: 'manual' } };
 }
 
 // Is today inside the filter's dates? A window like 12-01 to 01-15 wraps the new year.

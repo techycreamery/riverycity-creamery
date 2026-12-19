@@ -3,6 +3,7 @@ import InfoTip from './InfoTip';
 import { useUnsavedChanges } from './UnsavedChanges';
 import { showcaseProducts } from '../OrderSection';
 import { isShowing, resolveLayout } from '../orderLayout';
+import { MIN_RATINGS, SORT_CHOICES, WINDOW_CHOICES, arrange } from './orderSort';
 
 // Back office > Order Page: the order page's quick filters (add, rename, remove,
 // put in order, show only between two dates) and the order products appear in,
@@ -19,7 +20,7 @@ const kindOf = (key) => {
   return product.kind === 'take-home' ? product.badge || 'Flavor' : product.quickFilter;
 };
 
-const snapshot = (layout) => JSON.stringify(layout ? { filters: layout.filters, all: layout.all } : null);
+const snapshot = (layout) => JSON.stringify(layout ? { filters: layout.filters, all: layout.all, allSort: layout.allSort } : null);
 
 function move(list, from, to) {
   if (to < 0 || to >= list.length || from === to) return list;
@@ -44,11 +45,13 @@ function OrderLayoutPanel({ request }) {
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [dragIndex, setDragIndex] = useState(null);
+  const [stats, setStats] = useState({});
 
   const load = useCallback(async () => {
     setError('');
     try {
-      const { layout } = await request('/order-layout');
+      const { layout, stats: loadedStats } = await request('/order-layout');
+      setStats(loadedStats || {});
       const resolved = resolveLayout(showcaseProducts, layout);
       setDraft(resolved);
       setSavedSnapshot(snapshot(resolved));
@@ -72,7 +75,7 @@ function OrderLayoutPanel({ request }) {
     try {
       const { layout } = await request('/order-layout', {
         method: 'PUT',
-        body: { filters: draft.filters, all: draft.all, known: showcaseProducts.map((product) => product.productKey) }
+        body: { filters: draft.filters, all: draft.all, allSort: draft.allSort, known: showcaseProducts.map((product) => product.productKey) }
       });
       const resolved = resolveLayout(showcaseProducts, layout);
       setDraft(resolved);
@@ -110,6 +113,37 @@ function OrderLayoutPanel({ request }) {
   const setFilters = (next) => setDraft((layout) => ({ ...layout, filters: next }));
   const updateCurrent = (changes) => setFilters(filters.map((filter) => (filter.id === current.id ? { ...filter, ...changes } : filter)));
   const setKeys = (next) => (selected === ALL ? setDraft((layout) => ({ ...layout, all: next })) : updateCurrent({ products: next }));
+
+  // How this list sorts: by hand, or by itself with some products pinned to a spot.
+  const sorting = (selected === ALL ? draft?.allSort : current) || {};
+  const auto = Boolean(sorting.sort) && sorting.sort !== 'manual';
+  const pinned = new Set(auto ? sorting.pinned || [] : []);
+  // The order customers will see. In an auto list a pinned product's spot is
+  // its place in the saved list, so moving or pinning saves the shown order.
+  const shown = arrange(keys, sorting, stats, titleOf);
+  const changeSort = (changes) => {
+    const next = { sort: sorting.sort || 'manual', window: sorting.window ?? 30, pinned: sorting.pinned || [], ...changes };
+    // Switching to by hand starts from the order shown; switching to auto keeps the pins.
+    if (selected === ALL) setDraft((layout) => ({ ...layout, all: shown, allSort: next }));
+    else updateCurrent({ products: shown, ...next });
+  };
+  const togglePin = (key) => {
+    const list = sorting.pinned || [];
+    const nextPins = list.includes(key) ? list.filter((entry) => entry !== key) : [...list, key];
+    if (selected === ALL) setDraft((layout) => ({ ...layout, all: shown, allSort: { ...(layout.allSort || {}), pinned: nextPins } }));
+    else updateCurrent({ products: shown, pinned: nextPins });
+  };
+  const statOf = (key) => {
+    if (sorting.sort === 'rating') {
+      const rating = stats.ratings?.[key];
+      return rating ? `★ ${rating.average.toFixed(1)} (${rating.count} rating${rating.count === 1 ? '' : 's'})` : 'No ratings yet';
+    }
+    if (sorting.sort === 'mostOrdered') {
+      const count = stats.ordered?.[String(sorting.window ?? 0)]?.[key] || 0;
+      return `${count} ordered`;
+    }
+    return '';
+  };
 
   const addFilter = (event) => {
     event.preventDefault();
@@ -169,6 +203,10 @@ function OrderLayoutPanel({ request }) {
               A filter can show only between two dates each year, like Holiday from 11-15 to 12-31. Filters with no products are hidden from customers.
             </span>
             <span>New flavors and products go at the end of All, and into the filters they belong to, until you move them.</span>
+            <span>
+              Any list can sort itself instead: by most ordered, customer rating or name. Pin a product to keep it in its spot while the rest sort around
+              it. Customers rate flavors from their account once an order is completed.
+            </span>
           </InfoTip>
         </div>
         <div className="admin-actions">
@@ -268,56 +306,111 @@ function OrderLayoutPanel({ request }) {
             <p className="admin-muted">All shows every product. Drag them, or use the arrows, to choose the order.</p>
           )}
 
+          <div className="order-page-layout-sort">
+            <label>
+              Order by
+              <select value={sorting.sort} onChange={(event) => changeSort({ sort: event.target.value })}>
+                {SORT_CHOICES.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {sorting.sort === 'mostOrdered' ? (
+              <label>
+                Counting
+                <select value={sorting.window ?? 0} onChange={(event) => changeSort({ window: Number(event.target.value) })}>
+                  {WINDOW_CHOICES.map((choice) => (
+                    <option key={choice.value} value={choice.value}>
+                      {choice.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {auto ? (
+              <small className="admin-muted">
+                Sorts itself as orders{sorting.sort === 'rating' ? ' and ratings' : ''} come in. Pin a product (📌) to keep it in its spot; move pinned products with the arrows.
+                {sorting.sort === 'rating' ? ` Products with fewer than ${MIN_RATINGS} ratings go after rated ones, most ordered first.` : ''}
+              </small>
+            ) : null}
+          </div>
+
           <h3>
-            {current ? current.name : 'All'} <span className="admin-muted">· {keys.length} in this order</span>
+            {current ? current.name : 'All'} <span className="admin-muted">· {keys.length} in this order{auto ? ` · ${pinned.size} pinned` : ''}</span>
           </h3>
-          {keys.length ? (
-            <ol className="order-page-layout-list">
-              {keys.map((key, index) => (
-                <li
-                  key={key}
-                  className={`order-page-layout-row${dragIndex === index ? ' is-dragging' : ''}`}
-                  draggable
-                  onDragStart={(event) => {
-                    setDragIndex(index);
-                    event.dataTransfer.effectAllowed = 'move';
-                  }}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    if (dragIndex !== null && dragIndex !== index) {
-                      setKeys(move(keys, dragIndex, index));
+          {shown.length ? (
+            <ol className={`order-page-layout-list${auto ? ' is-auto' : ''}`}>
+              {shown.map((key, index) => {
+                const isPinned = pinned.has(key);
+                const movable = !auto || isPinned;
+                return (
+                  <li
+                    key={key}
+                    className={`order-page-layout-row${dragIndex === index ? ' is-dragging' : ''}${auto && !isPinned ? ' is-sorted' : ''}${isPinned ? ' is-pinned' : ''}`}
+                    draggable={movable}
+                    onDragStart={(event) => {
+                      if (!movable) return;
                       setDragIndex(index);
-                    }
-                  }}
-                  onDragEnd={() => setDragIndex(null)}
-                >
-                  <span className="order-page-layout-grip" aria-hidden="true">⋮⋮</span>
-                  <span className="order-page-layout-position">{index + 1}</span>
-                  <span className="order-page-layout-title">
-                    {titleOf(key)}
-                    <small>{kindOf(key)}</small>
-                  </span>
-                  <span className="order-page-layout-arrows">
-                    <button type="button" onClick={() => setKeys(move(keys, index, 0))} disabled={index === 0} aria-label={`Move ${titleOf(key)} to the top`}>
-                      ⤒
-                    </button>
-                    <button type="button" onClick={() => setKeys(move(keys, index, index - 1))} disabled={index === 0} aria-label={`Move ${titleOf(key)} up`}>
-                      ↑
-                    </button>
-                    <button type="button" onClick={() => setKeys(move(keys, index, index + 1))} disabled={index === keys.length - 1} aria-label={`Move ${titleOf(key)} down`}>
-                      ↓
-                    </button>
-                    <button type="button" onClick={() => setKeys(move(keys, index, keys.length - 1))} disabled={index === keys.length - 1} aria-label={`Move ${titleOf(key)} to the bottom`}>
-                      ⤓
-                    </button>
-                    {current ? (
-                      <button type="button" onClick={() => setKeys(keys.filter((entry) => entry !== key))} aria-label={`Take ${titleOf(key)} out of ${current.name}`}>
-                        ×
-                      </button>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
+                      event.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      if (dragIndex !== null && dragIndex !== index) {
+                        setKeys(move(shown, dragIndex, index));
+                        setDragIndex(index);
+                      }
+                    }}
+                    onDragEnd={() => setDragIndex(null)}
+                  >
+                    <span className="order-page-layout-grip" aria-hidden="true">{movable ? '⋮⋮' : ''}</span>
+                    <span className="order-page-layout-position">{index + 1}</span>
+                    <span className="order-page-layout-title">
+                      {titleOf(key)}
+                      <small>
+                        {kindOf(key)}
+                        {auto && statOf(key) ? ` · ${statOf(key)}` : ''}
+                      </small>
+                    </span>
+                    <span className="order-page-layout-arrows">
+                      {auto ? (
+                        <button
+                          type="button"
+                          className={`order-page-layout-pin${isPinned ? ' is-on' : ''}`}
+                          onClick={() => togglePin(key)}
+                          aria-pressed={isPinned}
+                          aria-label={isPinned ? `Unpin ${titleOf(key)}` : `Pin ${titleOf(key)} in spot ${index + 1}`}
+                          title={isPinned ? 'Pinned: stays in this spot. Click to let it sort.' : 'Pin to keep it in this spot'}
+                        >
+                          📌
+                        </button>
+                      ) : null}
+                      {movable ? (
+                        <>
+                          <button type="button" onClick={() => setKeys(move(shown, index, 0))} disabled={index === 0} aria-label={`Move ${titleOf(key)} to the top`}>
+                            ⤒
+                          </button>
+                          <button type="button" onClick={() => setKeys(move(shown, index, index - 1))} disabled={index === 0} aria-label={`Move ${titleOf(key)} up`}>
+                            ↑
+                          </button>
+                          <button type="button" onClick={() => setKeys(move(shown, index, index + 1))} disabled={index === shown.length - 1} aria-label={`Move ${titleOf(key)} down`}>
+                            ↓
+                          </button>
+                          <button type="button" onClick={() => setKeys(move(shown, index, shown.length - 1))} disabled={index === shown.length - 1} aria-label={`Move ${titleOf(key)} to the bottom`}>
+                            ⤓
+                          </button>
+                        </>
+                      ) : null}
+                      {current ? (
+                        <button type="button" onClick={() => setKeys(shown.filter((entry) => entry !== key))} aria-label={`Take ${titleOf(key)} out of ${current.name}`}>
+                          ×
+                        </button>
+                      ) : null}
+                    </span>
+                  </li>
+                );
+              })}
             </ol>
           ) : (
             <p className="admin-muted">No products in this filter yet, so customers won&rsquo;t see it. Add some below.</p>

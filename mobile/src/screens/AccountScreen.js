@@ -171,6 +171,7 @@ function OrderRow({ order, onPress }) {
           {order.items.map((item) => `${item.quantity} × ${item.flavor || item.name}`).join(', ')}
         </Text>
         {due ? <Text style={styles.due}>{currency(order.amountDue)} left to pay</Text> : null}
+        {order.canRate && order.ratings?.some((product) => !product.stars) ? <Text style={styles.rateNudge}>★ Rate your order</Text> : null}
       </View>
       <Text style={styles.orderTotal}>{currency(order.total)}</Text>
       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
@@ -280,6 +281,7 @@ function Photo() {
 }
 
 const styles = StyleSheet.create({
+  rateNudge: { color: colors.raspberry, fontWeight: '700', marginTop: 2 },
   screen: { flex: 1, backgroundColor: colors.cream },
   center: { alignItems: 'center', justifyContent: 'center' },
   body: { padding: 16, paddingBottom: 32 },

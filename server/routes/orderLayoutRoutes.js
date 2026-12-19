@@ -15,8 +15,9 @@ const handle = (fn) => async (req, res) => {
 const managers = requireAdmin('owner', 'manager');
 
 const admin = express.Router();
+// With what auto-sort goes by, so the editor can show the order customers will see.
 admin.get('/order-layout', managers, handle(async (req, res) => {
-  res.json({ layout: await orderLayout.getLayout() });
+  res.json({ layout: await orderLayout.getLayout(), stats: await require('../lib/orderStats').getStats({ fresh: true }) });
 }));
 admin.put('/order-layout', managers, handle(async (req, res) => {
   res.json({ layout: await orderLayout.saveLayout(req.body || {}, actorName(req)) });
@@ -28,8 +29,7 @@ admin.delete('/order-layout', managers, handle(async (req, res) => {
 const publicRoutes = express.Router();
 publicRoutes.get('/menu/order-layout', handle(async (req, res) => {
   res.set('Cache-Control', 'no-cache');
-  const layout = await orderLayout.getLayout();
-  res.json({ layout: layout ? { filters: layout.filters, all: layout.all, known: layout.known } : null });
+  res.json({ layout: await orderLayout.liveLayout() });
 }));
 
 module.exports = { admin, publicRoutes };

@@ -8,6 +8,8 @@
 // Saved as one record:
 //   filters  [{ id, name, products: [key...], showFrom?: 'MM-DD', showUntil?: 'MM-DD' }]
 //   all      [key...]   the order of the "All" view
+//   allSort  { sort, window, pinned }  how All sorts itself (see orderSort.js);
+//            each filter has the same three fields
 //   known    [key...]   every product the editor knew about when it saved, so the
 //                       website can tell a brand-new product (placed by its own
 //                       defaults) from one staff took out of a filter on purpose.
@@ -15,6 +17,7 @@
 
 const crypto = require('crypto');
 const store = require('./store');
+const { SORTS, WINDOWS, arrange } = require('./orderSort');
 
 const layouts = store.collection('order_layout');
 const LAYOUT_ID = 'order-page';
@@ -54,6 +57,18 @@ function cleanDate(value, label) {
   return value;
 }
 
+// How a list sorts itself: manual, or auto with some products pinned.
+function cleanSort(value = {}, keys, label) {
+  const sort = value.sort === undefined || value.sort === '' ? 'manual' : value.sort;
+  if (!SORTS.includes(sort)) throw userError(`${label}: choose how to sort it.`);
+  if (sort === 'manual') return { sort };
+  const window = value.window === undefined || value.window === null || value.window === '' ? 0 : Number(value.window);
+  if (!WINDOWS.includes(window)) throw userError(`${label}: choose how far back to count orders.`);
+  const inList = new Set(keys);
+  const pinned = cleanKeys(value.pinned, `${label} pinned`).filter((key) => inList.has(key));
+  return { sort, ...(sort === 'mostOrdered' ? { window } : {}), pinned };
+}
+
 function cleanLayout(body = {}) {
   if (!Array.isArray(body.filters)) throw userError('Send the list of filters.');
   if (body.filters.length > MAX_FILTERS) throw userError(`Up to ${MAX_FILTERS} filters.`);
@@ -72,21 +87,26 @@ function cleanLayout(body = {}) {
     const showFrom = cleanDate(filter.showFrom, `"${name}" start date`);
     const showUntil = cleanDate(filter.showUntil, `"${name}" end date`);
     if (Boolean(showFrom) !== Boolean(showUntil)) throw userError(`"${name}" needs both a start and an end date, or neither.`);
+    const products = cleanKeys(filter.products, `"${name}"`);
     return {
       id,
       name,
-      products: cleanKeys(filter.products, `"${name}"`),
-      ...(showFrom ? { showFrom, showUntil } : {})
+      products,
+      ...(showFrom ? { showFrom, showUntil } : {}),
+      ...cleanSort(filter, products, `"${name}"`)
     };
   });
+  const all = cleanKeys(body.all, 'All');
   return {
     filters,
-    all: cleanKeys(body.all, 'All'),
+    all,
+    allSort: cleanSort(body.allSort, all, 'All'),
     known: cleanKeys(body.known, 'The product list')
   };
 }
 
-const publicLayout = (doc) => (doc ? { filters: doc.filters || [], all: doc.all || [], known: doc.known || [], updatedAt: doc.updatedAt || null } : null);
+const publicLayout = (doc) =>
+  doc ? { filters: doc.filters || [], all: doc.all || [], allSort: doc.allSort || { sort: 'manual' }, known: doc.known || [], updatedAt: doc.updatedAt || null } : null;
 
 async function getLayout() {
   return publicLayout(await layouts.get(LAYOUT_ID));
@@ -105,4 +125,29 @@ async function resetLayout() {
   return null;
 }
 
-module.exports = { getLayout, saveLayout, resetLayout, cleanLayout };
+// The layout as customers see it right now: today's products placed (new ones
+// where they belong) and auto-sorted filters in their current order. Both the
+// website and the app read this, so they show the same order.
+function sortLayout(saved, stats) {
+  const menu = require('./menu');
+  const products = menu.orderProducts();
+  const resolved = menu.resolveLayout(products, saved);
+  const nameOf = (key) => require('./ratings').labelOf(key);
+  const filters = resolved.filters.map((filter) => ({ ...filter, products: arrange(filter.products, filter, stats, nameOf) }));
+  const allSort = saved?.allSort || { sort: 'manual' };
+  return {
+    filters,
+    all: arrange(resolved.all, allSort, stats, nameOf),
+    known: [...new Set([...(saved?.known || []), ...products.map((product) => product.key)])]
+  };
+}
+
+async function liveLayout() {
+  const saved = await getLayout();
+  if (!saved) return null;
+  const sorts = [saved.allSort, ...saved.filters].some((entry) => entry?.sort && entry.sort !== 'manual');
+  const stats = sorts ? await require('./orderStats').getStats() : {};
+  return sortLayout(saved, stats);
+}
+
+module.exports = { getLayout, saveLayout, resetLayout, cleanLayout, sortLayout, liveLayout };

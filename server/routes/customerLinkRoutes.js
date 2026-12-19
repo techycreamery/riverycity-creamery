@@ -7,6 +7,7 @@ const google = require('../lib/googleSignIn');
 const communications = require('../lib/communications');
 const launch = require('../lib/launch');
 const orderEdits = require('../lib/orderEdits');
+const ratings = require('../lib/ratings');
 const store = require('../lib/communicationStore');
 const { phoneNumber } = require('../lib/communicationSecurity');
 const customerCredit = require('../lib/customerCredit');
@@ -149,8 +150,9 @@ const ownsOrder = (customer, order) =>
 const creditKey = (customer) => (customer.email ? auth.normalizeEmail(customer.email) : customer.verifiedPhone ? `phone:${customer.verifiedPhone}` : '');
 
 // An order as its owner sees it in their account, with what they need to change it.
-function accountOrder(order, base) {
+function accountOrder(order, base, stars = {}) {
   const view = publicOrder(order);
+  const rateable = ratings.canRate(order);
   return {
     ...view,
     id: String(order._id),
@@ -169,7 +171,10 @@ function accountOrder(order, base) {
     })),
     canEdit: orderEdits.customerCanEdit(order),
     payLink: view.amountDue > 0 && order.paymentToken && !view.cancelled ? `${base}/pay/${order.paymentToken}` : '',
-    refunded: Number(order.refundedAmount || 0)
+    refunded: Number(order.refundedAmount || 0),
+    // Once completed, each flavor or product in it can get 1 to 5 stars.
+    canRate: rateable,
+    ratings: rateable ? ratings.rateableProducts(order).map((product) => ({ ...product, stars: stars[product.key] || 0 })) : []
   };
 }
 
@@ -179,11 +184,12 @@ router.get('/account/me', handle(async (req, res) => {
     .filter((order) => ownsOrder(customer, order))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   // An account made from a texted link has no name yet: use the one on their latest order.
+  const stars = await ratings.forOrders(mine.filter(ratings.canRate).map((order) => order._id));
   const shown = customers.publicCustomer(customer);
   if (!shown.firstName && mine[0]?.customer?.firstName) Object.assign(shown, { firstName: mine[0].customer.firstName, lastName: mine[0].customer.lastName || '' });
   res.json({
     customer: shown,
-    orders: mine.map((order) => accountOrder(order, auth.siteBase(req))),
+    orders: mine.map((order) => accountOrder(order, auth.siteBase(req), stars[String(order._id)])),
     storeCredit: await accountCredit(customer),
     discountCodes: await accountCodes(customer)
   });
@@ -247,6 +253,14 @@ async function ownOrder(req) {
   if (!order || !ownsOrder(customer, order)) throw fail('Order not found.', 404);
   return { customer, order };
 }
+
+// ---- Rating a completed order ----
+router.post('/account/orders/:id/rating', handle(async (req, res) => {
+  const { customer, order } = await ownOrder(req);
+  await ratings.rate(order, String(req.body?.productKey || ''), req.body?.stars, customer._id ? String(customer._id) : '');
+  require('../lib/orderStats').forget();
+  res.json({ order: accountOrder(order, auth.siteBase(req), await ratings.forOrder(order._id)) });
+}));
 
 // ---- Changing an order from the account ----
 // Prices the changed order and says what it means for payment.

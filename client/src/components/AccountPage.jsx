@@ -58,6 +58,7 @@ function AccountPage({ openCart, cartCount = 0 }) {
   const [session] = useState(readCustomerSession);
   const [customer, setCustomer] = useState(session?.customer || null);
   const [orders, setOrders] = useState([]);
+  const [ratingError, setRatingError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [credit, setCredit] = useState(null);
   const [codes, setCodes] = useState([]);
@@ -123,6 +124,20 @@ function AccountPage({ openCart, cartCount = 0 }) {
       setPhotoState({ busy: false, error: '' });
     } catch (error) {
       setPhotoState({ busy: false, error: error.message });
+    }
+  };
+
+  // Stars for one flavor or product of a completed order; the same star again clears it.
+  const rateProduct = async (order, product, stars) => {
+    const value = product.stars === stars ? 0 : stars;
+    const show = (next) => setOrders((list) => list.map((entry) => (entry.id === order.id ? { ...entry, ratings: entry.ratings.map((item) => (item.key === product.key ? { ...item, stars: next } : item)) } : entry)));
+    show(value);
+    setRatingError('');
+    try {
+      await accountRequest(`/orders/${order.id}/rating`, { method: 'POST', token: session.token, body: { productKey: product.key, stars: value } });
+    } catch (error) {
+      show(product.stars);
+      setRatingError(error.message);
     }
   };
 
@@ -234,6 +249,7 @@ function AccountPage({ openCart, cartCount = 0 }) {
             <section className="account-card">
               <h2>Your Orders</h2>
               {loadError ? <p className="account-error">{loadError}</p> : null}
+              {ratingError ? <p className="account-error" role="alert">{ratingError}</p> : null}
               {orders.length ? (
                 orders.map((order) => (
                   <article className="account-list-item account-order" key={order.id}>
@@ -248,6 +264,30 @@ function AccountPage({ openCart, cartCount = 0 }) {
                       {order.refunded > 0 ? ` · ${currency(order.refunded)} refunded` : ''}
                     </span>
                     {order.amountDue > 0 && !order.cancelled ? <span className="account-order-note">We'll start making it once it's paid.</span> : null}
+                    {order.canRate && order.ratings?.length ? (
+                      <div className="account-ratings">
+                        <span className="account-ratings-title">How was it?</span>
+                        {order.ratings.map((product) => (
+                          <div className="account-rating" key={product.key}>
+                            <span>{product.label}</span>
+                            <span className="account-stars" role="group" aria-label={`Rate ${product.label}`}>
+                              {[1, 2, 3, 4, 5].map((stars) => (
+                                <button
+                                  type="button"
+                                  key={stars}
+                                  className={stars <= product.stars ? 'is-on' : ''}
+                                  onClick={() => rateProduct(order, product, stars)}
+                                  aria-pressed={stars === product.stars}
+                                  aria-label={`${stars} star${stars === 1 ? '' : 's'}`}
+                                >
+                                  ★
+                                </button>
+                              ))}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
                     <div className="account-order-actions">
                       {order.payLink ? (
                         <a className="button button-primary" href={order.payLink}>

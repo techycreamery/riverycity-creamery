@@ -6531,6 +6531,15 @@ body.size-sheet-open .order-support-launcher {
 .checkout-section .sms-disclosure + .account-helper { margin-top: 0; font-size: .88rem; color: rgba(29, 45, 57, 0.78); }
 
 /* ---- Changing a placed order (account, cart, review) ---- */
+/* Rating a completed order: a row of stars per flavor */
+.account-ratings { display: grid; gap: 6px; margin-top: 6px; max-width: 420px; padding: 10px 12px; border-radius: 14px; background: #fff7fa; }
+.account-ratings-title { font-weight: 700; color: #073a50; }
+.account-rating { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.account-stars { display: inline-flex; gap: 2px; }
+.account-stars button { border: 0; background: none; padding: 2px; font-size: 1.35rem; line-height: 1; color: #d7dfe3; cursor: pointer; }
+.account-stars button.is-on { color: #f0a92e; }
+.account-stars button:hover { transform: scale(1.12); }
+.account-stars button:focus-visible { outline: 2px solid #073a50; outline-offset: 1px; border-radius: 4px; }
 .account-order-actions {
   display: flex;
   flex-wrap: wrap;
@@ -7023,6 +7032,13 @@ body.size-sheet-open .cart-total-bar {
   cursor: grab;
 }
 .order-page-layout-row.is-dragging { opacity: 0.5; border-style: dashed; }
+.order-page-layout-row.is-sorted { cursor: default; background: #fbfdfe; }
+.order-page-layout-row.is-pinned { border-color: rgba(212, 84, 126, 0.45); background: #fff7fa; }
+.order-page-layout-pin { filter: grayscale(1); opacity: 0.45; }
+.order-page-layout-pin.is-on { filter: none; opacity: 1; background: #ffe3ec !important; }
+.order-page-layout-sort { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 4px 0 10px; }
+.order-page-layout-sort label { display: grid; gap: 4px; font-weight: 600; color: #073a50; font-size: 0.9rem; }
+.order-page-layout-sort small { flex: 1 1 260px; }
 .order-page-layout-grip { color: #9fb1ba; letter-spacing: -2px; }
 .order-page-layout-position { color: #5b7480; font-variant-numeric: tabular-nums; font-size: 0.85rem; text-align: right; }
 .order-page-layout-title { display: grid; color: #073a50; font-weight: 600; }

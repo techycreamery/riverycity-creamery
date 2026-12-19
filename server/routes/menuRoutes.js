@@ -20,7 +20,7 @@ router.get('/sizes', (req, res) => {
 // builder choices with prices, and today's quick filters (lib/menu.js).
 router.get('/catalog', async (req, res) => {
   try {
-    const layout = await require('../lib/orderLayout').getLayout();
+    const layout = await require('../lib/orderLayout').liveLayout();
     res.set('Cache-Control', 'no-cache');
     res.json(require('../lib/menu').catalog(layout));
   } catch (error) {

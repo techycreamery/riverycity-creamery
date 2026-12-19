@@ -9,6 +9,7 @@ import { colors, fonts, radius, shadow } from '../lib/theme';
 import { currency } from '../lib/format';
 import { progress, whenText } from '../lib/orders';
 import { Button, CloseButton, Message } from '../components/ui';
+import RateOrder from '../components/RateOrder';
 
 // One of the customer's orders: where it's at, what's in it, and paying or
 // changing it.
@@ -102,6 +103,8 @@ export default function OrderDetailScreen({ navigation, route }) {
           </View>
           {order.notes ? <Text style={styles.notes}>Notes: {order.notes}</Text> : null}
         </View>
+
+        <RateOrder order={order} />
 
         {!order.canEdit && !order.cancelled && order.status !== 'Completed' ? (
           <Text style={styles.help}>We've started on this order, so it can't be changed in the app. Call the creamery if something's wrong.</Text>

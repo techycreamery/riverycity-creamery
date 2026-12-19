@@ -61,7 +61,10 @@ test('managers save, the website reads, and reset goes back to built-in', async 
 
     const site = (await call('/menu/order-layout')).body.layout;
     assert.deepEqual(site.filters.map((filter) => filter.name), ['Cakes']);
-    assert.deepEqual(site.all, ['ice-cream-cake']);
+    // The feed comes filled in: saved order first, then today's other products.
+    assert.equal(site.all[0], 'ice-cream-cake');
+    assert.ok(site.all.includes('take-home:Chocolate'));
+    assert.ok(site.known.includes('take-home:Chocolate'));
     assert.equal(site.updatedBy, undefined);
 
     const refused = await call('/admin/order-layout', { method: 'PUT', body: { filters: [{ name: 'All' }] }, token: 'manager' });
