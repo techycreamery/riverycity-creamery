@@ -221,7 +221,8 @@ function cleanItem(input, existingItems = [], selfId = '') {
     return item;
   }
 
-  item.price = input.price === '' || input.price == null ? null : round(Math.max(0, Number(input.price) || 0), 2);
+  // Only products for sale have a price; recipes are costed, not sold.
+  item.price = type === 'product' || input.price === '' || input.price == null ? null : round(Math.max(0, Number(input.price) || 0), 2);
   if (type === 'product') {
     // The website flavor names this recipe is sold as (besides its own name).
     item.siteFlavors = flavorLinks.cleanSiteFlavors(input.siteFlavors);

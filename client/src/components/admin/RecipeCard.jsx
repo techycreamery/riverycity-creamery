@@ -127,8 +127,6 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
         type: 'product',
         name: form.name,
         category: form.category || '',
-        price: form.price ?? '',
-        priceUnit: form.priceUnit || draft.yieldUnit,
         media: form.media || [],
         onHand: form.onHand ?? '',
         siteFlavors: form.siteFlavors ?? [],

@@ -15,7 +15,6 @@ const money = (value, digits = 2) =>
   value == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 // Small per-unit costs (a teaspoon of vanilla) need more than 2 decimals.
 const unitMoney = (value) => (value == null ? '—' : money(value, value > 0 && value < 1 ? 4 : 2));
-const percent = (value) => (value == null ? '' : `${Math.round(value * 100)}%`);
 
 const blankConversion = { convAmount: '', convUnit: 'g', convEquals: '', convEqualsUnit: 'ml' };
 const blankIngredient = { type: 'ingredient', name: '', category: '', brand: '', supplier: '', cost: '', quantity: '1', unit: 'gallon', notes: '', media: [], supplierId: '', onHand: '', ...blankConversion };
@@ -38,7 +37,7 @@ const recipeForSave = (recipe) => ({
   yieldQuantity: amountForSave(recipe.yieldQuantity),
   components: (recipe.components || []).map((line) => ({ ...line, quantity: amountForSave(line.quantity) }))
 });
-const blankProduct = { type: 'product', name: '', category: '', siteFlavors: '', versions: [{ id: '', label: 'Version 1', stage: 'published' }], vi: 0, yieldQuantity: '1', yieldUnit: 'each', price: '', priceUnit: '', components: [], equipment: [], notes: '', media: [], steps: [], onHand: '' };
+const blankProduct = { type: 'product', name: '', category: '', siteFlavors: '', versions: [{ id: '', label: 'Version 1', stage: 'published' }], vi: 0, yieldQuantity: '1', yieldUnit: 'each', components: [], equipment: [], notes: '', media: [], steps: [], onHand: '' };
 const blankEquipment = { type: 'equipment', name: '', category: '', location: '', model: '', supplierId: '', supplier: '', notes: '', media: [], steps: [] };
 const TYPE_LABEL = { ingredient: 'Ingredient', product: 'Recipe', equipment: 'Equipment' };
 
@@ -191,8 +190,6 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
             type: 'product',
             name: item.name,
             category: item.category || '',
-            price: item.price == null ? '' : String(item.price),
-            priceUnit: item.priceUnit || item.yieldUnit,
             media: item.media || [],
             onHand: item.onHand == null ? '' : String(item.onHand),
             siteFlavors: (item.siteFlavors || []).join(', '),
@@ -229,7 +226,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
 
   // Live cost while editing a product's recipe (only recipe fields trigger it).
   const recipeKey = form && form.type === 'product'
-    ? JSON.stringify([form.name, form.yieldQuantity, form.yieldUnit, form.price, form.priceUnit, form.components])
+    ? JSON.stringify([form.name, form.yieldQuantity, form.yieldUnit, form.components])
     : '';
   // Live cost while editing a product's recipe.
   useEffect(() => {
@@ -314,7 +311,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
     try {
       const body =
         form.type === 'product'
-          ? { ...recipeForSave(form), versions: syncVersions(form).map(recipeForSave), priceUnit: form.priceUnit || form.yieldUnit }
+          ? { ...recipeForSave(form), versions: syncVersions(form).map(recipeForSave) }
           : form.type === 'ingredient'
             ? {
                 ...form,
@@ -602,12 +599,6 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                     {unitMoney(item.unitCost)} / {item.type === 'ingredient' ? item.unit : item.yieldUnit}
                   </span>
                 )}
-                {item.type === 'product' && item.price != null ? (
-                  <span>
-                    Sells {money(item.price)} / {item.priceUnit}
-                    {item.margin != null ? ` · ${percent(item.margin)} margin` : ''}
-                  </span>
-                ) : null}
               </span>
             </button>
           ))}
@@ -821,7 +812,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                   </label>
                   <label>
                     Unit
-                    <UnitSelect units={units} dimensions={dimensions} value={form.yieldUnit} onChange={(value) => setForm((current) => ({ ...current, yieldUnit: value, priceUnit: unitById[current.priceUnit]?.dimension === unitById[value]?.dimension ? current.priceUnit : value }))} ariaLabel="Makes unit" />
+                    <UnitSelect units={units} dimensions={dimensions} value={form.yieldUnit} onChange={(value) => set('yieldUnit', value)} ariaLabel="Makes unit" />
                   </label>
                 </div>
 
@@ -930,21 +921,6 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                   )}
                 </div>
 
-                <div className="admin-field-row">
-                  <label>
-                    Sells for (optional)
-                    <input type="number" min="0" step="0.01" value={form.price} onChange={(event) => set('price', event.target.value)} disabled={!canEdit} placeholder="7.95" />
-                  </label>
-                  <label>
-                    Per
-                    <UnitSelect units={units} dimensions={dimensions} value={form.priceUnit || form.yieldUnit} onChange={(value) => set('priceUnit', value)} dimension={unitById[form.yieldUnit]?.dimension} ariaLabel="Price unit" />
-                  </label>
-                </div>
-                {preview && preview.priceUnitCost != null && Number(form.price) > 0 ? (
-                  <p className="admin-muted">
-                    Costs {unitMoney(preview.priceUnitCost)} per {form.priceUnit || form.yieldUnit} to make · profit {money(Number(form.price) - preview.priceUnitCost)} ({percent((Number(form.price) - preview.priceUnitCost) / Number(form.price))} margin)
-                  </p>
-                ) : null}
               </>
             )}
 
