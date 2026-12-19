@@ -883,11 +883,6 @@ body {
     opacity: 0;
   }
 
-  /* Hover: the photo fills the tile behind the size choices. */
-  .flavor-showcase-grid .take-home-image-frame:has(.flavor-showcase-image-phone) .flavor-showcase-image-hover {
-    object-fit: cover;
-  }
-
   /* Add / Build: a navy pill, centred at the bottom of the tile. */
   .flavor-showcase-grid .flavor-image-add-hint,
   .flavor-showcase-grid .flavor-image-add-button {
@@ -1176,4 +1171,80 @@ body {
 
 .size-sheet-tub {
   border-radius: 12px;
+}
+
+/* Cards with only one picture keep it on hover: nothing to swap to. */
+@media (min-width: 721px) {
+  .flavor-showcase-grid .flavor-showcase-card:hover .take-home-image-frame:not(:has(.flavor-showcase-image-hover)) .flavor-showcase-image-phone,
+  .flavor-showcase-grid .flavor-showcase-card:focus-within .take-home-image-frame:not(:has(.flavor-showcase-image-hover)) .flavor-showcase-image-phone {
+    opacity: 1;
+  }
+}
+
+/* Vegan / gluten-free: chosen in the size list on every screen, so the cards
+   show the little "Vegan available" tags instead of checkboxes. */
+.flavor-showcase-copy .gluten-free-toggle {
+  display: none;
+}
+
+.flavor-option-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.flavor-option-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e5f2e7;
+  color: #2f6b3a;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* Desktop hover: the whole container fits in the tile, above the + Add pill. */
+@media (min-width: 721px) {
+  .flavor-showcase-grid .take-home-image-frame .flavor-showcase-image-hover {
+    object-fit: contain;
+    object-position: center;
+    padding: 8% 10% 22%;
+    box-sizing: border-box;
+    filter: drop-shadow(0 12px 14px rgba(12, 41, 64, 0.2));
+  }
+}
+
+/* "Find an order": the round pail button on every screen. The words stay for
+   screen readers (and show as a tooltip). */
+.order-support-launcher {
+  width: 54px;
+  height: 54px;
+  padding: 3px;
+  gap: 0;
+  justify-content: center;
+}
+
+.order-support-launcher span {
+  width: 44px;
+  height: 44px;
+}
+
+.order-support-launcher strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 720px) {
+  .order-support-launcher {
+    width: 52px;
+    height: 52px;
+    padding: 2px;
+  }
 }

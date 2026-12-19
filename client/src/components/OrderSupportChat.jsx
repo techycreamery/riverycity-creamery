@@ -174,6 +174,7 @@ function OrderSupportChat({ hidden = false }) {
         className="order-support-launcher"
         onClick={() => setOpen((current) => !current)}
         aria-label={open ? 'Hide order support' : 'Open order support'}
+        title="Find an order"
       >
         <span>
           <img src={pailLogo} alt="" aria-hidden="true" />
