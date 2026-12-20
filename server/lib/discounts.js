@@ -282,7 +282,7 @@ async function updateCode(code, input) {
     const optional = ['startsAt', 'endsAt', 'maxUses', 'minSubtotal'];
     const unset = Object.fromEntries(optional.filter((field) => clean[field] === undefined).map((field) => [field, 1]));
     const set = Object.fromEntries(Object.entries(clean).filter(([, value]) => value !== undefined));
-    return DiscountCode.findOneAndUpdate({ code: existing.code }, { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) }, { new: true }).lean();
+    return DiscountCode.findOneAndUpdate({ code: existing.code }, { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) }, { returnDocument: 'after' }).lean();
   }
   const saved = { ...existing, ...clean, updatedAt: new Date() };
   memoryCodes.set(existing.code, saved);

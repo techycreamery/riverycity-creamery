@@ -146,11 +146,10 @@ const orderSchema = new mongoose.Schema({
 orderSchema.index({ 'customer.email': 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: 1 });
 
-orderSchema.pre('save', function setReference(next) {
+orderSchema.pre('save', function setReference() {
   if (!this.reference) {
     this.reference = String(this._id).slice(-6).toUpperCase();
   }
-  next();
 });
 
 module.exports = mongoose.model('Order', orderSchema);

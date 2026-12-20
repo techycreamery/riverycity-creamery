@@ -43,7 +43,7 @@ async function findOne(field, value) {
 }
 
 async function update(id, changes) {
-  if (useMongo()) return Order.findByIdAndUpdate(id, { $set: { ...changes, updatedAt: new Date() } }, { new: true }).lean();
+  if (useMongo()) return Order.findByIdAndUpdate(id, { $set: { ...changes, updatedAt: new Date() } }, { returnDocument: 'after' }).lean();
   return plain(inMemoryOrders.updateOrder(id, changes));
 }
 

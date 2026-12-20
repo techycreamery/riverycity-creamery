@@ -20,7 +20,7 @@ const mongo = {
     create: doc => Preference.create(doc),
     record: (email, changes, source) => Preference.findOneAndUpdate({ email }, {
       $set: changes, $push: { history: { at: new Date(), source, version: VERSION, changes } }
-    }, { new: true }),
+    }, { returnDocument: 'after' }),
     updateByPhone: (phone, changes, source) => Preference.updateMany({ phone }, {
       $set: changes, $push: { history: { at: new Date(), source, version: VERSION, changes } }
     }),
@@ -35,11 +35,11 @@ const mongo = {
   },
   messages: {
     async queue(data) {
-      try { return await Message.findOneAndUpdate({ key: data.key }, { $setOnInsert: data }, { upsert: true, new: true }); }
+      try { return await Message.findOneAndUpdate({ key: data.key }, { $setOnInsert: data }, { upsert: true, returnDocument: 'after' }); }
       catch (error) { if (error.code !== 11000) throw error; return Message.findOne({ key: data.key }); }
     },
     // Atomic claim prevents duplicate sends across processes.
-    claimDue: now => Message.findOneAndUpdate(due(now), { $set: { status: 'sending' } }, { new: true, sort: { createdAt: 1 } }),
+    claimDue: now => Message.findOneAndUpdate(due(now), { $set: { status: 'sending' } }, { returnDocument: 'after', sort: { createdAt: 1 } }),
     update: (id, set) => Message.updateOne({ _id: id }, { $set: set }),
     list: (filter = {}, limit = 100) => Message.find(filter).sort({ createdAt: -1 }).limit(limit).lean()
   },

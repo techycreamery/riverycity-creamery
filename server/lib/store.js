@@ -110,7 +110,7 @@ function collection(name) {
     async update(id, changes) {
       const patch = { ...changes, updatedAt: new Date().toISOString() };
       delete patch._id;
-      if (mongoReady()) return model(name).findByIdAndUpdate(String(id), { $set: patch }, { new: true }).lean();
+      if (mongoReady()) return model(name).findByIdAndUpdate(String(id), { $set: patch }, { returnDocument: 'after' }).lean();
       const doc = load(name).find((entry) => entry._id === String(id));
       if (!doc) return null;
       Object.assign(doc, clone(patch));

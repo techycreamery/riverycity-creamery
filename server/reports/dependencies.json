@@ -1,10 +1,10 @@
 {
-  "checkedAt": "2026-12-20T08:43:46.941Z",
+  "checkedAt": "2026-12-20T14:22:55.136Z",
   "checkedWith": {
     "node": "v25.8.1",
     "npm": "11.11.1"
   },
-  "updated": true,
+  "updated": false,
   "apps": [
     {
       "id": "client",
@@ -102,32 +102,11 @@
       "dir": "server",
       "expo": false,
       "installed": true,
-      "applied": [
-        {
-          "name": "dotenv",
-          "from": "17.3.1",
-          "to": "17.4.2"
-        },
-        {
-          "name": "express",
-          "from": "4.22.1",
-          "to": "4.22.3"
-        },
-        {
-          "name": "mongoose",
-          "from": "6.13.14",
-          "to": "6.13.15"
-        },
-        {
-          "name": "stripe",
-          "from": "22.3.0",
-          "to": "22.6.2"
-        }
-      ],
+      "applied": [],
       "packages": [
         {
           "name": "dotenv",
-          "range": "^17.2.3",
+          "range": "^17.4.2",
           "dev": false,
           "current": "17.4.2",
           "wanted": "17.4.2",
@@ -136,7 +115,7 @@
         },
         {
           "name": "express",
-          "range": "^4.18.1",
+          "range": "^4.22.3",
           "dev": false,
           "current": "4.22.3",
           "wanted": "4.22.3",
@@ -153,17 +132,8 @@
           "update": "major"
         },
         {
-          "name": "mongoose",
-          "range": "^6.5.2",
-          "dev": false,
-          "current": "6.13.15",
-          "wanted": "6.13.15",
-          "latest": "9.13.6",
-          "update": "major"
-        },
-        {
           "name": "stripe",
-          "range": "^22.3.0",
+          "range": "^22.6.2",
           "dev": false,
           "current": "22.6.2",
           "wanted": "22.6.2",
@@ -172,11 +142,20 @@
         },
         {
           "name": "cors",
-          "range": "^2.8.5",
+          "range": "^2.8.6",
           "dev": false,
           "current": "2.8.6",
           "wanted": "2.8.6",
           "latest": "2.8.6",
+          "update": "current"
+        },
+        {
+          "name": "mongoose",
+          "range": "^9.13.6",
+          "dev": false,
+          "current": "9.13.6",
+          "wanted": "9.13.6",
+          "latest": "9.13.6",
           "update": "current"
         }
       ],
@@ -185,24 +164,10 @@
         "low": 0,
         "moderate": 2,
         "high": 0,
-        "critical": 2,
-        "total": 4
+        "critical": 0,
+        "total": 2
       },
       "advisories": [
-        {
-          "name": "mongodb",
-          "severity": "critical",
-          "direct": false,
-          "title": "MongoDB Node.js driver SRV validation can redirect database traffic outside the expected domain",
-          "fix": "mongoose 9.13.6 (major upgrade)"
-        },
-        {
-          "name": "mongoose",
-          "severity": "critical",
-          "direct": true,
-          "title": "Through mongodb",
-          "fix": "mongoose 9.13.6 (major upgrade)"
-        },
         {
           "name": "gaxios",
           "severity": "moderate",
@@ -218,7 +183,9 @@
           "fix": "npm audit fix"
         }
       ],
-      "engines": null
+      "engines": {
+        "node": ">=20.19.0"
+      }
     },
     {
       "id": "mobile",
@@ -1149,6 +1116,13 @@
     }
   ],
   "history": [
+    {
+      "checkedAt": "2026-12-20T14:22:55.391Z",
+      "updated": false,
+      "applied": 3,
+      "vulnerabilities": 84,
+      "outdated": 40
+    },
     {
       "checkedAt": "2026-12-20T08:43:47.240Z",
       "updated": true,
