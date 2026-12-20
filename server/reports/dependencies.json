@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-20T14:47:34.235Z",
+  "checkedAt": "2026-12-20T15:00:17.506Z",
   "checkedWith": {
     "node": "v25.8.1",
     "npm": "11.11.1"
@@ -12,27 +12,11 @@
       "dir": "client",
       "expo": false,
       "installed": true,
-      "applied": [
-        {
-          "name": "@stripe/react-stripe-js",
-          "from": "6.6.0",
-          "to": "6.12.0"
-        },
-        {
-          "name": "@stripe/stripe-js",
-          "from": "9.8.0",
-          "to": "9.17.0"
-        },
-        {
-          "name": "vite",
-          "from": "7.3.1",
-          "to": "7.3.8"
-        }
-      ],
+      "applied": [],
       "packages": [
         {
           "name": "@stripe/react-stripe-js",
-          "range": "^6.6.0",
+          "range": "^6.12.0",
           "dev": false,
           "current": "6.12.0",
           "wanted": "6.12.0",
@@ -41,7 +25,7 @@
         },
         {
           "name": "@stripe/stripe-js",
-          "range": "^9.8.0",
+          "range": "^9.17.0",
           "dev": false,
           "current": "9.17.0",
           "wanted": "9.17.0",
@@ -50,39 +34,39 @@
         },
         {
           "name": "@vitejs/plugin-react",
-          "range": "^5.0.0",
+          "range": "^6.3.1",
           "dev": true,
-          "current": "5.2.0",
-          "wanted": "5.2.0",
+          "current": "6.3.1",
+          "wanted": "6.3.1",
           "latest": "6.3.1",
-          "update": "major"
+          "update": "current"
         },
         {
           "name": "react",
-          "range": "^18.2.0",
+          "range": "^19.3.1",
           "dev": false,
-          "current": "18.3.1",
-          "wanted": "18.3.1",
+          "current": "19.3.1",
+          "wanted": "19.3.1",
           "latest": "19.3.1",
-          "update": "major"
+          "update": "current"
         },
         {
           "name": "react-dom",
-          "range": "^18.2.0",
+          "range": "^19.3.1",
           "dev": false,
-          "current": "18.3.1",
-          "wanted": "18.3.1",
+          "current": "19.3.1",
+          "wanted": "19.3.1",
           "latest": "19.3.1",
-          "update": "major"
+          "update": "current"
         },
         {
           "name": "vite",
-          "range": "^7.1.7",
+          "range": "^8.4.4",
           "dev": true,
-          "current": "7.3.8",
-          "wanted": "7.3.8",
+          "current": "8.4.4",
+          "wanted": "8.4.4",
           "latest": "8.4.4",
-          "update": "major"
+          "update": "current"
         }
       ],
       "vulnerabilities": {
@@ -105,48 +89,39 @@
       "applied": [],
       "packages": [
         {
-          "name": "dotenv",
-          "range": "^17.4.2",
-          "dev": false,
-          "current": "17.4.2",
-          "wanted": "17.4.2",
-          "latest": "18.0.10",
-          "update": "major"
-        },
-        {
-          "name": "express",
-          "range": "^4.22.3",
-          "dev": false,
-          "current": "4.22.3",
-          "wanted": "4.22.3",
-          "latest": "5.3.0",
-          "update": "major"
-        },
-        {
-          "name": "google-auth-library",
-          "range": "^9.15.1",
-          "dev": false,
-          "current": "9.15.1",
-          "wanted": "9.15.1",
-          "latest": "11.4.1",
-          "update": "major"
-        },
-        {
-          "name": "stripe",
-          "range": "^22.6.2",
-          "dev": false,
-          "current": "22.6.2",
-          "wanted": "22.6.2",
-          "latest": "23.4.0",
-          "update": "major"
-        },
-        {
           "name": "cors",
           "range": "^2.8.6",
           "dev": false,
           "current": "2.8.6",
           "wanted": "2.8.6",
           "latest": "2.8.6",
+          "update": "current"
+        },
+        {
+          "name": "dotenv",
+          "range": "^18.0.10",
+          "dev": false,
+          "current": "18.0.10",
+          "wanted": "18.0.10",
+          "latest": "18.0.10",
+          "update": "current"
+        },
+        {
+          "name": "express",
+          "range": "^5.3.0",
+          "dev": false,
+          "current": "5.3.0",
+          "wanted": "5.3.0",
+          "latest": "5.3.0",
+          "update": "current"
+        },
+        {
+          "name": "google-auth-library",
+          "range": "^11.4.1",
+          "dev": false,
+          "current": "11.4.1",
+          "wanted": "11.4.1",
+          "latest": "11.4.1",
           "update": "current"
         },
         {
@@ -157,34 +132,28 @@
           "wanted": "9.13.6",
           "latest": "9.13.6",
           "update": "current"
+        },
+        {
+          "name": "stripe",
+          "range": "^23.4.0",
+          "dev": false,
+          "current": "23.4.0",
+          "wanted": "23.4.0",
+          "latest": "23.4.0",
+          "update": "current"
         }
       ],
       "vulnerabilities": {
         "info": 0,
         "low": 0,
-        "moderate": 2,
+        "moderate": 0,
         "high": 0,
         "critical": 0,
-        "total": 2
+        "total": 0
       },
-      "advisories": [
-        {
-          "name": "gaxios",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through uuid",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "uuid",
-          "severity": "moderate",
-          "direct": false,
-          "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
-          "fix": "npm audit fix"
-        }
-      ],
+      "advisories": [],
       "engines": {
-        "node": ">=20.19.0"
+        "node": ">=22"
       }
     },
     {
@@ -582,17 +551,106 @@
       "name": "Tablet",
       "dir": "tablet",
       "expo": true,
-      "installed": false,
+      "installed": true,
       "applied": [],
-      "packages": [],
+      "packages": [
+        {
+          "name": "react",
+          "range": "19.3.0",
+          "dev": false,
+          "current": "19.3.0",
+          "wanted": "19.3.0",
+          "latest": "19.3.1",
+          "update": "patch"
+        },
+        {
+          "name": "@react-native-async-storage/async-storage",
+          "range": "^3.2.1",
+          "dev": false,
+          "current": "3.2.1",
+          "wanted": "3.2.1",
+          "latest": "3.2.1",
+          "update": "current"
+        },
+        {
+          "name": "expo",
+          "range": "^58.0.0",
+          "dev": false,
+          "current": "58.1.4",
+          "wanted": "58.1.4",
+          "latest": "58.1.4",
+          "update": "current"
+        },
+        {
+          "name": "expo-status-bar",
+          "range": "~58.0.6",
+          "dev": false,
+          "current": "58.0.6",
+          "wanted": "58.0.6",
+          "latest": "58.0.6",
+          "update": "current"
+        },
+        {
+          "name": "react-native",
+          "range": "0.88.2",
+          "dev": false,
+          "current": "0.88.2",
+          "wanted": "0.88.2",
+          "latest": "0.88.2",
+          "update": "current"
+        },
+        {
+          "name": "react-native-safe-area-context",
+          "range": "~5.11.1",
+          "dev": false,
+          "current": "5.11.1",
+          "wanted": "5.11.1",
+          "latest": "5.11.1",
+          "update": "current"
+        }
+      ],
       "vulnerabilities": {
-        "total": 0
+        "info": 0,
+        "low": 0,
+        "moderate": 3,
+        "high": 0,
+        "critical": 0,
+        "total": 3
       },
-      "advisories": [],
-      "note": "Libraries are not installed on the checking computer (npm install), so versions could not be compared."
+      "advisories": [
+        {
+          "name": "@expo/fingerprint",
+          "severity": "moderate",
+          "direct": false,
+          "title": "Through minimatch",
+          "fix": "No fix yet (npm only suggests going back to an older version)"
+        },
+        {
+          "name": "expo",
+          "severity": "moderate",
+          "direct": true,
+          "title": "Through @expo/fingerprint",
+          "fix": "No fix yet (npm only suggests going back to an older version)"
+        },
+        {
+          "name": "minimatch",
+          "severity": "moderate",
+          "direct": false,
+          "title": "minimatch has potential denial of service via globparts amplification",
+          "fix": "No fix yet (npm only suggests going back to an older version)"
+        }
+      ],
+      "engines": null
     }
   ],
   "history": [
+    {
+      "checkedAt": "2026-12-20T15:00:17.766Z",
+      "updated": false,
+      "applied": 0,
+      "vulnerabilities": 9,
+      "outdated": 8
+    },
     {
       "checkedAt": "2026-12-20T14:47:34.456Z",
       "updated": false,
