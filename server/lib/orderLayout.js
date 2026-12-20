@@ -7,9 +7,11 @@
 //
 // Saved as one record:
 //   filters  [{ id, name, products: [key...], showFrom?: 'MM-DD', showUntil?: 'MM-DD' }]
+//            in the order customers see the filters
 //   all      [key...]   the order of the "All" view
-//   allSort  { sort, window, pinned }  how All sorts itself (see orderSort.js);
-//            each filter has the same three fields
+//   allSort  { sort, window, pinned }  how All sorts itself (see orderSort.js)
+//            Each filter has the same fields; its sort can also be 'all', the
+//            default: its products show in All's order.
 //   known    [key...]   every product the editor knew about when it saved, so the
 //                       website can tell a brand-new product (placed by its own
 //                       defaults) from one staff took out of a filter on purpose.
@@ -57,9 +59,12 @@ function cleanDate(value, label) {
   return value;
 }
 
-// How a list sorts itself: manual, or auto with some products pinned.
-function cleanSort(value = {}, keys, label) {
-  const sort = value.sort === undefined || value.sort === '' ? 'manual' : value.sort;
+// How a list sorts itself: manual, or auto with some products pinned. A filter
+// can also follow All's order ('all'), which is its default.
+const FOLLOW_ALL = 'all';
+function cleanSort(value = {}, keys, label, { isFilter = false } = {}) {
+  const sort = value.sort === undefined || value.sort === '' ? (isFilter ? FOLLOW_ALL : 'manual') : value.sort;
+  if (isFilter && sort === FOLLOW_ALL) return { sort };
   if (!SORTS.includes(sort)) throw userError(`${label}: choose how to sort it.`);
   if (sort === 'manual') return { sort };
   const window = value.window === undefined || value.window === null || value.window === '' ? 0 : Number(value.window);
@@ -93,7 +98,7 @@ function cleanLayout(body = {}) {
       name,
       products,
       ...(showFrom ? { showFrom, showUntil } : {}),
-      ...cleanSort(filter, products, `"${name}"`)
+      ...cleanSort(filter, products, `"${name}"`, { isFilter: true })
     };
   });
   const all = cleanKeys(body.all, 'All');
@@ -126,18 +131,24 @@ async function resetLayout() {
 }
 
 // The layout as customers see it right now: today's products placed (new ones
-// where they belong) and auto-sorted filters in their current order. Both the
+// where they belong) and each list in its current order: All first, then each
+// filter, in All's order unless it has a sort of its own. Both the
 // website and the app read this, so they show the same order.
 function sortLayout(saved, stats) {
   const menu = require('./menu');
   const products = menu.orderProducts();
   const resolved = menu.resolveLayout(products, saved);
   const nameOf = (key) => require('./ratings').labelOf(key);
-  const filters = resolved.filters.map((filter) => ({ ...filter, products: arrange(filter.products, filter, stats, nameOf) }));
   const allSort = saved?.allSort || { sort: 'manual' };
+  const all = arrange(resolved.all, allSort, stats, nameOf);
+  const filters = resolved.filters.map((filter) => {
+    if ((filter.sort || FOLLOW_ALL) !== FOLLOW_ALL) return { ...filter, products: arrange(filter.products, filter, stats, nameOf) };
+    const members = new Set(filter.products);
+    return { ...filter, products: all.filter((key) => members.has(key)) };
+  });
   return {
     filters,
-    all: arrange(resolved.all, allSort, stats, nameOf),
+    all,
     known: [...new Set([...(saved?.known || []), ...products.map((product) => product.key)])]
   };
 }
@@ -145,7 +156,7 @@ function sortLayout(saved, stats) {
 async function liveLayout() {
   const saved = await getLayout();
   if (!saved) return null;
-  const sorts = [saved.allSort, ...saved.filters].some((entry) => entry?.sort && entry.sort !== 'manual');
+  const sorts = [saved.allSort, ...saved.filters].some((entry) => entry?.sort && entry.sort !== 'manual' && entry.sort !== FOLLOW_ALL);
   const stats = sorts ? await require('./orderStats').getStats() : {};
   return sortLayout(saved, stats);
 }

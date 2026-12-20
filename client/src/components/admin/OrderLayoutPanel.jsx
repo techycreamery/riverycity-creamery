@@ -7,9 +7,11 @@ import { MIN_RATINGS, SORT_CHOICES, WINDOW_CHOICES, arrange } from './orderSort'
 
 // Back office > Order Page: the order page's quick filters (add, rename, remove,
 // put in order, show only between two dates) and the order products appear in,
-// in All and in each filter.
+// in All and in each filter. A filter shows its products in All's order
+// ("Same as All", the default) unless it's given a sort of its own.
 
 const ALL = 'all';
+const FOLLOW_ALL = 'all'; // a filter's sort: show its products in All's order
 const MONTH_DAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 const productByKey = new Map(showcaseProducts.map((product) => [product.productKey, product]));
@@ -45,6 +47,7 @@ function OrderLayoutPanel({ request }) {
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [dragIndex, setDragIndex] = useState(null);
+  const [filterDrag, setFilterDrag] = useState(null);
   const [stats, setStats] = useState({});
 
   const load = useCallback(async () => {
@@ -114,15 +117,20 @@ function OrderLayoutPanel({ request }) {
   const updateCurrent = (changes) => setFilters(filters.map((filter) => (filter.id === current.id ? { ...filter, ...changes } : filter)));
   const setKeys = (next) => (selected === ALL ? setDraft((layout) => ({ ...layout, all: next })) : updateCurrent({ products: next }));
 
+  // A filter follows All's order unless it has a sort of its own.
+  const followsAll = Boolean(current) && (current.sort || FOLLOW_ALL) === FOLLOW_ALL;
+  const ordering = !followsAll;
   // How this list sorts: by hand, or by itself with some products pinned to a spot.
   const sorting = (selected === ALL ? draft?.allSort : current) || {};
-  const auto = Boolean(sorting.sort) && sorting.sort !== 'manual';
-  const pinned = new Set(auto ? sorting.pinned || [] : []);
+  const auto = Boolean(sorting.sort) && sorting.sort !== 'manual' && !followsAll;
+  const pinned = new Set(auto && ordering ? sorting.pinned || [] : []);
   // The order customers will see. In an auto list a pinned product's spot is
   // its place in the saved list, so moving or pinning saves the shown order.
-  const shown = arrange(keys, sorting, stats, titleOf);
+  const allShown = arrange(draft?.all || [], draft?.allSort || {}, stats, titleOf);
+  const members = new Set(keys);
+  const shown = followsAll ? allShown.filter((key) => members.has(key)) : arrange(keys, sorting, stats, titleOf);
   const changeSort = (changes) => {
-    const next = { sort: sorting.sort || 'manual', window: sorting.window ?? 30, pinned: sorting.pinned || [], ...changes };
+    const next = { sort: sorting.sort || (current ? FOLLOW_ALL : 'manual'), window: sorting.window ?? 30, pinned: sorting.pinned || [], ...changes };
     // Switching to by hand starts from the order shown; switching to auto keeps the pins.
     if (selected === ALL) setDraft((layout) => ({ ...layout, all: shown, allSort: next }));
     else updateCurrent({ products: shown, ...next });
@@ -153,7 +161,7 @@ function OrderLayoutPanel({ request }) {
       setError(`There's already a filter called "${name}".`);
       return;
     }
-    const filter = { id: newFilterId(), name, products: [] };
+    const filter = { id: newFilterId(), name, products: [], sort: FOLLOW_ALL };
     setFilters([...filters, filter]);
     setSelected(filter.id);
     setNewName('');
@@ -198,13 +206,17 @@ function OrderLayoutPanel({ request }) {
               The quick filters across the top of the order page, and the order products appear in. <strong>All</strong> is always first and always shows
               every product; you choose its order.
             </span>
-            <span>Add, rename or remove filters, and move them up or down. Pick a filter to choose its products and their order: drag a row, or use the arrows.</span>
+            <span>
+              Add, rename or remove filters, and drag them (or use the arrows) into the order customers see them. Pick a filter to choose its products and
+              their order: drag a row, or use the arrows.
+            </span>
             <span>
               A filter can show only between two dates each year, like Holiday from 11-15 to 12-31. Filters with no products are hidden from customers.
             </span>
             <span>New flavors and products go at the end of All, and into the filters they belong to, until you move them.</span>
             <span>
-              Any list can sort itself instead: by most ordered, customer rating or name. Pin a product to keep it in its spot while the rest sort around
+              Any list can sort itself instead: by most ordered, customer rating or name. A filter uses <strong>Same as All</strong> unless you pick
+              another order for it: its products show in All&rsquo;s order, sorted or not. Pin a product to keep it in its spot while the rest sort around
               it. Customers rate flavors from their account once an order is completed.
             </span>
           </InfoTip>
@@ -240,7 +252,24 @@ function OrderLayoutPanel({ request }) {
             {filters.map((filter, index) => {
               const hidden = !filter.products.length ? 'Hidden: no products' : !isShowing(filter) ? `Hidden until ${filter.showFrom}` : '';
               return (
-                <li key={filter.id} className={`order-page-layout-filter${selected === filter.id ? ' is-selected' : ''}`}>
+                <li
+                  key={filter.id}
+                  className={`order-page-layout-filter${selected === filter.id ? ' is-selected' : ''}${filterDrag === index ? ' is-dragging' : ''}`}
+                  draggable
+                  onDragStart={(event) => {
+                    setFilterDrag(index);
+                    event.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (filterDrag !== null && filterDrag !== index) {
+                      setFilters(move(filters, filterDrag, index));
+                      setFilterDrag(index);
+                    }
+                  }}
+                  onDragEnd={() => setFilterDrag(null)}
+                >
+                  <span className="order-page-layout-grip" aria-hidden="true">⋮⋮</span>
                   <button type="button" className="order-page-layout-filter-name" onClick={() => setSelected(filter.id)}>
                     <strong>{filter.name}</strong>
                     <small>
@@ -309,8 +338,8 @@ function OrderLayoutPanel({ request }) {
           <div className="order-page-layout-sort">
             <label>
               Order by
-              <select value={sorting.sort} onChange={(event) => changeSort({ sort: event.target.value })}>
-                {SORT_CHOICES.map((choice) => (
+              <select value={sorting.sort || (current ? FOLLOW_ALL : 'manual')} onChange={(event) => changeSort({ sort: event.target.value })}>
+                {(current ? [{ value: FOLLOW_ALL, label: 'Same as All' }, ...SORT_CHOICES] : SORT_CHOICES).map((choice) => (
                   <option key={choice.value} value={choice.value}>
                     {choice.label}
                   </option>
@@ -329,7 +358,10 @@ function OrderLayoutPanel({ request }) {
                 </select>
               </label>
             ) : null}
-            {auto ? (
+            {followsAll ? (
+              <small className="admin-muted">Shows these in All&rsquo;s order. To change that order, pick All, or choose another order for this filter.</small>
+            ) : null}
+            {auto && ordering ? (
               <small className="admin-muted">
                 Sorts itself as orders{sorting.sort === 'rating' ? ' and ratings' : ''} come in. Pin a product (📌) to keep it in its spot; move pinned products with the arrows.
                 {sorting.sort === 'rating' ? ` Products with fewer than ${MIN_RATINGS} ratings go after rated ones, most ordered first.` : ''}
@@ -338,17 +370,17 @@ function OrderLayoutPanel({ request }) {
           </div>
 
           <h3>
-            {current ? current.name : 'All'} <span className="admin-muted">· {keys.length} in this order{auto ? ` · ${pinned.size} pinned` : ''}</span>
+            {current ? current.name : 'All'} <span className="admin-muted">· {shown.length} product{shown.length === 1 ? '' : 's'}{ordering && auto ? ` · ${pinned.size} pinned` : ''}</span>
           </h3>
           {shown.length ? (
-            <ol className={`order-page-layout-list${auto ? ' is-auto' : ''}`}>
+            <ol className={`order-page-layout-list${ordering && auto ? ' is-auto' : ''}`}>
               {shown.map((key, index) => {
                 const isPinned = pinned.has(key);
-                const movable = !auto || isPinned;
+                const movable = ordering && (!auto || isPinned);
                 return (
                   <li
                     key={key}
-                    className={`order-page-layout-row${dragIndex === index ? ' is-dragging' : ''}${auto && !isPinned ? ' is-sorted' : ''}${isPinned ? ' is-pinned' : ''}`}
+                    className={`order-page-layout-row${dragIndex === index ? ' is-dragging' : ''}${ordering && auto && !isPinned ? ' is-sorted' : ''}${ordering && isPinned ? ' is-pinned' : ''}`}
                     draggable={movable}
                     onDragStart={(event) => {
                       if (!movable) return;
@@ -370,11 +402,11 @@ function OrderLayoutPanel({ request }) {
                       {titleOf(key)}
                       <small>
                         {kindOf(key)}
-                        {auto && statOf(key) ? ` · ${statOf(key)}` : ''}
+                        {ordering && auto && statOf(key) ? ` · ${statOf(key)}` : ''}
                       </small>
                     </span>
                     <span className="order-page-layout-arrows">
-                      {auto ? (
+                      {ordering && auto ? (
                         <button
                           type="button"
                           className={`order-page-layout-pin${isPinned ? ' is-on' : ''}`}
@@ -403,7 +435,7 @@ function OrderLayoutPanel({ request }) {
                         </>
                       ) : null}
                       {current ? (
-                        <button type="button" onClick={() => setKeys(shown.filter((entry) => entry !== key))} aria-label={`Take ${titleOf(key)} out of ${current.name}`}>
+                        <button type="button" onClick={() => setKeys(keys.filter((entry) => entry !== key))} aria-label={`Take ${titleOf(key)} out of ${current.name}`}>
                           ×
                         </button>
                       ) : null}

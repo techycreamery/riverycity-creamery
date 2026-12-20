@@ -60,8 +60,10 @@ test('saving checks the sort and keeps only pins that are in the list', () => {
     allSort: { sort: 'rating', pinned: ['x'] }
   });
   assert.deepEqual(clean.filters[0], { id: clean.filters[0].id, name: 'Top', products: ['x', 'y'], sort: 'mostOrdered', window: 90, pinned: ['y'] });
-  assert.deepEqual(clean.filters[1].sort, 'manual');
+  assert.equal(clean.filters[1].sort, 'all', 'a filter follows All unless told otherwise');
   assert.deepEqual(clean.allSort, { sort: 'rating', pinned: ['x'] });
+  assert.equal(orderLayout.cleanLayout({ filters: [] }).allSort.sort, 'manual');
+  assert.throws(() => orderLayout.cleanLayout({ filters: [], allSort: { sort: 'all' } }), /choose how to sort/, 'All can\'t follow itself');
   assert.throws(() => orderLayout.cleanLayout({ filters: [{ name: 'Bad', products: [], sort: 'random' }] }), /choose how to sort/);
   assert.throws(() => orderLayout.cleanLayout({ filters: [{ name: 'Bad', products: [], sort: 'mostOrdered', window: 7 }] }), /how far back/);
 });
@@ -83,15 +85,25 @@ test('order lines map to order page products, renamed flavors included', () => {
   assert.equal(counts['0']['take-home:Chocolate'], 5);
 });
 
-test('the live layout sorts a filter for the website and app', () => {
-  const live = orderLayout.sortLayout(
-    { filters: [{ id: 'top', name: 'Top', products: ['take-home:Chocolate', 'take-home:Lemon', 'take-home:Matcha'], sort: 'mostOrdered', window: 0, pinned: ['take-home:Matcha'] }], all: [], allSort: { sort: 'manual' }, known: [] },
-    { ordered: { 0: { 'take-home:Lemon': 10, 'take-home:Chocolate': 1 } } }
-  );
-  const top = live.filters.find((filter) => filter.id === 'top');
-  assert.deepEqual(top.products.slice(0, 3), ['take-home:Lemon', 'take-home:Chocolate', 'take-home:Matcha']);
+test('the live layout lists a filter in All\'s order unless it sorts its own way', () => {
+  const saved = {
+    filters: [{ id: 'top', name: 'Top', products: ['take-home:Chocolate', 'take-home:Lemon', 'take-home:Matcha'], sort: 'mostOrdered', window: 0, pinned: ['take-home:Matcha'] }],
+    all: ['take-home:Matcha', 'take-home:Chocolate', 'take-home:Lemon'],
+    allSort: { sort: 'manual' },
+    known: []
+  };
+  const stats = { ordered: { 0: { 'take-home:Lemon': 10, 'take-home:Chocolate': 1 } } };
+  let live = orderLayout.sortLayout(saved, stats);
+  assert.deepEqual(live.filters[0].products.slice(0, 3), ['take-home:Lemon', 'take-home:Chocolate', 'take-home:Matcha'], 'its own sort, Matcha pinned third');
   assert.ok(live.all.length > 10, 'All still lists every product');
   assert.ok(live.known.includes('take-home:Chocolate'));
+  const following = { ...saved, filters: [{ ...saved.filters[0], sort: 'all' }] };
+  live = orderLayout.sortLayout(following, stats);
+  assert.deepEqual(live.filters[0].products, ['take-home:Matcha', 'take-home:Chocolate', 'take-home:Lemon'], 'Same as All: All\'s order');
+  live = orderLayout.sortLayout({ ...following, filters: [{ id: 'top', name: 'Top', products: following.filters[0].products }] }, stats);
+  assert.deepEqual(live.filters[0].products, ['take-home:Matcha', 'take-home:Chocolate', 'take-home:Lemon'], 'no sort saved: follows All');
+  live = orderLayout.sortLayout({ ...following, allSort: { sort: 'name', pinned: [] } }, stats);
+  assert.deepEqual(live.filters[0].products, live.all.filter((key) => live.filters[0].products.includes(key)), 'follows All when All sorts itself too');
 });
 
 test('customers rate completed orders from their account', async () => {

@@ -7039,6 +7039,9 @@ body.size-sheet-open .cart-total-bar {
   cursor: grab;
 }
 .order-page-layout-row.is-dragging { opacity: 0.5; border-style: dashed; }
+.order-page-layout-filter.is-dragging { opacity: 0.5; border-style: dashed; }
+.order-page-layout-filter[draggable='true'] { cursor: grab; }
+.order-page-layout-filter > .order-page-layout-grip { padding-left: 8px; }
 .order-page-layout-row.is-sorted { cursor: default; background: #fbfdfe; }
 .order-page-layout-row.is-pinned { border-color: rgba(212, 84, 126, 0.45); background: #fff7fa; }
 .order-page-layout-pin { filter: grayscale(1); opacity: 0.45; }
