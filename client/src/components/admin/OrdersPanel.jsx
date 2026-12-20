@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import TeamThread from './TeamThread';
+import { Avatar } from './StaffPhoto';
 import NewOrderForm from './NewOrderForm';
 import MessageHistory from './MessageHistory';
 import ListControls from './ListControls';
@@ -199,6 +200,9 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
         onCompose({ ...payload.draft, title: `Send order confirmation (${channel === 'Text' ? 'text' : 'email'})`, onSent: loadMessages });
       }
     });
+
+  // The staff member behind a history entry (by id when saved, else by name).
+  const personFor = (entry) => team.find((person) => (entry.byId && person._id === entry.byId) || (entry.by && person.name === entry.by)) || null;
 
   // Shortcuts for the order's team discussion: type !payment, !message, etc.
   const orderCommands = selected
@@ -539,6 +543,19 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
 
             <section className="admin-detail-section">
               <h3>Staff notes</h3>
+              {(() => {
+                const last = [...(selected.statusHistory || [])].reverse().find((entry) => entry.type === 'note');
+                if (!last || !selected.adminNotes) return null;
+                const person = personFor(last);
+                return (
+                  <p className="order-note-by">
+                    <Avatar name={last.by} photoUrl={person?.photoUrl} size={24} />
+                    <span>
+                      Last saved by {last.by} · {shortDate(last.at)}
+                    </span>
+                  </p>
+                );
+              })()}
               <textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Only staff see these." />
               <div className="admin-actions">
                 <button type="button" className="admin-button" onClick={saveNotes} disabled={notes === (selected.adminNotes || '')}>
@@ -553,12 +570,21 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
                 <li>
                   <span>{shortDate(selected.createdAt)}</span> Order placed
                 </li>
-                {(selected.statusHistory || []).map((entry, index) => (
-                  <li key={index}>
-                    <span>{shortDate(entry.at)}</span> {entry.text}
-                    {entry.by ? <em> · {entry.by}</em> : null}
-                  </li>
-                ))}
+                {(selected.statusHistory || []).map((entry, index) => {
+                  const person = personFor(entry);
+                  return (
+                    <li key={index}>
+                      <span>{shortDate(entry.at)}</span> {entry.text}
+                      {entry.by ? (
+                        <em className="order-history-by">
+                          {' · '}
+                          {person ? <Avatar name={entry.by} photoUrl={person.photoUrl} size={18} /> : null}
+                          {entry.by}
+                        </em>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
 

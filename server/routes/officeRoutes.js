@@ -197,7 +197,7 @@ router.patch('/orders/:id', can('orders.manage'), handle(async (req, res) => {
   if (!order) throw userError('Order not found.', 404);
   if (status !== undefined) order = await orders.setStatus(order._id, status, actorName(req));
   if (adminNotes !== undefined) {
-    order = await orders.updateWithHistory(order._id, { adminNotes: String(adminNotes).slice(0, 4000) }, { type: 'note', by: actorName(req), text: 'Updated staff notes' });
+    order = await orders.updateWithHistory(order._id, { adminNotes: String(adminNotes).slice(0, 4000) }, { type: 'note', by: actorName(req), byId: req.admin?.id || '', text: 'Updated staff notes' });
   }
   if (tags !== undefined) {
     const next = cleanTags(tags);
