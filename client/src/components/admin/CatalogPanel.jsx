@@ -1,3 +1,4 @@
+import ItemPicker from './ItemPicker';
 import { amountForSave, formatAmount } from './amounts';
 import { AllergenPicker, AllergenSummary } from './Allergens';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -61,6 +62,18 @@ export function UnitSelect({ units, dimensions, value, onChange, dimension, aria
       ))}
     </select>
   );
+}
+
+// The cost line under a recipe. A missing price is normal while a recipe is
+// being set up, so it reads as a note, not an error: saving still works.
+function costNote(error) {
+  const parts = String(error).split(': ');
+  if (parts[parts.length - 1] === 'No cost yet' && parts.length > 1) {
+    const missing = parts[parts.length - 2];
+    const via = parts.slice(0, -2);
+    return `No batch cost yet: ${missing} has no price${via.length ? ` (used in ${via.join(' → ')})` : ''}. Add it on the ingredient to see the cost. You can still save.`;
+  }
+  return `No batch cost yet: ${error}. You can still save.`;
 }
 
 function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
@@ -378,6 +391,16 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
     });
     return blocked;
   }, [items, itemById, selectedId]);
+  // Recipes first (bases and mix-ins are what people look for), then ingredients.
+  const pickerGroups = [
+      {
+        label: 'Recipes',
+        items: choices
+          .filter((item) => item.type === 'product')
+          .map((item) => ({ _id: item._id, name: item.name, disabled: loopsBack.has(item._id), note: loopsBack.has(item._id) ? `(uses ${form?.name || 'this recipe'})` : '' }))
+      },
+      { label: 'Ingredients', items: choices.filter((item) => item.type === 'ingredient').map((item) => ({ _id: item._id, name: item.name })) }
+  ];
   // "1 cup weighs about 227 g": a check that the conversion makes sense.
   const conversionHint = () => {
     const first = unitById[form.convUnit];
@@ -858,24 +881,13 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                     const lineCost = preview?.lines?.[index]?.cost;
                     return (
                       <div className="admin-recipe-line" key={index}>
-                        <select value={line.itemId} onChange={(event) => pickLineItem(index, event.target.value)} aria-label="Ingredient or recipe" disabled={!canEdit}>
-                          <option value="">Choose...</option>
-                          <optgroup label="Ingredients">
-                            {choices.filter((item) => item.type === 'ingredient').map((item) => (
-                              <option key={item._id} value={item._id}>
-                                {item.name}
-                              </option>
-                            ))}
-                          </optgroup>
-                          <optgroup label="Recipes">
-                            {choices.filter((item) => item.type === 'product').map((item) => (
-                              <option key={item._id} value={item._id} disabled={loopsBack.has(item._id)}>
-                                {item.name}
-                                {loopsBack.has(item._id) ? ` (uses ${form.name || 'this recipe'})` : ''}
-                              </option>
-                            ))}
-                          </optgroup>
-                        </select>
+                        <ItemPicker
+                          value={line.itemId}
+                          onChange={(itemId) => pickLineItem(index, itemId)}
+                          ariaLabel="Ingredient or recipe"
+                          disabled={!canEdit}
+                          groups={pickerGroups}
+                        />
                         <input type="text" inputMode="decimal" placeholder="1/8" title="Whole numbers, decimals or fractions: 2, 0.5, 1/8, 1 1/2" value={line.quantity} onChange={(event) => setLine(index, { quantity: event.target.value })} aria-label="Amount" disabled={!canEdit} />
                         <UnitSelect units={units} dimensions={dimensions} value={line.unit} onChange={(value) => setLine(index, { unit: value })} dimension={dimension} ariaLabel="Unit" />
                         <span className="admin-recipe-cost">{lineCost == null ? '' : money(lineCost)}</span>
@@ -939,7 +951,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                   {preview?.previewError ? (
                     <span className="admin-muted">{preview.previewError}</span>
                   ) : preview?.costError ? (
-                    <span className="admin-overdue">{preview.costError}</span>
+                    <span className="admin-muted">{costNote(preview.costError)}</span>
                   ) : preview ? (
                     <>
                       Batch cost <strong>{money(preview.batchCost)}</strong> · <strong>{unitMoney(preview.unitCost)}</strong> per {form.yieldUnit}

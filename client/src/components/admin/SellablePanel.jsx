@@ -1,3 +1,4 @@
+import ItemPicker from './ItemPicker';
 import InfoTip from './InfoTip';
 import { useUnsavedChanges } from './UnsavedChanges';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -825,23 +826,16 @@ function SellablePanel({ request, canEdit, authHeaders }) {
                   const lineCost = preview?.lines?.[index]?.cost;
                   return (
                     <div className="admin-recipe-line" key={index}>
-                      <select value={line.itemId} onChange={(event) => pickLineItem(index, event.target.value)} aria-label="Recipe or ingredient" disabled={!canEdit}>
-                        <option value="">Choose...</option>
-                        <optgroup label="Recipes">
-                          {recipes.map((item) => (
-                            <option key={item._id} value={item._id}>
-                              {item.name}
-                            </option>
-                          ))}
-                        </optgroup>
-                        <optgroup label="Ingredients">
-                          {ingredients.map((item) => (
-                            <option key={item._id} value={item._id}>
-                              {item.name}
-                            </option>
-                          ))}
-                        </optgroup>
-                      </select>
+                      <ItemPicker
+                        value={line.itemId}
+                        onChange={(itemId) => pickLineItem(index, itemId)}
+                        ariaLabel="Recipe or ingredient"
+                        disabled={!canEdit}
+                        groups={[
+                          { label: 'Recipes', items: recipes },
+                          { label: 'Ingredients', items: ingredients }
+                        ]}
+                      />
                       <input type="text" inputMode="decimal" value={line.quantity} onChange={(event) => setLine(index, { quantity: event.target.value })} aria-label="Amount" disabled={!canEdit} />
                       <UnitSelect units={units} dimensions={dimensions} value={line.unit} onChange={(value) => setLine(index, { unit: value })} dimension={dimension} ariaLabel="Unit" />
                       <span className="admin-recipe-cost">{lineCost == null ? '' : money(lineCost)}</span>
@@ -889,7 +883,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
                 {preview?.previewError ? (
                   <span className="admin-muted">{preview.previewError}</span>
                 ) : preview?.costError ? (
-                  <span className={preview.costError === 'No cost yet' ? 'admin-muted' : 'admin-overdue'}>
+                  <span className={String(preview.costError).endsWith('No cost yet') || preview.costError === 'No recipe chosen' ? 'admin-muted' : 'admin-overdue'}>
                     {preview.costError === 'No cost yet' ? 'Add what it’s made with or what it costs to buy, and the cost shows here.' : preview.costError}
                   </span>
                 ) : preview ? (
