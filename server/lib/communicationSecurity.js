@@ -45,7 +45,7 @@ function choices(input = {}) {
 }
 function eligible(profile, kind, smsBlocked = false) {
   if (!profile) return false;
-  if (['sms', 'sms-reminder', 'sms-rate'].includes(kind)) return !!profile.orderSms && !smsBlocked;
+  if (['sms', 'sms-reminder', 'sms-rate', 'sms-auto'].includes(kind)) return !!profile.orderSms && !smsBlocked;
   if (['sms-welcome', 'sms-marketing'].includes(kind)) return !!profile.marketingSms && !smsBlocked;
   if (kind === 'marketing') return profile.marketingEmail && !!profile.verifiedAt && !profile.emailBlocked && !profile.marketingBlocked;
   if (kind === 'access') return !profile.emailBlocked;

@@ -76,6 +76,8 @@ async function updateWithHistory(id, changes, entry) {
     await require('./inventory').onOrderStatus(updated, previousStatus, entry?.by || 'Order');
     await require('./rewards').onOrderStatus(updated, previousStatus);
     await require('./ratingRequests').onOrderStatus(updated, previousStatus);
+    // Automatic customer messages from Marketing → Message builder (never throws).
+    await require('./messageTemplates').onOrderEvent('order.status', updated, { previousStatus });
     await require('./automation').fire('order.status', { order: updated });
     // The customer's phone app, if they have it (never throws).
     await require('./push').orderStatusChanged(updated);

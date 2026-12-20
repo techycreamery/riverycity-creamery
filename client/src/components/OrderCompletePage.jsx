@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { trackPurchase } from '../lib/siteAnalytics';
 import textLogo from '../assets/steel-barrel-lockup.svg';
 import Footer from './Footer';
 import { getCartItemImage } from './cartImages';
@@ -24,6 +25,11 @@ function OrderCompletePage({ order } = {}) {
     document.title = receipt ? 'Order complete · Steel Barrel Creamery' : 'Order confirmation · Steel Barrel Creamery';
     headingRef.current?.focus({ preventScroll: true });
     return () => { document.title = previousTitle; };
+  }, [receipt?._id]);
+
+  // Reports → Traffic and A/B tests: an order placed (once per order; test orders aren't counted).
+  useEffect(() => {
+    if (receipt?._id && !receipt.testMode) trackPurchase(receipt);
   }, [receipt?._id]);
 
   const delivery = receipt?.fulfillmentMethod === 'delivery';

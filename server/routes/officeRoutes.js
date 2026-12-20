@@ -16,6 +16,8 @@ const payments = require('../lib/orderPayments');
 // Back office: orders and their workflow, messages, payment and scheduling links,
 // customers, mailing list, online chats, tasks and users. Mounted at /api/admin.
 const router = express.Router();
+// Website traffic and A/B tests (Reports → Traffic and A/B tests).
+router.use(require('./siteAnalyticsRoutes').admin);
 
 const stores = require('../lib/stores');
 const smsDelivery = require('../lib/smsDelivery');
@@ -1798,6 +1800,106 @@ router.put('/rating-requests', can('marketing.manage'), handle(async (req, res) 
 router.post('/rating-requests/ask-recent', can('marketing.manage'), handle(async (req, res) => {
   const result = await ratingRequests.askRecent(req.body?.days);
   res.json({ ...result, recent: await ratingRequests.recent() });
+}));
+
+// ---- Message builder (Marketing → Message builder) ----
+const messageTemplates = require('../lib/messageTemplates');
+const { renderMessageEmail } = require('../lib/orderEmail');
+async function messageSample() {
+  const list = (await orders.list()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return list.find((order) => order.items?.length) || { _id: 'sample000000', customer: { firstName: 'Sam', lastName: 'Sample', email: 'sam@example.com' }, items: [], total: 12.5, status: 'Ready', fulfillmentMethod: 'pickup' };
+}
+async function previewBuiltIn(template, order) {
+  const vars = { ...(await messageTemplates.orderVars(order, { manageLink: `${process.env.PUBLIC_SITE_URL || ''}/account` })), code: '482913', max: Number(process.env.SMS_MARKETING_MAX_PER_MONTH) || 4 };
+  if (['signin-link', 'signin-code', 'password-reset'].includes(template.id)) vars.link = `${process.env.PUBLIC_SITE_URL || 'https://steelbarrelcreamery.com'}/account/signin?token=…`;
+  if (template.id === 'pay-rest') vars.payLink = vars.payLink || `${process.env.PUBLIC_SITE_URL || 'https://steelbarrelcreamery.com'}/pay/…`;
+  const out = { subject: '', html: '', sms: '' };
+  if (template.email) {
+    const email = template.email;
+    out.subject = messageTemplates.fill(email.subject, vars);
+    const text = messageTemplates.fill(email.text, vars);
+    const headline = messageTemplates.fill(email.headline, vars);
+    let rendered;
+    if (email.mode === 'html') rendered = { html: messageTemplates.fill(email.html, vars, { html: true }), attachments: [] };
+    else if (template.id === 'order-confirmed') rendered = communications.orderConfirmation(order, { headline, introText: text, manage: vars.link });
+    else {
+      const link = template.id === 'pay-rest' ? vars.payLink : vars.link;
+      rendered = renderMessageEmail({ subject: out.subject, headline: headline || out.subject, text, button: link ? { label: template.id === 'pay-rest' ? 'Pay securely' : template.id === 'password-reset' ? 'Set a new password' : 'Open my account', link } : null });
+    }
+    out.html = messageTemplates.inlineImages(rendered.html, rendered.attachments);
+  }
+  if (template.sms) out.sms = messageTemplates.smsWithOptOut(messageTemplates.fill(template.sms.text, vars), { welcome: template.id === 'sms-welcome' });
+  return out;
+}
+async function recentAutoMessages(limit = 40) {
+  const db = require('../lib/communicationStore').current();
+  const list = await db.messages.list({}, 600);
+  const names = Object.fromEntries((await messageTemplates.listAutomations()).map((entry) => [String(entry._id), entry.name]));
+  return list.filter((message) => message.automationId).slice(0, limit).map((message) => ({
+    name: names[message.automationId] || 'Removed message', orderRef: String(message.orderId || '').slice(-6).toUpperCase(),
+    kind: message.kind === 'sms-auto' ? 'Text' : 'Email', to: message.kind === 'sms-auto' ? message.phone : message.email,
+    status: message.status, reason: message.reason || '', sendAfter: message.sendAfter, sentAt: message.sentAt
+  }));
+}
+router.get('/message-builder', can('marketing.manage'), handle(async (req, res) => {
+  const sample = await messageSample();
+  res.json({
+    builtIn: await messageTemplates.listBuiltIns(), automations: await messageTemplates.listAutomations(),
+    statuses: orders.STATUSES.map((status) => ({ value: status, label: orders.STATUS_LABELS?.[status] || status })),
+    links: messageTemplates.LINKS, vars: messageTemplates.ORDER_VARS, recent: await recentAutoMessages(),
+    sample: { ref: orders.reference(sample), name: sample.customer?.firstName || '' }, live: process.env.NOTIFICATIONS_ENABLED === 'true'
+  });
+}));
+router.put('/message-builder/built-in/:id', can('marketing.manage'), handle(async (req, res) => {
+  res.json({ message: await messageTemplates.saveBuiltIn(req.params.id, req.body || {}, actorName(req)) });
+}));
+router.delete('/message-builder/built-in/:id', can('marketing.manage'), handle(async (req, res) => {
+  res.json({ message: await messageTemplates.resetBuiltIn(req.params.id) });
+}));
+router.post('/message-builder/auto', can('marketing.manage'), handle(async (req, res) => {
+  res.json({ automation: await messageTemplates.saveAutomation('', req.body || {}, actorName(req)) });
+}));
+router.put('/message-builder/auto/:id', can('marketing.manage'), handle(async (req, res) => {
+  res.json({ automation: await messageTemplates.saveAutomation(req.params.id, req.body || {}, actorName(req)) });
+}));
+router.delete('/message-builder/auto/:id', can('marketing.manage'), handle(async (req, res) => {
+  res.json(await messageTemplates.removeAutomation(req.params.id));
+}));
+// Preview of unsaved words: { builtIn: id, email, sms } or { automation: {...} }.
+router.post('/message-builder/preview', can('marketing.manage'), handle(async (req, res) => {
+  const order = await messageSample();
+  const body = req.body || {};
+  if (body.automation) {
+    const draft = { ...body.automation, email: { on: false, ...(body.automation.email || {}) }, sms: { on: false, ...(body.automation.sms || {}) } };
+    const out = await messageTemplates.renderAutomation(draft, order, { manageLink: `${process.env.PUBLIC_SITE_URL || ''}/account` });
+    return res.json({ subject: out.subject, html: messageTemplates.inlineImages(out.html, out.attachments), sms: out.sms });
+  }
+  const template = await messageTemplates.getBuiltIn(body.builtIn);
+  if (!template) throw userError('That message was not found.', 404);
+  res.json(await previewBuiltIn({ ...template, email: template.email && body.email ? { ...template.email, ...body.email } : template.email, sms: template.sms && body.sms ? { ...template.sms, ...body.sms } : template.sms }, order));
+}));
+// Sends the preview to an address staff type in (only when sending is switched on).
+router.post('/message-builder/test', can('marketing.manage'), handle(async (req, res) => {
+  const to = String(req.body?.to || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw userError('Type the email address to send the test to.');
+  if (!communications.enabled()) throw userError('Sending is switched off here (NOTIFICATIONS_ENABLED), so no test can go out. The preview shows exactly what would be sent.');
+  const { subject, html } = req.body || {};
+  if (!subject || !html) throw userError('Preview the email first.');
+  await communications.sendEmail(to, `[Test] ${String(subject).slice(0, 180)}`, 'This is a test of a Steel Barrel Creamery message.', 'support', null, () => ({ html: String(html), attachments: [] }));
+  res.json({ ok: true });
+}));
+
+// ---- Reports → Sales ----
+const salesReport = require('../lib/salesReport');
+router.get('/reports/sales', can('reports.view'), handle(async (req, res) => {
+  res.json(await salesReport.report({ from: req.query.from, to: req.query.to, storeId: req.query.storeId || '' }));
+}));
+router.get('/reports/sales.csv', can('reports.view'), handle(async (req, res) => {
+  const body = await salesReport.csv({ from: req.query.from, to: req.query.to, storeId: req.query.storeId || '' });
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  const day = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? value : 'all');
+  res.setHeader('Content-Disposition', `attachment; filename="sales-${day(req.query.from)}-to-${day(req.query.to)}.csv"`);
+  res.send(body);
 }));
 
 module.exports = router;

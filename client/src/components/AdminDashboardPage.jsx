@@ -27,6 +27,10 @@ import SocialsPanel from './admin/SocialsPanel';
 import StoresPanel from './admin/StoresPanel';
 import NotificationBell from './admin/NotificationBell';
 import RewardsPanel from './admin/RewardsPanel';
+import MessageBuilderPanel from './admin/MessageBuilderPanel';
+import SalesPanel from './admin/SalesPanel';
+import TrafficPanel from './admin/TrafficPanel';
+import ExperimentsPanel from './admin/ExperimentsPanel';
 import MyPhoto from './admin/MyPhoto';
 import PricingPanel from './admin/PricingPanel';
 import StockPanel from './admin/StockPanel';
@@ -47,12 +51,16 @@ const TABS = [
   { id: 'Texts', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Campaigns', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Rewards', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Message builder', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Socials', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Products', group: 'Inventory', needs: 'catalog.view' },
   { id: 'Pricing', group: 'Inventory', needs: 'pricing.view' },
   { id: 'Stock', group: 'Inventory', needs: 'catalog.view' },
   { id: 'Supplier orders', group: 'Inventory', needs: 'catalog.view' },
   { id: 'Order Page', group: 'Website', needs: 'website.manage' },
+  { id: 'Sales', group: 'Reports', needs: 'reports.view' },
+  { id: 'Traffic', group: 'Reports', needs: 'reports.view' },
+  { id: 'A/B tests', group: 'Reports', needs: 'reports.view' },
   { id: 'Production', group: 'Kitchen', needs: 'production.use' },
   { id: 'Recipes', group: 'Kitchen', needs: 'catalog.view' },
   { id: 'Equipment', group: 'Inventory', needs: 'catalog.view' },
@@ -63,7 +71,7 @@ const TABS = [
   { id: 'Site Setup', group: 'Settings', needs: 'site.setup' },
   { id: 'Groups', group: 'Settings', needs: 'team.groups' }
 ];
-const GROUPS = ['Work', 'Customers', 'Inventory', 'Kitchen', 'Marketing', 'Website', 'Settings'];
+const GROUPS = ['Work', 'Customers', 'Inventory', 'Kitchen', 'Marketing', 'Website', 'Reports', 'Settings'];
 
 function readTab() {
   const raw = decodeURIComponent(window.location.hash.replace('#', ''));
@@ -299,6 +307,10 @@ function AdminDashboardPage() {
           {shownTab === 'Texts' ? <AdminSmsPanel authHeaders={authHeaders} /> : null}
           {shownTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
           {shownTab === 'Rewards' ? <RewardsPanel request={request} /> : null}
+          {shownTab === 'Message builder' ? <MessageBuilderPanel request={request} /> : null}
+          {shownTab === 'Sales' ? <SalesPanel request={request} /> : null}
+          {shownTab === 'Traffic' ? <TrafficPanel request={request} can={has} /> : null}
+          {shownTab === 'A/B tests' ? <ExperimentsPanel request={request} authHeaders={authHeaders} can={has} /> : null}
           {shownTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
           {shownTab === 'Pricing' ? <PricingPanel request={request} /> : null}
           {shownTab === 'Stock' ? <StockPanel request={request} onOpenOrder={openOrder} /> : null}

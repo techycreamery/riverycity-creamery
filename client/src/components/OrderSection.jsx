@@ -1,6 +1,7 @@
 import iceCreamSandwichesImage from '../assets/ice_cream_sandwiches.jpg';
 import waffleConesImage from '../assets/waffle_cones.jpg';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSlot } from '../lib/siteAnalytics';
 // Generic Steel Barrel tub, for flavors without their own photo.
 import ccImage from '../assets/containers/vanilla_sweet_cream.png';
 import cookiesCreamImage from '../assets/cookes_cream_top.jpg';
@@ -387,13 +388,24 @@ function OrderSection({
   openPartyBoxBuilder
 }) {
   // The ?filter= from the link; checked against the filters once the layout loads.
-  const initialFilter = useMemo(() => new URLSearchParams(window.location.search).get('filter') || 'All', []);
+  // Without one, an A/B test (Reports → A/B tests) can choose the starting filter and sort.
+  const linkFilter = useMemo(() => new URLSearchParams(window.location.search).get('filter') || '', []);
+  const testFilter = useSlot('order.filter', 'All');
+  const testSort = useSlot('order.sort', '');
+  const initialFilter = linkFilter || 'All';
   const [cart, setCart] = useState(() => readCart());
   const [filterText, setFilterText] = useState('');
   // Sort by (most popular, top rated, A–Z); empty is the shop's own order.
   const [sortBy, setSortBy] = useState('');
   const rankings = useRankings(sortBy === 'popular' || sortBy === 'topRated');
   const [activeQuickFilter, setActiveQuickFilter] = useState(initialFilter);
+  // Apply the test's starting filter and sort once they arrive, unless the visitor already chose.
+  const touched = useRef(false);
+  useEffect(() => {
+    if (touched.current) return;
+    if (!linkFilter && testFilter && testFilter !== 'All') setActiveQuickFilter(testFilter);
+    if (testSort && ['popular', 'topRated', 'name'].includes(testSort)) setSortBy(testSort);
+  }, [linkFilter, testFilter, testSort]);
   const [glutenFreeSelections, setGlutenFreeSelections] = useState({});
   const [veganSelections, setVeganSelections] = useState({});
   // The flavor (or pack) whose size sheet is open.
@@ -677,7 +689,7 @@ function OrderSection({
                 onChange={(event) => setFilterText(event.target.value)}
               />
               <div className={`flavor-sort${sortBy ? ' is-active' : ''}`}>
-                <select className="flavor-sort-select" value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort by">
+                <select className="flavor-sort-select" value={sortBy} onChange={(event) => { touched.current = true; setSortBy(event.target.value); }} aria-label="Sort by">
                   <option value="">Sort by</option>
                   {SORT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -686,7 +698,7 @@ function OrderSection({
                   ))}
                 </select>
                 {sortBy ? (
-                  <button type="button" className="flavor-sort-clear" onClick={() => setSortBy('')} aria-label="Clear sort">
+                  <button type="button" className="flavor-sort-clear" onClick={() => { touched.current = true; setSortBy(''); }} aria-label="Clear sort">
                     Clear
                   </button>
                 ) : null}
@@ -698,7 +710,7 @@ function OrderSection({
                   key={filterOption}
                   type="button"
                   className={`flavor-filter-pill${currentFilter === filterOption ? ' flavor-filter-pill-active' : ''}`}
-                  onClick={() => setActiveQuickFilter(filterOption)}
+                  onClick={() => { touched.current = true; setActiveQuickFilter(filterOption); }}
                 >
                   {filterOption}
                 </button>

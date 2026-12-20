@@ -4,6 +4,7 @@ import scoopCollage from '../assets/scoop_collage.jpg';
 import holidayWreath from '../assets/holiday_wreath.jpg';
 import SiteHeader from './SiteHeader';
 import { isHolidaySeason } from './seasonal';
+import { useSlot } from '../lib/siteAnalytics';
 
 // Homepage hero versions. "standard" is the everyday hero; "holiday" shows during
 // the holiday season (dates in seasonal.js). To force one, set HERO_OVERRIDE to
@@ -33,7 +34,14 @@ const heroes = {
 };
 
 function Header({ openCart, cartCount = 0 }) {
-  const hero = heroes[HERO_OVERRIDE || (isHolidaySeason() ? 'holiday' : 'standard')];
+  const base = heroes[HERO_OVERRIDE || (isHolidaySeason() ? 'holiday' : 'standard')];
+  // A/B tests (Reports → A/B tests) can change these; otherwise the hero above shows.
+  const eyebrow = useSlot('home.eyebrow', base.eyebrow);
+  const title = useSlot('home.headline', base.title);
+  const copy = useSlot('home.copy', base.copy);
+  const button = useSlot('home.button', base.primary.label);
+  const image = useSlot('home.image', base.image);
+  const hero = { ...base, eyebrow, title, copy, image, primary: { ...base.primary, label: button } };
 
   return (
     <header className="jh-hero-wrap">

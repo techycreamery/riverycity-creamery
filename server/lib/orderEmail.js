@@ -160,8 +160,10 @@ function renderOrderEmail(order, details, options = {}) {
   return render({
     title: 'Order confirmed · Steel Barrel Creamery',
     preheader: 'Thanks for your order! Your ' + (delivery ? 'delivery' : 'pickup') + ' details and a little happiness are inside.',
-    badge: '&#10003; &nbsp;ORDER CONFIRMED', headline: 'Your order is in!', tone: 'rose', heroBg: '#fbe3e8',
-    intro: `<p style="margin:0;">Hi ${escape(order.customer?.firstName || 'there')}, thanks for choosing Steel Barrel Creamery.<br />We can’t wait to sweeten your day.</p>`,
+    badge: '&#10003; &nbsp;ORDER CONFIRMED', headline: options.headline || 'Your order is in!', tone: 'rose', heroBg: '#fbe3e8',
+    // Wording from the message builder, when staff changed it.
+    intro: options.introText ? paragraphs(options.introText)
+      : `<p style="margin:0;">Hi ${escape(order.customer?.firstName || 'there')}, thanks for choosing Steel Barrel Creamery.<br />We can’t wait to sweeten your day.</p>`,
     sections: [metaSection(order), itemsSection(order, kit.embed),
       detailsSection(order, details, delivery ? 'We’ll bring your order to you during this window.' : 'Bring your name or order number when you arrive.<br />We’ll take care of the sweet part.')],
     button: options.manage ? button('Manage your order', options.manage) : undefined
@@ -204,4 +206,24 @@ function renderScheduleEmail(order, details, { link, message, ...options } = {})
   }, kit, options);
 }
 
-module.exports = { flavorPhoto, renderOrderEmail, renderPaymentEmail, renderScheduleEmail };
+// A message written in the message builder, in the branded layout: a headline,
+// the text as paragraphs, an optional button, and (for order messages) the order.
+function renderMessageEmail({ subject, headline: heading, text, button: action, order, details, badge } = {}, options = {}) {
+  const kit = imageKit();
+  const sections = [];
+  if (order) {
+    sections.push(metaSection(order), itemsSection(order, kit.embed, 'Your order'));
+    if (details) sections.push(detailsSection(order, details, ''));
+  }
+  if (action?.link) sections.push(linkNote(action.link));
+  return render({
+    title: `${subject || 'Steel Barrel Creamery'} · Steel Barrel Creamery`,
+    preheader: String(text || '').split(/\n/).find(Boolean)?.slice(0, 120) || '',
+    badge: escape(String(badge || 'STEEL BARREL CREAMERY').toUpperCase()), headline: heading || subject || 'Hello from Steel Barrel', tone: 'rose', heroBg: '#fbe3e8',
+    intro: paragraphs(text, action?.link),
+    button: action?.link ? button(action.label || 'Open', action.link) : undefined,
+    sections
+  }, kit, options);
+}
+
+module.exports = { flavorPhoto, renderOrderEmail, renderPaymentEmail, renderScheduleEmail, renderMessageEmail, escape };

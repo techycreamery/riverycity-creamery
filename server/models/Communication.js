@@ -18,6 +18,8 @@ const Message = mongoose.model('CommunicationMessage', new mongoose.Schema({
   // SMS log fields: category is 'transactional' or 'marketing'; body is the exact text
   // sent (or that would have been sent in a dry run); reason explains a suppression.
   category: String, campaignId: String, body: String, reason: String,
+  // Automatic messages from the message builder: which one, and the order status it was for.
+  automationId: String, wantStatus: String,
   sendAfter: Date, expiresAt: Date, sentAt: Date,
   status: { type: String, default: 'queued' }, providerId: String,
   error: String, acceptedAt: Date, deliveryStatus: String,

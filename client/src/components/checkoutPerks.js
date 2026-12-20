@@ -10,6 +10,18 @@ export function pendingCode() {
   }
 }
 
+// Remember a code to apply at checkout (an offer banner's code, for example).
+export function rememberCode(code) {
+  const clean = String(code || '').trim().toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(clean)) return false;
+  try {
+    localStorage.setItem(CODE_KEY, clean);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function clearPendingCode() {
   localStorage.removeItem(CODE_KEY);
 }

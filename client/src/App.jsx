@@ -14,6 +14,8 @@ import IceCreamSandwichesDrawer from './components/IceCreamSandwichesDrawer';
 import DrinksFloatsDrawer from './components/DrinksFloatsDrawer';
 import PartyBoxDrawer from './components/PartyBoxDrawer';
 import OrderSupportChat from './components/OrderSupportChat';
+import OfferBanner from './components/OfferBanner';
+import { trackPageView, trackAddToCart, trackCheckout } from './lib/siteAnalytics';
 
 // Pages other than home and order load on first visit; this also keeps Stripe
 // (imported by checkout) off the other pages.
@@ -126,6 +128,29 @@ function App() {
   useEffect(() => {
     rememberCodeFromUrl();
   }, [pathname]);
+
+  // Traffic (Reports → Traffic): a page view on each page, and checkout started.
+  useEffect(() => {
+    trackPageView();
+    if (pathname === '/checkout' && !readOrderEdit()) {
+      const cart = readCart();
+      trackCheckout(cart.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0));
+    }
+  }, [pathname]);
+
+  // Something added to the cart (however it was added): compare with the cart before.
+  useEffect(() => {
+    let before = readCart();
+    const onCartChange = () => {
+      const after = readCart();
+      const quantityBefore = new Map(before.map((item) => [item.cartId, Number(item.quantity || 0)]));
+      const added = after.find((item) => Number(item.quantity || 0) > (quantityBefore.get(item.cartId) || 0));
+      if (added && after.reduce((sum, item) => sum + Number(item.quantity || 0), 0) > before.reduce((sum, item) => sum + Number(item.quantity || 0), 0)) trackAddToCart(added);
+      before = after;
+    };
+    window.addEventListener('river-city-cart-updated', onCartChange);
+    return () => window.removeEventListener('river-city-cart-updated', onCartChange);
+  }, []);
 
   useEffect(() => {
     const syncPath = () => {
@@ -344,6 +369,7 @@ function App() {
 
   return (
     <div className="site-shell">
+      <OfferBanner pathname={pathname} />
       <Suspense fallback={<main className="section page-loading" aria-busy="true" />}>{page}</Suspense>
       {cartOpen || cakeBuilderOpen || scoopsDrawerOpen || boxDrawerOpen || sandwichesDrawerOpen || drinksFloatsDrawerOpen || partyBoxDrawerOpen ? (
         <button

@@ -18,7 +18,24 @@ const { buildWindows, buildPickupTimes, resolveDeliveryWindow } = require('./del
 
 // Pages customers reach from links: paying for an order, choosing a pickup or
 // delivery time, and their Rewards account. Mounted at /api.
+const messageTemplates = require('../lib/messageTemplates');
+const { renderMessageEmail } = require('../lib/orderEmail');
+
+// Account emails, in the words set under Marketing → Message builder (or pasted HTML).
+async function sendWords(id, email, vars) {
+  try {
+    const words = await messageTemplates.wordsFor(id, vars);
+    await communications.sendEmail(email, words.subject, words.text, 'support', null,
+      () => (words.html ? { html: words.html, attachments: [] }
+        : renderMessageEmail({ subject: words.subject, headline: words.headline || words.subject, text: words.text, button: vars.link ? { label: id === 'password-reset' ? 'Set a new password' : 'Open my account', link: vars.link } : null })));
+  } catch {
+    // Sign-in emails never block the request; the person can ask again.
+  }
+}
+
 const router = express.Router();
+// Website traffic and A/B tests (the site sends events here).
+router.use(require('./siteAnalyticsRoutes').publicRoutes);
 
 const handle = (fn) => async (req, res) => {
   try {
@@ -342,9 +359,10 @@ router.post('/account/orders/:id/edit', handle(async (req, res) => {
         payUrl = link;
       }
     } else if (updated.customer?.email && communications.enabled() && communications.emailConfigured('orders')) {
-      const due = `$${(payments.amountDueCents(updated) / 100).toFixed(2)}`;
-      const text = `Hi ${updated.customer.firstName || 'there'}, thanks for updating order #${orders.reference(updated)}. There's ${due} left to pay. We'll start making it once it's paid: ${link}`;
-      linkSent = await communications.sendEmail(updated.customer.email, `Pay the rest of order #${orders.reference(updated)}`, text, 'orders', null,
+      // Words from Marketing → Message builder ("Pay the rest").
+      const words = await messageTemplates.wordsFor('pay-rest', { ...(await messageTemplates.orderVars(updated)), payLink: link });
+      const text = words.text;
+      linkSent = await communications.sendEmail(updated.customer.email, words.subject, text, 'orders', null,
         (links) => communications.linkEmail('payment-link', updated, link, text, links))
         .then(() => true, () => false);
     }
@@ -409,15 +427,15 @@ async function sendAccountLink(req, { email, phone, app = false }) {
     if (!to || blocked) return;
     // From the app: a code to type in (the app can't open the link).
     const text = app
-      ? `Steel Barrel Creamery: your sign-in code is ${await customers.newSignInCode(record, { via: 'sms' })}. It works for 15 minutes.`
-      : `Steel Barrel Creamery: tap to open your account (works for 1 hour): ${link}`;
+      ? (await messageTemplates.wordsFor('signin-code', { code: await customers.newSignInCode(record, { via: 'sms' }), link })).sms
+      : (await messageTemplates.wordsFor('signin-link', { link })).sms;
     await communications.sendSms(to, text).catch(() => {});
   } else if (communications.emailConfigured('support')) {
     if (app) {
       const code = await customers.newSignInCode(record, { via: 'email' });
-      await communications.sendEmail(record.email, `Your Steel Barrel sign-in code: ${code}`, `Your sign-in code is ${code}. Type it into the Steel Barrel app. It works for 15 minutes.\n\nOn a computer instead? This link opens your account on the website for one hour: ${link}`, 'support').catch(() => {});
+      await sendWords('signin-code', record.email, { code, link });
     } else {
-      await communications.sendEmail(record.email, 'Your Steel Barrel Creamery account link', `Tap to open your account. The link works for one hour: ${link}`, 'support').catch(() => {});
+      await sendWords('signin-link', record.email, { link });
     }
   }
 }
@@ -474,7 +492,7 @@ router.post('/account/reset-request', handle(async (req, res) => {
   if (record && record.passwordHash && record.active !== false && communications.enabled() && communications.emailConfigured('support')) {
     const { token } = await customers.newResetLink(record._id);
     const link = `${auth.siteBase(req)}/reset-password?token=${token}`;
-    await communications.sendEmail(record.email, 'Reset your Steel Barrel Creamery password', `Here's a link to set a new password. It works once, for 48 hours: ${link}`, 'support').catch(() => {});
+    await sendWords('password-reset', record.email, { link });
   }
   res.json({ ok: true });
 }));

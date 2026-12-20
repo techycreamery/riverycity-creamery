@@ -37,6 +37,8 @@ const PERMISSION_LIST = [
   ['pricing.formulas', 'Pricing', 'Change pricing categories, formulas and territory adjustments', 'manager'],
   ['pricing.approve', 'Pricing', 'Approve prices, including local prices outside the band', 'manager'],
   ['territories.manage', 'Pricing', 'Add territories, choose their stores and set bands', 'owner'],
+  ['reports.view', 'Reports', 'See sales and website traffic reports', 'manager'],
+  ['experiments.manage', 'Reports', 'Run A/B tests on the website', 'manager'],
   ['customers.manage', 'Customers', 'Customers, the mailing list and subscriptions', 'manager'],
   ['marketing.manage', 'Marketing', 'Discounts, texts, campaigns and socials', 'manager'],
   ['website.manage', 'Website', 'The order page layout and stores', 'manager'],

@@ -21,10 +21,10 @@ function dietaryNote(item) {
 function enabled() { return process.env.NOTIFICATIONS_ENABLED === 'true' && mongoose.connection.readyState === 1; }
 function preferenceLink(email) { return `${siteUrl()}/communication-preferences#token=${signToken(email)}`; }
 
-const SMS_KINDS = ['sms', 'sms-reminder', 'sms-welcome', 'sms-marketing', 'sms-rate'];
+const SMS_KINDS = ['sms', 'sms-reminder', 'sms-welcome', 'sms-marketing', 'sms-rate', 'sms-auto'];
 // Kinds that wait out quiet hours. Confirmations and the opt-in confirmation
 // answer something the customer just did, so they go immediately.
-const QUIET_HOURS_KINDS = ['sms-reminder', 'sms-marketing', 'sms-rate'];
+const QUIET_HOURS_KINDS = ['sms-reminder', 'sms-marketing', 'sms-rate', 'sms-auto'];
 const BRAND = 'Steel Barrel Creamery';
 const HOUR = 60 * 60 * 1000;
 
@@ -75,6 +75,32 @@ function smsBody(message, order) {
     // "How was your order?" (words set under Campaigns, filled in when queued).
     case 'sms-rate': return `${String(message.text).trim()} Reply STOP to opt out.`;
     default: throw new Error(`Unknown SMS kind ${message.kind}.`);
+  }
+}
+
+// The words from the message builder (Marketing → Message builder), when there are any;
+// the built-in wording above otherwise (and if the builder can't be read).
+const templates = () => require('./messageTemplates');
+async function templatedSms(message, order) {
+  try {
+    if (message.kind === 'sms-auto') {
+      const automation = await templates().listAutomations().then((all) => all.find((entry) => String(entry._id) === message.automationId));
+      if (!automation?.sms?.on) return null;
+      return (await templates().renderAutomation(automation, order)).sms;
+    }
+    const id = message.kind === 'sms' ? 'order-confirmed'
+      : message.kind === 'sms-reminder' ? (order.fulfillmentMethod === 'delivery' ? 'reminder-delivery' : 'reminder-pickup')
+      : message.kind === 'sms-welcome' ? 'sms-welcome' : '';
+    if (!id) return smsBody(message, order);
+    const template = await templates().getBuiltIn(id);
+    if (!template.changed) return smsBody(message, order);
+    const vars = id === 'sms-welcome' ? { max: marketingCap() } : await templates().orderVars(order);
+    const body = templates().fill(template.sms.text, vars);
+    return message.kind === 'sms' ? `${templates().smsWithOptOut(body)}${/data rates/i.test(body) ? '' : ' Msg & data rates may apply.'}`
+      : templates().smsWithOptOut(body, { welcome: id === 'sms-welcome' });
+  } catch (error) {
+    if (message.kind === 'sms-auto') throw error;
+    return smsBody(message, order);
   }
 }
 
@@ -175,7 +201,7 @@ function linkEmail(kind, order, link, message, links = {}) {
 }
 
 // `rich(links)` may return { html, attachments } to send alongside the plain text.
-async function sendEmail(email, subject, text, purpose = 'orders', order = null, rich = null) {
+async function sendEmail(email, subject, text, purpose = 'orders', order = null, rich = null, confirmationWords = null) {
   // Preserve the original boolean marketing argument for existing callers.
   if (typeof purpose === 'boolean') purpose = purpose ? 'marketing' : 'orders';
   if (!emailConfigured(purpose)) throw new Error('Email sender is not configured.');
@@ -185,13 +211,14 @@ async function sendEmail(email, subject, text, purpose = 'orders', order = null,
     content: [{ type: 'text/plain', value: withFooter(text, purpose, unsubscribe) }]
   };
   if (purpose === 'orders' && order) {
-    const { html, attachments } = orderConfirmation(order, { unsubscribe, preferences: preferenceLink(email), manage: await manageLink(order) });
+    const { html, attachments } = confirmationWords?.html ? { html: confirmationWords.html, attachments: [] }
+      : orderConfirmation(order, { unsubscribe, preferences: preferenceLink(email), manage: await manageLink(order), ...(confirmationWords || {}) });
     payload.content.push({ type: 'text/html', value: html });
     payload.attachments = attachments;
   } else if (rich) {
     let preferences;
     try { preferences = preferenceLink(email); } catch { preferences = undefined; }
-    const { html, attachments } = rich({ unsubscribe, preferences });
+    const { html, attachments } = await rich({ unsubscribe, preferences });
     payload.content.push({ type: 'text/html', value: html });
     payload.attachments = attachments;
   }
@@ -272,21 +299,49 @@ async function processMessage(message, db = store.current(), live = enabled(), n
     // Asked after pickup or delivery, whether it was paid online or at the counter.
     if (!order || order.status !== 'Completed') return suppress('order-unavailable');
     if (await require('./ratingRequests').fullyRated(order)) return suppress('already-rated');
+  } else if (message.automationId) {
+    // Automatic messages from the builder: only while the order is still at the
+    // status that sent it (a "ready" text is wrong once it's been picked up).
+    if (!order) return suppress('order-unavailable');
+    if (message.wantStatus && order.status !== message.wantStatus) return suppress('status-changed');
   } else if (message.orderId && (!order || order.paymentStatus !== 'succeeded')) return suppress('order-unavailable');
-  if (order && /cancel|refund/i.test(order.status || '')) return suppress('order-cancelled');
+  if (order && /cancel|refund/i.test(order.status || '') && !(message.automationId && message.wantStatus === order.status)) return suppress('order-cancelled');
   if (order?.paymentTestMode && process.env.NOTIFICATIONS_ALLOW_TEST !== 'true') return suppress('test-payment');
   if (['sms', 'sms-reminder', 'sms-rate'].includes(message.kind) && order.communicationConsent?.orderSms !== true) return suppress('no-consent');
 
   if (isSms) {
-    const body = smsBody(message, order);
+    const body = await templatedSms(message, order);
+    if (!body) return suppress('message-removed');
     if (!live) return done({ status: 'dry-run', body, sentAt: now });
     const providerId = await sendSms(message.phone, body, message.category);
     return done({ status: 'accepted', body, providerId, acceptedAt: new Date(), sentAt: new Date() });
   }
-  const { subject, text } = emailContent(message, order, live);
+  if (message.kind === 'auto-email') {
+    const automation = (await templates().listAutomations()).find((entry) => String(entry._id) === message.automationId);
+    if (!automation?.enabled || !automation.email?.on) return suppress('message-removed');
+    const words = await templates().renderAutomation(automation, order);
+    if (!live) return done({ status: 'dry-run', subject: words.subject, body: withFooter(words.text, 'orders', unsubscribeUrl(message.email, 'orders')), sentAt: now });
+    const providerId = await sendEmail(message.email, words.subject, words.text, 'orders', null,
+      (links) => (automation.email.mode === 'html' ? { html: words.html, attachments: [] } : templates().renderAutomation(automation, order, { links }).then((out) => ({ html: out.html, attachments: out.attachments }))));
+    return done({ status: 'accepted', subject: words.subject, providerId, acceptedAt: new Date() });
+  }
+  let { subject, text } = emailContent(message, order, live);
   const purpose = message.kind === 'marketing' ? 'marketing' : message.kind === 'access' ? 'support' : 'orders';
+  // The order confirmation's subject and opening words can be changed in the builder.
+  let confirmationWords = null;
+  if (message.kind === 'email' && order) {
+    try {
+      const template = await templates().getBuiltIn('order-confirmed');
+      if (template.changed) {
+        const vars = await templates().orderVars(order);
+        subject = templates().fill(template.email.subject, vars);
+        confirmationWords = { headline: templates().fill(template.email.headline, vars), introText: templates().fill(template.email.text, vars),
+          html: template.email.mode === 'html' ? templates().fill(template.email.html, vars, { html: true }) : '' };
+      }
+    } catch { confirmationWords = null; }
+  }
   if (!live) return done({ status: 'dry-run', subject, body: withFooter(text, purpose, unsubscribeUrl(message.email, purpose)), sentAt: now });
-  const providerId = await sendEmail(message.email, subject, text, purpose, order);
+  const providerId = await sendEmail(message.email, subject, text, purpose, order, null, confirmationWords);
   return done({ status: 'accepted', providerId, acceptedAt: new Date() });
 }
 
@@ -372,7 +427,7 @@ async function startWorker() {
   const timer = setInterval(tick, 10000); timer.unref(); void tick();
 }
 module.exports = {
-  enabled, siteUrl, manageLink, record, queue, queueOrder, notifyOrder, orderText, orderEmailDetails, orderEmailDetailsText,
+  enabled, siteUrl, manageLink, windowText, templatedSms, record, queue, queueOrder, notifyOrder, orderText, orderEmailDetails, orderEmailDetailsText,
   smsBody, helpText, emailSender, emailConfigured, orderConfirmation, linkEmail, sendEmail, sendSms,
   processMessage, handleInboundSms, smsAudience, queueSmsCampaign, tick, startWorker, SMS_KINDS
 };
