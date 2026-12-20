@@ -6482,6 +6482,24 @@ body.size-sheet-open .order-support-launcher {
 .sellable-category-manager li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
 .sellable-category-manager li input { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(7, 58, 80, 0.25); min-width: 0; }
 .sellable-category-manager li .admin-muted { font-size: 0.85rem; white-space: nowrap; }
+.sellable-category-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.sellable-category-bar > .admin-link-button { font-size: 0.9rem; }
+.sellable-category-manager li.sellable-category-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.sellable-category-manager li.sellable-category-edit input { flex: 1 1 150px; }
+.sellable-category-manager select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; color: #073a50; }
+.sellable-category-manager .admin-link-button:disabled { opacity: 0.4; cursor: not-allowed; text-decoration: none; }
+.sellable-category-add { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; border-top: 1px dashed rgba(7, 58, 80, 0.15); }
+.sellable-category-add input { flex: 1 1 150px; font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(7, 58, 80, 0.25); min-width: 0; }
+.sellable-tags-field { display: grid; gap: 6px; grid-column: 1 / -1; }
+.sellable-tags-label { font-weight: 600; color: #073a50; font-size: 0.9rem; }
+.sellable-tags-input { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid rgba(7, 58, 80, 0.25); border-radius: 10px; background: #fff; min-height: 42px; }
+.sellable-tags-input input { flex: 1 1 140px; min-width: 120px; border: 0; outline: none; font: inherit; padding: 4px; background: transparent; }
+.sellable-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: #e8f1f5; color: #073a50; font-size: 0.88rem; font-weight: 600; }
+.sellable-tag button { border: 0; background: transparent; color: #5b7480; font-size: 1rem; line-height: 1; cursor: pointer; padding: 0 4px; }
+.sellable-tag button:hover { color: #073a50; }
+@media (max-width: 700px) {
+  .sellable-category-add { grid-template-columns: 1fr; }
+}
 .sellable-ordered { font-weight: 700; color: #073a50; }
 .sellable-ordered.is-zero { font-weight: 500; color: #7a8f9b; }
 .sellable-ordered-summary { margin: -4px 0 4px; }

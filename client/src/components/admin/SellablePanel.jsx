@@ -9,33 +9,28 @@ import PurchaseLines, { defaultPurchaseLines, linesForForm, linesForSave } from 
 import { showcaseProducts } from '../OrderSection';
 import { useTakeHomeSizeNames } from '../../lib/takeHomeSizes';
 
-// What the shop sells: ice cream products (which can use recipes), merchandise,
-// drinks and anything else. Stored as catalog items of type "sellable".
+// What the shop sells, in categories staff manage (Ice cream, Drinks,
+// Merchandise...), each made here or bought in, plus free tags (Sorbet, Pet
+// treats). Stored as catalog items of type "sellable".
 
 const money = (value, digits = 2) =>
   value == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 const unitMoney = (value) => (value == null ? '—' : money(value, value > 0 && value < 1 ? 4 : 2));
 const percent = (value) => (value == null ? '' : `${Math.round(value * 100)}%`);
 
-const KINDS = [
-  ['ice-cream', 'Ice cream'],
-  ['drink', 'Drinks'],
-  ['merchandise', 'Merchandise'],
-  ['other', 'Other']
-];
-const KIND_LABEL = { 'ice-cream': 'Ice cream', drink: 'Drink', merchandise: 'Merchandise', other: 'Other' };
-const PLACEHOLDER = {
-  'ice-cream': ['Chocolate', 'Ice cream, Sorbet, Pet treats...'],
-  drink: ['Root Beer, 12 oz can', 'Sodas, Coffee, Floats...'],
-  merchandise: ['Steel Barrel T-shirt', 'Apparel, Stickers, Mugs...'],
-  other: ['Gift card', '']
-};
+// A category's products are made here (a recipe, sold in sizes) or bought in
+// (what one costs, one price). Their kind follows: 'ice-cream' or 'other'.
+const MODE_LABEL = { made: 'Made here', bought: 'Bought in' };
+const kindFor = (category) => (category?.mode === 'made' ? 'ice-cream' : 'other');
+const PLACEHOLDER = { 'ice-cream': 'Chocolate', other: 'Root Beer, 12 oz can' };
+const tagKey = (name) => String(name || '').trim().toLowerCase();
 
-const blank = (kind) => ({
+const blank = (category) => ({
   type: 'sellable',
-  kind,
+  kind: kindFor(category),
+  categoryId: category?._id || '',
+  tags: [],
   name: '',
-  category: kind === 'ice-cream' ? 'Ice cream' : '',
   sku: '',
   price: '',
   cost: '',
@@ -48,22 +43,26 @@ const blank = (kind) => ({
   active: true,
   siteFlavor: '',
   recipeId: '',
-  lines: kind === 'ice-cream' ? defaultPurchaseLines() : []
+  lines: kindFor(category) === 'ice-cream' ? defaultPurchaseLines() : []
 });
 // The flavors on the website, for "Sells on the website as".
 const SITE_FLAVORS = showcaseProducts.filter((product) => product.kind === 'take-home').map((product) => product.title);
 
-function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
+function SellablePanel({ request, canEdit, authHeaders }) {
   const sizeNames = useTakeHomeSizeNames();
-  const merchMode = mode === 'merchandise';
   const [items, setItems] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [units, setUnits] = useState([]);
   const [dimensions, setDimensions] = useState({});
   const [suppliers, setSuppliers] = useState([]);
-  const [kindFilter, setKindFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState('');
   const [managingCategories, setManagingCategories] = useState(false);
   const [categoryEdits, setCategoryEdits] = useState({});
+  const [newCategory, setNewCategory] = useState({ name: '', mode: 'bought' });
+  const [managingTags, setManagingTags] = useState(false);
+  const [tagEdits, setTagEdits] = useState({});
+  const [tagDraft, setTagDraft] = useState('');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [form, setForm] = useState(null);
@@ -78,6 +77,7 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
     try {
       const payload = await request('/catalog');
       setItems(payload.items || []);
+      setCategories(payload.categories || []);
       setOrphans(payload.orderedWithoutProduct || []);
       setUnits(payload.units || []);
       setDimensions(payload.dimensions || {});
@@ -97,37 +97,43 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   const recipes = items.filter((item) => item.type === 'product');
   const ingredients = items.filter((item) => item.type === 'ingredient');
 
-  const inKind = (item) => item.type === 'sellable' && (merchMode ? item.kind === 'merchandise' : kindFilter === 'all' || item.kind === kindFilter);
-  const categoryKey = (name) => String(name || '').trim().toLowerCase();
-  // Every category in use (any case counts as the same one), with how many products
-  // are in it, overall and in the kind shown now.
-  const categories = useMemo(() => {
+  const categoryById = useMemo(() => Object.fromEntries(categories.map((entry) => [entry._id, entry])), [categories]);
+  const products = items.filter((item) => item.type === 'sellable');
+  const categoryOf = (item) => categoryById[item.categoryId] || null;
+  const countIn = (id) => products.filter((item) => (id === 'none' ? !categoryOf(item) : item.categoryId === id)).length;
+  const uncategorized = countIn('none');
+  const activeCategory = categoryFilter === 'all' || categoryFilter === 'none' || categoryById[categoryFilter] ? categoryFilter : 'all';
+  const inCategory = (item) => activeCategory === 'all' || (activeCategory === 'none' ? !categoryOf(item) : item.categoryId === activeCategory);
+
+  // Every tag in use (any case counts as the same one), with how many products
+  // have it, overall and in the category shown now.
+  const tags = useMemo(() => {
     const byKey = new Map();
-    for (const item of items) {
-      if (item.type !== 'sellable' || !String(item.category || '').trim()) continue;
-      const key = categoryKey(item.category);
-      if (!byKey.has(key)) byKey.set(key, { key, name: item.category.trim(), count: 0, shown: 0 });
-      const entry = byKey.get(key);
-      entry.count += 1;
-      if (inKind(item)) entry.shown += 1;
+    for (const item of products) {
+      for (const tag of item.tags || []) {
+        const key = tagKey(tag);
+        if (!byKey.has(key)) byKey.set(key, { key, name: tag, count: 0, shown: 0 });
+        const entry = byKey.get(key);
+        entry.count += 1;
+        if (inCategory(item)) entry.shown += 1;
+      }
     }
     return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [items, kindFilter, merchMode]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shownCategories = categories.filter((entry) => entry.shown);
-  const activeCategory = shownCategories.some((entry) => entry.key === categoryFilter) ? categoryFilter : '';
+  }, [items, activeCategory, categories]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownTags = tags.filter((entry) => entry.shown);
+  const activeTag = shownTags.some((entry) => entry.key === tagFilter) ? tagFilter : '';
 
-  const renameCategory = async (entry, to) => {
+  const renameTag = async (entry, to) => {
     const next = String(to || '').replace(/\s+/g, ' ').trim();
     if (next === entry.name) return;
-    if (!next && !window.confirm(`Remove the "${entry.name}" category? Its ${entry.count} product${entry.count === 1 ? '' : 's'} stay, with no category.`)) return;
-    const merging = next && categories.find((other) => other.key === categoryKey(next) && other.key !== entry.key);
-    if (merging && !window.confirm(`"${merging.name}" already exists. Move ${entry.count} product${entry.count === 1 ? '' : 's'} from "${entry.name}" into it?`)) return;
+    if (!next && !window.confirm(`Remove the "${entry.name}" tag from its ${entry.count} product${entry.count === 1 ? '' : 's'}?`)) return;
+    const merging = next && tags.find((other) => other.key === tagKey(next) && other.key !== entry.key);
+    if (merging && !window.confirm(`"${merging.name}" already exists. Merge ${entry.count} product${entry.count === 1 ? '' : 's'} tagged "${entry.name}" into it?`)) return;
     setError('');
     try {
-      const { updated } = await request('/catalog/categories/rename', { method: 'POST', body: { from: entry.name, to: next } });
-      setCategoryEdits((current) => ({ ...current, [entry.key]: undefined }));
-      if (categoryFilter === entry.key) setCategoryFilter(next ? categoryKey(next) : '');
-      if (form && categoryKey(form.category) === entry.key) setForm((current) => ({ ...current, category: next }));
+      const { updated } = await request('/catalog/tags/rename', { method: 'POST', body: { from: entry.name, to: next } });
+      setTagEdits((current) => ({ ...current, [entry.key]: undefined }));
+      if (tagFilter === entry.key) setTagFilter(next ? tagKey(next) : '');
       await load();
       setNote(next ? `Renamed on ${updated} product${updated === 1 ? '' : 's'}.` : `Removed from ${updated} product${updated === 1 ? '' : 's'}.`);
     } catch (renameError) {
@@ -135,11 +141,58 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
     }
   };
 
-  const visible = items.filter((item) => {
-    if (!inKind(item)) return false;
-    if (activeCategory && categoryKey(item.category) !== activeCategory) return false;
+  const categoryRequest = async (path, options, done) => {
+    setError('');
+    try {
+      const payload = await request(path, options);
+      if (payload.categories) setCategories(payload.categories);
+      if (done) await done(payload);
+      return payload;
+    } catch (categoryError) {
+      setError(categoryError.message);
+      return null;
+    }
+  };
+  const addCategory = (event) => {
+    event.preventDefault();
+    if (!newCategory.name.trim()) return;
+    categoryRequest('/product-categories', { method: 'POST', body: newCategory }, () => setNewCategory({ name: '', mode: 'bought' }));
+  };
+  const saveCategoryName = (category) => {
+    const name = (categoryEdits[category._id] ?? category.name).trim();
+    if (!name || name === category.name) return;
+    categoryRequest(`/product-categories/${category._id}`, { method: 'PATCH', body: { name } }, () => setCategoryEdits((current) => ({ ...current, [category._id]: undefined })));
+  };
+  const changeCategoryMode = (category, mode) => {
+    const count = countIn(category._id);
+    if (
+      count &&
+      !window.confirm(
+        mode === 'made'
+          ? `Make "${category.name}" made here? Its ${count} product${count === 1 ? '' : 's'} switch to a recipe and sizes.`
+          : `Make "${category.name}" bought in? Its ${count} product${count === 1 ? '' : 's'} switch to one price and a cost to buy; their sizes stop showing.`
+      )
+    )
+      return;
+    categoryRequest(`/product-categories/${category._id}`, { method: 'PATCH', body: { mode } }, () => load());
+  };
+  const moveCategory = (index, to) => {
+    if (to < 0 || to >= categories.length) return;
+    const ids = categories.map((entry) => entry._id);
+    const [id] = ids.splice(index, 1);
+    ids.splice(to, 0, id);
+    categoryRequest('/product-categories/order', { method: 'PUT', body: { ids } });
+  };
+  const deleteCategory = (category) => {
+    if (!window.confirm(`Delete the "${category.name}" category?`)) return;
+    categoryRequest(`/product-categories/${category._id}`, { method: 'DELETE' }, () => activeCategory === category._id && setCategoryFilter('all'));
+  };
+
+  const visible = products.filter((item) => {
+    if (!inCategory(item)) return false;
+    if (activeTag && !(item.tags || []).some((tag) => tagKey(tag) === activeTag)) return false;
     const query = search.trim().toLowerCase();
-    return !query || [item.name, item.category, item.sku, item.supplier].join(' ').toLowerCase().includes(query);
+    return !query || [item.name, categoryOf(item)?.name, ...(item.tags || []), item.sku, item.supplier].join(' ').toLowerCase().includes(query);
   });
   if (sortBy === 'ordered') visible.sort((a, b) => (b.ordered || 0) - (a.ordered || 0) || a.name.localeCompare(b.name));
   const sizeBreakdown = (item) =>
@@ -156,9 +209,9 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   };
   const isDirty = Boolean(form) && canEdit && dirtyKey(form) !== baseline;
 
-  const startNew = (kind) => {
+  const startNew = () => {
     setSelectedId('');
-    openForm(blank(kind));
+    openForm(blank(categoryById[activeCategory] || categories[0] || null));
     setPreview(null);
     setError('');
     setNote('');
@@ -172,8 +225,9 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
     openForm({
       type: 'sellable',
       kind: item.kind || 'other',
+      categoryId: categoryOf(item) ? item.categoryId : '',
+      tags: item.tags || [],
       name: item.name,
-      category: item.category || '',
       sku: item.sku || '',
       price: item.price == null ? '' : String(item.price),
       cost: item.cost == null ? '' : String(item.cost),
@@ -215,11 +269,24 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   }, [costKey, selectedId, request]);
 
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  // Picking a category sets how the product works: made here gets sizes.
+  const pickCategory = (id) =>
+    setForm((current) => {
+      const kind = kindFor(categoryById[id]);
+      return { ...current, categoryId: id, kind, lines: kind === 'ice-cream' && !current.lines?.length ? defaultPurchaseLines() : current.lines };
+    });
+  const addTag = (value) => {
+    const tag = String(value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    setTagDraft('');
+    if (!tag) return;
+    setForm((current) => (current.tags.some((entry) => tagKey(entry) === tagKey(tag)) ? current : { ...current, tags: [...current.tags, tags.find((entry) => entry.key === tagKey(tag))?.name || tag] }));
+  };
+  const removeTag = (tag) => setForm((current) => ({ ...current, tags: current.tags.filter((entry) => entry !== tag) }));
   // The other product already selling a website flavor, if any.
   const siteFlavorOwner = (flavor) => items.find((item) => item.type === 'sellable' && item._id !== selectedId && item.siteFlavor === flavor)?.name || '';
   const applyLinesToAll = async () => {
-    const count = items.filter((item) => item.type === 'sellable' && item.kind === 'ice-cream' && item._id !== selectedId).length;
-    if (!window.confirm(`Give all ${count} other ice cream products these sizes, prices, amounts and icons? Their own sizes are replaced, and the website changes right away.`)) return;
+    const count = products.filter((item) => item.kind === 'ice-cream' && item._id !== selectedId).length;
+    if (!window.confirm(`Give all ${count} other made-here products these sizes, prices, amounts and icons? Their own sizes are replaced, and the website changes right away.`)) return;
     setError('');
     setNote('');
     try {
@@ -281,7 +348,6 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
     }
   };
 
-  const title = merchMode ? 'Merchandise' : 'Products';
   const unitOf = (item) => (item.type === 'product' ? item.yieldUnit : item.unit);
 
   return (
@@ -290,78 +356,150 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
       <div className="admin-card admin-split-list">
         <div className="admin-panel-head">
           <div className="info-tip-heading">
-            <h2>{title}</h2>
-            {merchMode ? (
-              <InfoTip label="About merchandise" title="Merchandise">
-                <span>Merchandise is anything you sell that isn&rsquo;t food: apparel, stickers, mugs, gift cards. Enter what one costs you to buy and what it sells for, and keep count of how many you have.</span>
-              </InfoTip>
-            ) : (
-              <InfoTip label="About products" title="Products">
-                <span>
-                  <strong>Products</strong> are what you sell. An ice cream product can use your <strong>recipes</strong>: a Chocolate Pint uses 1 pint of the Chocolate recipe and a pint container, and its cost is worked out from them.
-                </span>
-                <span>Drinks and merchandise you buy in (a can of soda, a T-shirt) just need what one costs you. A product can have both, such as a float made from a soda and a scoop.</span>
-                <span>The count on each one is how many have been ordered, not counting cancelled orders.</span>
-              </InfoTip>
-            )}
+            <h2>Products</h2>
+            <InfoTip label="About products" title="Products">
+              <span>
+                <strong>Products</strong> are what you sell, in <strong>categories</strong> you set up (Edit categories). A <strong>made here</strong>{' '}
+                category&rsquo;s products are filled from a <strong>recipe</strong> and sold in sizes like Pint and Quart; a <strong>bought in</strong> one&rsquo;s
+                have what one costs you, a supplier and one price.
+              </span>
+              <span>Tags (Sorbet, Pet treats, Vegan…) are short labels for finding products. A product can have any number.</span>
+              <span>The count on each one is how many have been ordered, not counting cancelled orders.</span>
+            </InfoTip>
           </div>
           {canEdit ? (
-            <button type="button" className="admin-button admin-button-primary" onClick={() => guard(() => startNew(merchMode ? 'merchandise' : 'ice-cream'))}>
-              + {merchMode ? 'Merchandise' : 'Product'}
+            <button type="button" className="admin-button admin-button-primary" onClick={() => guard(() => startNew())} disabled={!categories.length}>
+              + Product
             </button>
           ) : null}
         </div>
-        {merchMode ? null : (
-          <div className="admin-segmented admin-segmented-wrap" role="group" aria-label="Show">
-            {[['all', 'All'], ...KINDS].map(([id, label]) => (
-              <button key={id} type="button" className={kindFilter === id ? 'is-active' : ''} onClick={() => setKindFilter(id)}>
-                {label}
+        <div className="sellable-category-bar">
+          <div className="admin-segmented admin-segmented-wrap" role="group" aria-label="Category">
+            <button type="button" className={activeCategory === 'all' ? 'is-active' : ''} onClick={() => setCategoryFilter('all')}>
+              All
+            </button>
+            {categories.map((category) => (
+              <button key={category._id} type="button" className={activeCategory === category._id ? 'is-active' : ''} onClick={() => setCategoryFilter(category._id)}>
+                {category.name}
               </button>
             ))}
-          </div>
-        )}
-        {shownCategories.length ? (
-          <div className="sellable-categories">
-            <div className="sellable-category-chips" role="group" aria-label="Category">
-              <span className="admin-muted">Category</span>
-              <button type="button" className={!activeCategory ? 'is-active' : ''} onClick={() => setCategoryFilter('')}>
-                All
+            {uncategorized ? (
+              <button type="button" className={activeCategory === 'none' ? 'is-active' : ''} onClick={() => setCategoryFilter('none')}>
+                No category ({uncategorized})
               </button>
-              {shownCategories.map((entry) => (
-                <button key={entry.key} type="button" className={activeCategory === entry.key ? 'is-active' : ''} onClick={() => setCategoryFilter(entry.key)}>
+            ) : null}
+          </div>
+          {canEdit ? (
+            <button type="button" className="admin-link-button" onClick={() => setManagingCategories((open) => !open)} aria-expanded={managingCategories}>
+              {managingCategories ? 'Done' : 'Edit categories'}
+            </button>
+          ) : null}
+        </div>
+        {!categories.length ? (
+          <p className="admin-muted">
+            No categories yet. {canEdit ? 'Add them under Edit categories, such as Ice cream (made here) and Drinks (bought in).' : 'An owner or manager can add them.'}
+          </p>
+        ) : null}
+        {managingCategories && canEdit ? (
+          <div className="sellable-category-manager">
+            <p className="admin-muted">
+              <strong>Made here</strong>: filled from a recipe and sold in sizes (pints, quarts). <strong>Bought in</strong>: what one costs you and one price.
+              A category can be deleted once nothing is in it.
+            </p>
+            <ul>
+              {categories.map((category, index) => {
+                const value = categoryEdits[category._id] ?? category.name;
+                const count = countIn(category._id);
+                return (
+                  <li key={category._id} className="sellable-category-edit">
+                    <input
+                      value={value}
+                      maxLength={40}
+                      onChange={(event) => setCategoryEdits((current) => ({ ...current, [category._id]: event.target.value }))}
+                      onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), saveCategoryName(category))}
+                      onBlur={() => saveCategoryName(category)}
+                      aria-label={`Name of ${category.name}`}
+                    />
+                    <select value={category.mode} onChange={(event) => changeCategoryMode(category, event.target.value)} aria-label={`How ${category.name} products work`}>
+                      <option value="made">{MODE_LABEL.made}</option>
+                      <option value="bought">{MODE_LABEL.bought}</option>
+                    </select>
+                    <span className="admin-muted">
+                      {count} product{count === 1 ? '' : 's'}
+                    </span>
+                    <span className="order-page-layout-arrows">
+                      <button type="button" onClick={() => moveCategory(index, index - 1)} disabled={index === 0} aria-label={`Move ${category.name} up`}>
+                        ↑
+                      </button>
+                      <button type="button" onClick={() => moveCategory(index, index + 1)} disabled={index === categories.length - 1} aria-label={`Move ${category.name} down`}>
+                        ↓
+                      </button>
+                    </span>
+                    <button
+                      type="button"
+                      className="admin-link-button"
+                      onClick={() => deleteCategory(category)}
+                      disabled={Boolean(count)}
+                      title={count ? 'Move its products to another category first' : undefined}
+                    >
+                      Delete
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <form className="sellable-category-add" onSubmit={addCategory}>
+              <input value={newCategory.name} maxLength={40} placeholder="New category, like Cakes" onChange={(event) => setNewCategory((current) => ({ ...current, name: event.target.value }))} aria-label="New category name" />
+              <select value={newCategory.mode} onChange={(event) => setNewCategory((current) => ({ ...current, mode: event.target.value }))} aria-label="How its products work">
+                <option value="made">{MODE_LABEL.made}</option>
+                <option value="bought">{MODE_LABEL.bought}</option>
+              </select>
+              <button type="submit" className="admin-button" disabled={!newCategory.name.trim()}>
+                Add category
+              </button>
+            </form>
+          </div>
+        ) : null}
+        {shownTags.length ? (
+          <div className="sellable-categories">
+            <div className="sellable-category-chips" role="group" aria-label="Tags">
+              <span className="admin-muted">Tags</span>
+              <button type="button" className={!activeTag ? 'is-active' : ''} onClick={() => setTagFilter('')}>
+                Any
+              </button>
+              {shownTags.map((entry) => (
+                <button key={entry.key} type="button" className={activeTag === entry.key ? 'is-active' : ''} onClick={() => setTagFilter(entry.key)}>
                   {entry.name} <small>{entry.shown}</small>
                 </button>
               ))}
               {canEdit ? (
-                <button type="button" className="admin-link-button" onClick={() => setManagingCategories((open) => !open)} aria-expanded={managingCategories}>
-                  {managingCategories ? 'Done' : 'Edit categories'}
+                <button type="button" className="admin-link-button" onClick={() => setManagingTags((open) => !open)} aria-expanded={managingTags}>
+                  {managingTags ? 'Done' : 'Edit tags'}
                 </button>
               ) : null}
             </div>
-            {managingCategories && canEdit ? (
+            {managingTags && canEdit ? (
               <div className="sellable-category-manager">
-                <p className="admin-muted">
-                  Rename a category to change it on every product in it, or remove it. To add one, type a new name in a product&rsquo;s Category box.
-                </p>
+                <p className="admin-muted">Rename a tag to change it on every product that has it, or remove it. To add one, type it in a product&rsquo;s Tags.</p>
                 <ul>
-                  {categories.map((entry) => {
-                    const value = categoryEdits[entry.key] ?? entry.name;
+                  {tags.map((entry) => {
+                    const value = tagEdits[entry.key] ?? entry.name;
                     return (
                       <li key={entry.key}>
                         <input
                           value={value}
-                          maxLength={60}
-                          onChange={(event) => setCategoryEdits((current) => ({ ...current, [entry.key]: event.target.value }))}
-                          onKeyDown={(event) => event.key === 'Enter' && value.trim() && renameCategory(entry, value)}
+                          maxLength={40}
+                          onChange={(event) => setTagEdits((current) => ({ ...current, [entry.key]: event.target.value }))}
+                          onKeyDown={(event) => event.key === 'Enter' && value.trim() && renameTag(entry, value)}
                           aria-label={`Rename ${entry.name}`}
                         />
                         <span className="admin-muted">
                           {entry.count} product{entry.count === 1 ? '' : 's'}
                         </span>
-                        <button type="button" className="admin-button" disabled={!value.trim() || value.trim() === entry.name} onClick={() => renameCategory(entry, value)}>
+                        <button type="button" className="admin-button" disabled={!value.trim() || value.trim() === entry.name} onClick={() => renameTag(entry, value)}>
                           Rename
                         </button>
-                        <button type="button" className="admin-link-button" onClick={() => renameCategory(entry, '')}>
+                        <button type="button" className="admin-link-button" onClick={() => renameTag(entry, '')}>
                           Remove
                         </button>
                       </li>
@@ -381,12 +519,12 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
         </div>
         {!visible.length && !search ? (
           <p className="admin-muted">
-            {merchMode
-              ? 'No merchandise yet. Add T-shirts, stickers, mugs and anything else you sell that isn’t food.'
-              : 'Nothing here yet. Add what you sell: pints and cakes (built from your recipes), drinks, merchandise and anything else.'}
+            {activeCategory === 'all'
+              ? 'Nothing here yet. Add what you sell: pints and cakes (built from your recipes), drinks, merchandise and anything else.'
+              : 'Nothing in this category yet.'}
           </p>
         ) : null}
-        {!merchMode && orphans.length ? (
+        {orphans.length ? (
           <details className="sellable-orphans">
             <summary>
               {orphans.reduce((sum, entry) => sum + entry.ordered, 0)} ordered item{orphans.reduce((sum, entry) => sum + entry.ordered, 0) === 1 ? '' : 's'} have no product here
@@ -413,8 +551,8 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
                     {item.active === false ? <span className="recipe-stage recipe-stage-archived">Not selling</span> : null}
                   </strong>
                   <span>
-                    {KIND_LABEL[item.kind] || 'Other'}
-                    {item.category ? ` · ${item.category}` : ''}
+                    {categoryOf(item)?.name || 'No category'}
+                    {item.tags?.length ? ` · ${item.tags.join(', ')}` : ''}
                     {item.sku ? ` · ${item.sku}` : ''}
                     {item.onHand != null ? ` · ${item.onHand} on hand` : ''}
                     {item.kind === 'ice-cream' && !item.recipeId ? ' · No recipe yet' : ''}
@@ -451,9 +589,9 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
         {!form ? null : (
           <form className="admin-form-card" onSubmit={save}>
             <div className="admin-panel-head">
-              <h2>{selectedId ? form.name || 'Edit' : `New ${merchMode ? 'merchandise' : 'product'}`}</h2>
+              <h2>{selectedId ? form.name || 'Edit' : 'New product'}</h2>
               <span className="recipe-head-side">
-                <span className="admin-pill">{KIND_LABEL[form.kind]}</span>
+                {categoryById[form.categoryId] ? <span className="admin-pill">{MODE_LABEL[categoryById[form.categoryId].mode]}</span> : null}
                 <button type="button" className="admin-close-x" onClick={closeForm} aria-label="Close">
                   ×
                 </button>
@@ -470,32 +608,66 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
             <div className="admin-field-row">
               <label>
                 Name
-                <input value={form.name} onChange={(event) => set('name', event.target.value)} required disabled={!canEdit} placeholder={PLACEHOLDER[form.kind][0]} />
+                <input value={form.name} onChange={(event) => set('name', event.target.value)} required disabled={!canEdit} placeholder={PLACEHOLDER[form.kind] || PLACEHOLDER.other} />
               </label>
               <label>
-                Type
-                <select value={form.kind} onChange={(event) => set('kind', event.target.value)} disabled={!canEdit}>
-                  {KINDS.map(([id]) => (
-                    <option key={id} value={id}>
-                      {KIND_LABEL[id]}
+                Category
+                <select value={form.categoryId} onChange={(event) => pickCategory(event.target.value)} disabled={!canEdit} required={categories.length > 0}>
+                  {!form.categoryId ? <option value="">Choose a category…</option> : null}
+                  {categories.map((category) => (
+                    <option key={category._id} value={category._id}>
+                      {category.name} ({MODE_LABEL[category.mode].toLowerCase()})
                     </option>
                   ))}
                 </select>
               </label>
             </div>
             <div className="admin-field-row">
-              <label>
-                Category
-                <input value={form.category} onChange={(event) => set('category', event.target.value)} disabled={!canEdit} placeholder={PLACEHOLDER[form.kind][1]} list="sellable-category-list" maxLength={60} />
-                <datalist id="sellable-category-list">
-                  {categories.map((entry) => (
-                    <option key={entry.key} value={entry.name} />
+              <div className="sellable-tags-field">
+                <span className="sellable-tags-label">Tags (optional)</span>
+                <div className="sellable-tags-input">
+                  {form.tags.map((tag) => (
+                    <span key={tag} className="sellable-tag">
+                      {tag}
+                      {canEdit ? (
+                        <button type="button" onClick={() => removeTag(tag)} aria-label={`Remove tag ${tag}`}>
+                          ×
+                        </button>
+                      ) : null}
+                    </span>
                   ))}
-                </datalist>
-                {form.category.trim() && !categories.some((entry) => entry.key === categoryKey(form.category)) ? (
-                  <small className="admin-muted">New category: saves with this product.</small>
-                ) : null}
-              </label>
+                  {canEdit ? (
+                    <input
+                      value={tagDraft}
+                      list="sellable-tag-list"
+                      maxLength={40}
+                      placeholder={form.tags.length ? 'Add a tag' : 'Sorbet, Vegan, Pet treats…'}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        if (value.endsWith(',')) addTag(value.slice(0, -1));
+                        else setTagDraft(value);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          addTag(tagDraft);
+                        } else if (event.key === 'Backspace' && !tagDraft && form.tags.length) {
+                          removeTag(form.tags[form.tags.length - 1]);
+                        }
+                      }}
+                      onBlur={() => tagDraft.trim() && addTag(tagDraft)}
+                      aria-label="Add a tag"
+                    />
+                  ) : null}
+                  <datalist id="sellable-tag-list">
+                    {tags
+                      .filter((entry) => !form.tags.some((tag) => tagKey(tag) === entry.key))
+                      .map((entry) => (
+                        <option key={entry.key} value={entry.name} />
+                      ))}
+                  </datalist>
+                </div>
+              </div>
               <label>
                 SKU (optional)
                 <input value={form.sku} onChange={(event) => set('sku', event.target.value)} disabled={!canEdit} placeholder="SB-TEE-M" />

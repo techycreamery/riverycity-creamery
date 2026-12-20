@@ -83,7 +83,6 @@ test('the tidy-up gives each website flavor one product, tied to its recipe', ()
   assert.equal(choc.product._id, 's1');
   assert.equal(choc.fields.name, 'Chocolate');
   assert.equal(choc.fields.recipeId, 'r1');
-  assert.equal(choc.fields.category, 'Ice cream');
   assert.deepEqual(choc.fields.components, [{ itemId: 'lid', quantity: 1, unit: 'each' }], 'other things it used stay');
   assert.deepEqual(choc.fields.sizes.map((line) => [line.name, line.price, line.unit, line.icon]), [
     ['Pint', 7.95, 'pint', 'pint'],

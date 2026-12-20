@@ -289,6 +289,15 @@ function cleanItem(input, existingItems = [], selfId = '') {
     // of Chocolate uses 1 pint of the Chocolate recipe and a pint container), have a
     // bought-in cost (a T-shirt, a can of soda), or both.
     item.kind = SELLABLE_KINDS.includes(input.kind) ? input.kind : 'other';
+    // Its category (lib/productCategories.js, which also sets kind from it) and
+    // tags. The old free-text category isn't used for products any more.
+    item.categoryId = String(input.categoryId || '').slice(0, 64);
+    try {
+      item.tags = require('./productCategories').cleanTags(input.tags);
+    } catch (error) {
+      throw new CatalogError(error.message);
+    }
+    item.category = '';
     item.sku = String(input.sku || '').trim().slice(0, 60);
     const noCost = input.cost === '' || input.cost == null;
     if (!noCost && !(Number(input.cost) >= 0)) throw new CatalogError('Enter what one costs to buy, or leave it blank.');

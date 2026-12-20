@@ -1211,7 +1211,14 @@ router.get('/catalog', anyone, handle(async (req, res) => {
   items.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
   const { counts, unmatched } = orderedCounts(items.filter((item) => item.type === 'sellable'), flavorLinks.linkOrders(allOrders, items));
   const described = catalog.describe(items).map((item) => (counts.has(item._id) ? { ...item, ...counts.get(item._id) } : item));
-  res.json({ items: described, units: catalog.UNITS, dimensions: catalog.DIMENSION_LABELS, allergens: catalog.ALLERGENS, orderedWithoutProduct: unmatched });
+  res.json({
+    items: described,
+    categories: await require('../lib/productCategories').list(),
+    units: catalog.UNITS,
+    dimensions: catalog.DIMENSION_LABELS,
+    allergens: catalog.ALLERGENS,
+    orderedWithoutProduct: unmatched
+  });
 }));
 
 // Works out a draft's cost without saving it, for the live total in the form.
@@ -1220,7 +1227,8 @@ router.post('/catalog/preview', anyone, handle(async (req, res) => {
   const id = String(req.body?.id || '__draft__');
   let draft;
   try {
-    draft = catalog.cleanItem({ ...req.body, name: req.body?.name || 'Draft' }, items.filter((item) => item._id !== id), id);
+    const body = await withCategory(req.body || {}, { required: false });
+    draft = catalog.cleanItem({ ...body, name: body.name || 'Draft' }, items.filter((item) => item._id !== id), id);
   } catch (error) {
     return res.json({ item: null, error: error.message });
   }
@@ -1229,11 +1237,28 @@ router.post('/catalog/preview', anyone, handle(async (req, res) => {
   res.json({ item: described });
 }));
 
+// A product's kind comes from its category: made-here categories are ice
+// cream (recipe and sizes), bought-in ones aren't. Until categories are set
+// up, the kind sent is kept.
+async function withCategory(body = {}, { required = true } = {}) {
+  if (body.type !== 'sellable') return body;
+  const productCategories = require('../lib/productCategories');
+  const categories = await productCategories.list();
+  if (!categories.length) return body;
+  const category = categories.find((entry) => entry._id === body.categoryId);
+  if (!category) {
+    if (required) throw userError('Choose a category.');
+    return body;
+  }
+  return { ...body, kind: productCategories.kindFor(category) };
+}
+
 async function saveCatalogItem(req, id) {
   const items = await catalogItems.list();
+  const body = await withCategory(req.body || {});
   let clean;
   try {
-    clean = catalog.cleanItem(req.body || {}, items, id || '');
+    clean = catalog.cleanItem(body, items, id || '');
   } catch (error) {
     catalogFail(error);
   }
@@ -1345,19 +1370,58 @@ router.patch('/catalog/:id', managers, handle(async (req, res) => {
   res.json({ item: catalog.describe(items).find((item) => item._id === saved._id) });
 }));
 
-// Renames a product category on every product in it (case doesn't matter), or
-// clears it when the new name is empty. Renaming to a category that already
-// exists merges the two.
-router.post('/catalog/categories/rename', managers, handle(async (req, res) => {
+// Renames a product tag on every product that has it (case doesn't matter),
+// merging into a tag a product already has, or removes it when the new name
+// is empty.
+router.post('/catalog/tags/rename', managers, handle(async (req, res) => {
+  const { renameTag } = require('../lib/productCategories');
   const from = String(req.body?.from || '').replace(/\s+/g, ' ').trim();
-  const to = String(req.body?.to || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-  if (!from) return res.status(400).json({ error: 'Choose a category to rename.' });
-  const by = req.admin?.name || req.admin?.email || 'Staff';
+  const to = String(req.body?.to || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!from) return res.status(400).json({ error: 'Choose a tag to rename.' });
   const items = await catalogItems.list();
-  const matches = items.filter((item) => item.type === 'sellable' && String(item.category || '').trim().toLowerCase() === from.toLowerCase());
-  if (!matches.length) return res.status(404).json({ error: `No products are in "${from}".` });
-  for (const item of matches) await catalogItems.update(item._id, { category: to, updatedBy: by });
+  const matches = items.filter((item) => item.type === 'sellable' && (item.tags || []).some((tag) => tag.toLowerCase() === from.toLowerCase()));
+  if (!matches.length) return res.status(404).json({ error: `No products are tagged "${from}".` });
+  for (const item of matches) await catalogItems.update(item._id, { tags: renameTag(item.tags, from, to), updatedBy: actorName(req) });
   res.json({ updated: matches.length });
+}));
+
+// Product categories (lib/productCategories.js): add, rename, made here or
+// bought in, put in order, delete when empty.
+router.post('/product-categories', managers, handle(async (req, res) => {
+  const productCategories = require('../lib/productCategories');
+  const category = await productCategories.create(req.body || {});
+  res.status(201).json({ category, categories: await productCategories.list() });
+}));
+
+router.put('/product-categories/order', managers, handle(async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
+  res.json({ categories: await require('../lib/productCategories').reorder(ids) });
+}));
+
+router.patch('/product-categories/:id', managers, handle(async (req, res) => {
+  const productCategories = require('../lib/productCategories');
+  const category = await productCategories.update(req.params.id, { name: req.body?.name, mode: req.body?.mode });
+  // Switching between made here and bought in changes how its products work.
+  let changed = 0;
+  if (req.body?.mode !== undefined) {
+    const kind = productCategories.kindFor(category);
+    const items = await catalogItems.list();
+    for (const item of items.filter((entry) => entry.type === 'sellable' && entry.categoryId === category._id && entry.kind !== kind)) {
+      await catalogItems.update(item._id, { kind, updatedBy: actorName(req) });
+      changed += 1;
+    }
+    if (changed) await flavorPrices.reload();
+  }
+  res.json({ category, changed, categories: await productCategories.list() });
+}));
+
+router.delete('/product-categories/:id', managers, handle(async (req, res) => {
+  const productCategories = require('../lib/productCategories');
+  const items = await catalogItems.list();
+  const inIt = items.filter((item) => item.type === 'sellable' && item.categoryId === req.params.id);
+  if (inIt.length) throw userError(`Move its ${inIt.length} product${inIt.length === 1 ? '' : 's'} to another category first.`);
+  await productCategories.remove(req.params.id);
+  res.json({ categories: await productCategories.list() });
 }));
 
 // Copies one product's purchase lines (names, prices, amounts, icons) to every

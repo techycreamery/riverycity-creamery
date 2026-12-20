@@ -61,8 +61,7 @@ function plan(items, flavors) {
       sizes: lines,
       price: lines[0].price,
       // The recipe moves to recipeId; anything else it used stays.
-      components: (product?.components || []).filter((line) => line.itemId !== recipeId),
-      category: !product?.category || /^pints?$/i.test(product.category) ? 'Ice cream' : product.category
+      components: (product?.components || []).filter((line) => line.itemId !== recipeId)
     };
     changes.push({ flavor, product, recipe: recipeId ? items.find((item) => item._id === recipeId) : null, fields });
   }
