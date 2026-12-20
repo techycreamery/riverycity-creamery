@@ -95,13 +95,14 @@ async function cleanRule(input, { me, canManage, existing = {} }) {
   return out;
 }
 
-// Rules a person can see: their own, and team rules that include them (managers see all team rules).
-async function rulesFor(me, role) {
+// Rules a person can see: their own, and team rules that include them. seesAll:
+// they can set team notifications (permission notifications.team), so see every team rule.
+async function rulesFor(me, seesAll) {
   const all = await rules.list();
   const mine = [];
   for (const rule of all) {
     if (rule.scope === 'personal' && rule.ownerId === me) mine.push(rule);
-    else if (rule.scope === 'team' && (['owner', 'manager'].includes(role) || (await recipientIds(rule)).includes(me))) mine.push(rule);
+    else if (rule.scope === 'team' && (seesAll === true || (await recipientIds(rule)).includes(me))) mine.push(rule);
   }
   return mine.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 }

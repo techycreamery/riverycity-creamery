@@ -7,7 +7,7 @@ const blankTask = { title: '', dueDate: '', assigneeId: '', notes: '', orderId: 
 const statusClass = (status) => `task-status task-status-${status.toLowerCase().replace(/\s+/g, '-')}`;
 const dueLabel = (date) => new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-function TasksPanel({ request, team, groups = [], me, role, prefill, focusTaskId, onOpenOrder, onRefreshOverview }) {
+function TasksPanel({ request, team, groups = [], me, canEditRules = false, prefill, focusTaskId, onOpenOrder, onRefreshOverview }) {
   const [view, setView] = useState('tasks');
   const [tasks, setTasks] = useState([]);
   const [form, setForm] = useState(blankTask);
@@ -90,7 +90,7 @@ function TasksPanel({ request, team, groups = [], me, role, prefill, focusTaskId
   const mineOpen = tasks.filter((task) => task.assigneeId === me && task.status !== 'Complete').length;
   const personLabel = (person) => (person._id === me ? `${person.name} (me)` : person.name);
   const assigneeValue = (task) => task.assigneeId || (task.groupId ? `group:${task.groupId}` : '');
-  const canTake = (task) => !task.assigneeId && task.status !== 'Complete' && team.some((person) => person._id === me) && (!task.groupId || myGroupIds.includes(task.groupId) || role !== 'staff');
+  const canTake = (task) => !task.assigneeId && task.status !== 'Complete' && team.some((person) => person._id === me) && (!task.groupId || myGroupIds.includes(task.groupId) || canEditRules);
   // People, then groups, for the "Assign to" menus.
   const assigneeOptions = (extra) => (
     <>
@@ -127,7 +127,7 @@ function TasksPanel({ request, team, groups = [], me, role, prefill, focusTaskId
       </div>
 
       {view === 'rules' ? (
-        <TaskRulesPanel request={request} team={team} groups={groups} canEdit={role !== 'staff'} />
+        <TaskRulesPanel request={request} team={team} groups={groups} canEdit={canEditRules} />
       ) : (
         <div className="admin-grid-two tasks-grid">
           <form className="admin-card admin-form-card" onSubmit={save}>

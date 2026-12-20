@@ -8,7 +8,9 @@ const staffUsers = require('../lib/staffUsers');
 const communications = require('../lib/communications');
 const communicationStore = require('../lib/communicationStore');
 const { withFooter, unsubscribeUrl } = require('../lib/emailFooter');
-const { requireAdmin, actorName } = require('../lib/adminAuth');
+const { can, allows, actorName, rolesChanged } = require('../lib/adminAuth');
+const permissions = require('../lib/permissions');
+const staffPhotos = require('../lib/staffPhotos');
 const payments = require('../lib/orderPayments');
 
 // Back office: orders and their workflow, messages, payment and scheduling links,
@@ -17,9 +19,6 @@ const router = express.Router();
 
 const stores = require('../lib/stores');
 const smsDelivery = require('../lib/smsDelivery');
-const anyone = requireAdmin();
-const managers = requireAdmin('owner', 'manager');
-const owners = requireAdmin('owner');
 
 const messages = store.collection('messages');
 const tasks = store.collection('tasks');
@@ -87,10 +86,23 @@ function withLabels(order) {
 }
 
 // ---- Who am I ----
-router.get('/me', anyone, (req, res) => res.json({ admin: req.admin, roles: staffUsers.ROLES }));
+router.get('/me', can(), handle(async (req, res) => {
+  const photoUrl = staffPhotos.urlFor(await staffPhotos.photoIdFor(req.admin.id));
+  res.json({ admin: { ...req.admin, photoUrl }, roles: staffUsers.ROLES });
+}));
+
+// ---- My profile photo ----
+router.put('/me/photo', can(), express.raw({ type: ['image/*'], limit: `${staffPhotos.MAX_BYTES}b` }), handle(async (req, res) => {
+  res.json({ photoUrl: await staffPhotos.save(req.admin.id, req.body, req.get('content-type')) });
+}));
+
+router.delete('/me/photo', can(), handle(async (req, res) => {
+  await staffPhotos.remove(req.admin.id);
+  res.json({ photoUrl: '' });
+}));
 
 // ---- Overview ----
-router.get('/overview', anyone, handle(async (req, res) => {
+router.get('/overview', can(), handle(async (req, res) => {
   await syncFromOrders();
   const [allOrders, allTasks, allChats, list] = await Promise.all([orders.list(), tasks.list(), chats.list(), mailingList.list()]);
   const open = allOrders.filter((order) => orders.OPEN_STATUSES.includes(order.status || 'Pending'));
@@ -110,7 +122,7 @@ router.get('/overview', anyone, handle(async (req, res) => {
 }));
 
 // ---- Orders and workflow ----
-router.get('/orders', anyone, handle(async (req, res) => {
+router.get('/orders', can('orders.view'), handle(async (req, res) => {
   const list = await orders.list();
   res.json({ orders: list.map(withLabels), statuses: orders.STATUSES.map((value) => ({ value, label: orders.STATUS_LABELS[value] })) });
 }));
@@ -131,7 +143,7 @@ async function customerKeyForOrder(order) {
 }
 
 // Refund a paid order: back to the card (Stripe), paid back by hand, or as store credit.
-router.post('/orders/:id/refund', managers, handle(async (req, res) => {
+router.post('/orders/:id/refund', can('orders.refund'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const body = req.body || {};
@@ -146,7 +158,7 @@ router.post('/orders/:id/refund', managers, handle(async (req, res) => {
 }));
 
 // The customer's store credit balance, shown on the order.
-router.get('/orders/:id/store-credit', anyone, handle(async (req, res) => {
+router.get('/orders/:id/store-credit', can('orders.view'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const key = await customerKeyForOrder(order);
@@ -154,7 +166,7 @@ router.get('/orders/:id/store-credit', anyone, handle(async (req, res) => {
 }));
 
 // Pay all or part of an order with the customer's store credit.
-router.post('/orders/:id/store-credit', anyone, handle(async (req, res) => {
+router.post('/orders/:id/store-credit', can('orders.manage'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const due = payments.amountDueCents(order);
@@ -179,7 +191,7 @@ router.post('/orders/:id/store-credit', anyone, handle(async (req, res) => {
   res.json({ order: withLabels(updated) });
 }));
 
-router.patch('/orders/:id', anyone, handle(async (req, res) => {
+router.patch('/orders/:id', can('orders.manage'), handle(async (req, res) => {
   const { status, adminNotes, tags } = req.body || {};
   let order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
@@ -200,7 +212,7 @@ router.patch('/orders/:id', anyone, handle(async (req, res) => {
 // the customer asked, are required; both go in the order's history.
 const orderEdits = require('../lib/orderEdits');
 
-router.post('/orders/:id/edit/quote', anyone, handle(async (req, res) => {
+router.post('/orders/:id/edit/quote', can('orders.manage'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   try {
@@ -211,13 +223,13 @@ router.post('/orders/:id/edit/quote', anyone, handle(async (req, res) => {
   }
 }));
 
-router.post('/orders/:id/edit', anyone, handle(async (req, res) => {
+router.post('/orders/:id/edit', can('orders.manage'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const body = req.body || {};
   // Giving money back is a manager's call, as with refunds.
-  if (body.refundMethod && !['later', 'store-credit'].includes(body.refundMethod) && !['owner', 'manager'].includes(req.admin?.role)) {
-    throw userError('Only a manager or owner can refund money. Choose store credit or "Settle later".', 403);
+  if (body.refundMethod && !['later', 'store-credit'].includes(body.refundMethod) && !allows(req, 'orders.refund')) {
+    throw userError('Refunding money needs the "Refund orders" permission. Choose store credit or "Settle later".', 403);
   }
   if (body.storeId && (body.fulfillmentMethod || order.fulfillmentMethod) === 'pickup') {
     try {
@@ -244,7 +256,7 @@ router.post('/orders/:id/edit', anyone, handle(async (req, res) => {
 }));
 
 // Every tag in use on orders and customers, most used first, for suggestions.
-router.get('/tags', anyone, handle(async (req, res) => {
+router.get('/tags', can('orders.view'), handle(async (req, res) => {
   const [allOrders, records] = await Promise.all([orders.list(), customers.customers.list()]);
   const counts = new Map();
   const count = (tag, kind) => {
@@ -281,7 +293,7 @@ function staffPricingBody(body) {
 // Finding a returning customer while taking an order. Matches name, phone or email
 // across past orders, customer accounts and the mailing list. Open to all staff,
 // since anyone at the counter may take an order; returns contact details only.
-router.get('/orders/customer-search', anyone, handle(async (req, res) => {
+router.get('/orders/customer-search', can('orders.view'), handle(async (req, res) => {
   const q = String(req.query.q || '').trim().toLowerCase().slice(0, 80);
   const digits = q.replace(/\D/g, '');
   if (q.length < 2) return res.json({ customers: [] });
@@ -326,7 +338,7 @@ router.get('/orders/customer-search', anyone, handle(async (req, res) => {
   res.json({ customers: matches.slice(0, 8) });
 }));
 
-router.post('/orders/quote', anyone, handle(async (req, res) => {
+router.post('/orders/quote', can('orders.manage'), handle(async (req, res) => {
   try {
     const priced = await priceOrder(staffPricingBody(req.body || {}), { staff: true, requireDeliveryZip: false });
     res.json(priced);
@@ -335,7 +347,7 @@ router.post('/orders/quote', anyone, handle(async (req, res) => {
   }
 }));
 
-router.post('/orders', anyone, handle(async (req, res) => {
+router.post('/orders', can('orders.manage'), handle(async (req, res) => {
   const body = req.body || {};
   const source = ORDER_SOURCES[body.source] ? body.source : '';
   if (!source) throw userError('Say whether the order came by phone or in person.');
@@ -414,7 +426,7 @@ router.post('/orders', anyone, handle(async (req, res) => {
   res.status(201).json({ order: withLabels(order) });
 }));
 
-router.post('/orders/:id/payment-link', anyone, handle(async (req, res) => {
+router.post('/orders/:id/payment-link', can('orders.manage'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   if (order.paymentStatus === 'paid') throw userError('This order is already paid.');
@@ -431,14 +443,14 @@ router.post('/orders/:id/payment-link', anyone, handle(async (req, res) => {
   });
 }));
 
-router.post('/orders/:id/check-payment', anyone, handle(async (req, res) => {
+router.post('/orders/:id/check-payment', can('orders.manage'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const result = await payments.checkPayment(order);
   res.json({ order: withLabels(result.order), paid: result.paid, note: result.note });
 }));
 
-router.post('/orders/:id/mark-paid', anyone, handle(async (req, res) => {
+router.post('/orders/:id/mark-paid', can('orders.manage'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const method = String(req.body?.method || 'In person').slice(0, 60);
@@ -446,7 +458,7 @@ router.post('/orders/:id/mark-paid', anyone, handle(async (req, res) => {
   res.json({ order: withLabels(updated) });
 }));
 
-router.post('/orders/:id/schedule-link', anyone, handle(async (req, res) => {
+router.post('/orders/:id/schedule-link', can('orders.manage'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const updated = await payments.ensureScheduleLink(order, actorName(req));
@@ -463,7 +475,7 @@ router.post('/orders/:id/schedule-link', anyone, handle(async (req, res) => {
 }));
 
 // ---- Messages to customers ----
-router.get('/messages', anyone, handle(async (req, res) => {
+router.get('/messages', can('chats.use'), handle(async (req, res) => {
   res.json({
     messages: (await messages.list()).sort(byNewest).map((message) => ({
       ...message,
@@ -486,7 +498,7 @@ async function brandedEmail(kind, orderId, body) {
   return (links) => communications.linkEmail(kind, withLabels(order), link, body, links);
 }
 
-router.post('/messages', anyone, handle(async (req, res) => {
+router.post('/messages', can('chats.use'), handle(async (req, res) => {
   const { to = {}, channel = 'Email', subject = '', body = '', orderId = '', kind = 'message' } = req.body || {};
   if (!['Email', 'Text'].includes(channel)) throw userError('Choose Email or Text.');
   if (!String(body).trim()) throw userError('Write a message.');
@@ -562,7 +574,7 @@ function customerIndex(records, allOrders) {
   return { keyFor, orderKey: (order) => keyFor(order.customer?.email, order.customer?.phone) };
 }
 
-router.get('/customers', managers, handle(async (req, res) => {
+router.get('/customers', can('customers.manage'), handle(async (req, res) => {
   const [records, allOrders, list, credit] = await Promise.all([customers.customers.list(), orders.list(), mailingList.list(), storeCredit.balances()]);
   const index = customerIndex(records, allOrders);
   const byKey = new Map();
@@ -694,7 +706,7 @@ function confirmationDraft(order, channel) {
 
 const customerTo = (order) => ({ name: order.customer?.fullName || [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' '), email: order.customer?.email || '', phone: order.customer?.phone || '' });
 
-router.get('/orders/:id/messages', anyone, handle(async (req, res) => {
+router.get('/orders/:id/messages', can('orders.view'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   res.json({ messages: await messageHistory({ orderId: String(order._id) }), sendingOn: communications.enabled() });
@@ -702,7 +714,7 @@ router.get('/orders/:id/messages', anyone, handle(async (req, res) => {
 
 // Resend the order confirmation. With email/text sending on, it goes out now;
 // otherwise you get it written out to send from your own Mail or Messages app.
-router.post('/orders/:id/confirmation', anyone, handle(async (req, res) => {
+router.post('/orders/:id/confirmation', can('orders.manage'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const channel = req.body?.channel === 'Text' ? 'Text' : 'Email';
@@ -734,7 +746,7 @@ async function queueResend({ kind, orderId, email, phone }) {
 }
 
 // Resend something from a customer's or order's history.
-router.post('/messages/resend', anyone, handle(async (req, res) => {
+router.post('/messages/resend', can('chats.use'), handle(async (req, res) => {
   const { source, id } = req.body || {};
   if (source === 'office') {
     const original = await messages.get(String(id || ''));
@@ -758,7 +770,7 @@ router.post('/messages/resend', anyone, handle(async (req, res) => {
 }));
 
 // One customer: account, orders, communication preferences and everything sent to them.
-router.get('/customers/:email/detail', managers, handle(async (req, res) => {
+router.get('/customers/:email/detail', can('customers.manage'), handle(async (req, res) => {
   const raw = String(req.params.email || '').trim();
   const phoneOnly = raw.toLowerCase().startsWith('phone:');
   const key = phoneOnly ? `phone:${phoneKeyOf(raw.slice(6))}` : auth.normalizeEmail(raw);
@@ -835,7 +847,7 @@ router.get('/customers/:email/detail', managers, handle(async (req, res) => {
 }));
 
 // Adding a customer by hand (someone who called, or a regular without an account yet).
-router.post('/customers', managers, handle(async (req, res) => {
+router.post('/customers', can('customers.manage'), handle(async (req, res) => {
   const body = req.body || {};
   const email = auth.normalizeEmail(body.email);
   if (!String(body.firstName || '').trim()) throw userError("Enter the customer's first name.");
@@ -858,7 +870,7 @@ router.post('/customers', managers, handle(async (req, res) => {
   res.status(201).json({ customer: { ...customer, key: email } });
 }));
 
-router.patch('/customers/:email', managers, handle(async (req, res) => {
+router.patch('/customers/:email', can('customers.manage'), handle(async (req, res) => {
   const raw = String(req.params.email || '').trim();
   if (raw.toLowerCase().startsWith('phone:')) {
     const digits = phoneKeyOf(raw.slice(6));
@@ -880,7 +892,7 @@ router.patch('/customers/:email', managers, handle(async (req, res) => {
 }));
 
 // Give or take away store credit by hand (a goodwill credit, a correction).
-router.post('/customers/:email/store-credit', managers, handle(async (req, res) => {
+router.post('/customers/:email/store-credit', can('customers.manage'), handle(async (req, res) => {
   const raw = String(req.params.email || '').trim();
   const key = raw.toLowerCase().startsWith('phone:') ? `phone:${phoneKeyOf(raw.slice(6))}` : auth.normalizeEmail(raw);
   if (!key || key === 'phone:') throw userError('Customer not found.', 404);
@@ -890,7 +902,7 @@ router.post('/customers/:email/store-credit', managers, handle(async (req, res) 
   res.json({ balance: (await storeCredit.balanceCents(key)) / 100 });
 }));
 
-router.post('/customers/:email/reset-link', managers, handle(async (req, res) => {
+router.post('/customers/:email/reset-link', can('customers.manage'), handle(async (req, res) => {
   // Customers who have only ordered get a record first, so the link can create their login.
   let record = await customers.findByEmail(req.params.email);
   if (!record) {
@@ -962,12 +974,12 @@ async function syncFromOrders() {
   return added;
 }
 
-router.get('/mailing-list', managers, handle(async (req, res) => {
+router.get('/mailing-list', can('customers.manage'), handle(async (req, res) => {
   await syncFromOrders();
   res.json({ subscribers: (await mailingList.list()).sort(byNewest) });
 }));
 
-router.post('/mailing-list', managers, handle(async (req, res) => {
+router.post('/mailing-list', can('customers.manage'), handle(async (req, res) => {
   const entry = subscriberFrom(req.body || {}, 'Added by staff');
   if (!entry.email && !entry.phone) throw userError('Enter an email or phone number.');
   if (entry.email && !auth.looksLikeEmail(entry.email)) throw userError('Enter a valid email address.');
@@ -976,7 +988,7 @@ router.post('/mailing-list', managers, handle(async (req, res) => {
 }));
 
 // Paste rows like "Jane Smith, jane@example.com, 406-555-0100" (one per line).
-router.post('/mailing-list/import', managers, handle(async (req, res) => {
+router.post('/mailing-list/import', can('customers.manage'), handle(async (req, res) => {
   const text = String(req.body?.text || '');
   const source = String(req.body?.source || 'Signup sheet').slice(0, 80);
   const smsOptIn = Boolean(req.body?.smsOptIn);
@@ -1000,7 +1012,7 @@ router.post('/mailing-list/import', managers, handle(async (req, res) => {
   res.json({ added, skipped });
 }));
 
-router.patch('/mailing-list/:id', managers, handle(async (req, res) => {
+router.patch('/mailing-list/:id', can('customers.manage'), handle(async (req, res) => {
   const current = await mailingList.get(req.params.id);
   if (!current) throw userError('Not found.', 404);
   const patch = {};
@@ -1019,19 +1031,19 @@ router.patch('/mailing-list/:id', managers, handle(async (req, res) => {
   res.json({ subscriber: await mailingList.update(req.params.id, patch) });
 }));
 
-router.delete('/mailing-list/:id', managers, handle(async (req, res) => {
+router.delete('/mailing-list/:id', can('customers.manage'), handle(async (req, res) => {
   await mailingList.remove(req.params.id);
   res.json({ ok: true });
 }));
 
 // ---- Online chats (order-support widget) ----
-router.get('/chats', anyone, handle(async (req, res) => {
+router.get('/chats', can('chats.use'), handle(async (req, res) => {
   const list = await chats.list();
   list.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   res.json({ chats: list });
 }));
 
-router.patch('/chats/:id', anyone, handle(async (req, res) => {
+router.patch('/chats/:id', can('chats.use'), handle(async (req, res) => {
   const patch = {};
   if (req.body.status !== undefined) {
     if (!['Open', 'Resolved'].includes(req.body.status)) throw userError('Choose Open or Resolved.');
@@ -1047,7 +1059,7 @@ router.patch('/chats/:id', anyone, handle(async (req, res) => {
 const withTaskStatus = (task) => ({ ...task, status: automation.normalizeTaskStatus(task.status) });
 const TASK_ORDER = { Open: 0, 'In Progress': 1, Complete: 2 };
 
-router.get('/tasks', anyone, handle(async (req, res) => {
+router.get('/tasks', can('tasks.use'), handle(async (req, res) => {
   const list = (await tasks.list()).map(withTaskStatus);
   list.sort((a, b) => TASK_ORDER[a.status] - TASK_ORDER[b.status] || String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')) || byNewest(a, b));
   res.json({ tasks: list, statuses: automation.TASK_STATUSES });
@@ -1102,7 +1114,7 @@ async function tellAssignee(req, task, previous = {}) {
   }
 }
 
-router.post('/tasks', anyone, handle(async (req, res) => {
+router.post('/tasks', can('tasks.use'), handle(async (req, res) => {
   const fields = await taskFields(req.body || {});
   if (!fields.title) throw userError('Give the task a title.');
   const task = await tasks.insert({ status: 'Open', ...fields, createdBy: actorName(req), createdById: req.admin.id });
@@ -1110,7 +1122,7 @@ router.post('/tasks', anyone, handle(async (req, res) => {
   res.status(201).json({ task: withTaskStatus(task) });
 }));
 
-router.patch('/tasks/:id', anyone, handle(async (req, res) => {
+router.patch('/tasks/:id', can('tasks.use'), handle(async (req, res) => {
   const current = await tasks.get(req.params.id);
   if (!current) throw userError('Task not found.', 404);
   const fields = await taskFields(req.body || {});
@@ -1135,7 +1147,7 @@ router.patch('/tasks/:id', anyone, handle(async (req, res) => {
   res.json({ task: withTaskStatus(task) });
 }));
 
-router.delete('/tasks/:id', anyone, handle(async (req, res) => {
+router.delete('/tasks/:id', can('tasks.use'), handle(async (req, res) => {
   await tasks.remove(req.params.id);
   res.json({ ok: true });
 }));
@@ -1171,7 +1183,7 @@ const production = require('../lib/production');
 const flavorLinks = require('../lib/flavorLinks');
 
 // Links a website flavor (as orders name it) to a recipe, from Production.
-router.put('/production/link', managers, handle(async (req, res) => {
+router.put('/production/link', can('production.link'), handle(async (req, res) => {
   const flavor = String(req.body?.flavor || '').trim().slice(0, 80);
   const recipeId = String(req.body?.recipeId || '');
   if (!flavor) throw userError('Which flavor?');
@@ -1185,28 +1197,28 @@ router.put('/production/link', managers, handle(async (req, res) => {
   await catalogItems.update(recipe._id, { siteFlavors, updatedBy: actorName(req) });
   res.json({ ok: true });
 }));
-router.get('/production', anyone, handle(async (req, res) => {
+router.get('/production', can('production.use'), handle(async (req, res) => {
   const [allOrders, stockByKey, items, settings] = await Promise.all([orders.list(), production.stockMap(), catalogItems.list(), production.getSettings()]);
   res.json(production.buildPlan(flavorLinks.linkOrders(allOrders, items), stockByKey, items, settings));
 }));
 
-router.put('/production/settings', anyone, handle(async (req, res) => {
+router.put('/production/settings', can('production.use'), handle(async (req, res) => {
   await production.setIncludeUnpaid(req.body?.includeUnpaid);
   res.json({ ok: true });
 }));
 
-router.put('/production/orders/:id', anyone, handle(async (req, res) => {
+router.put('/production/orders/:id', can('production.use'), handle(async (req, res) => {
   const included = typeof req.body?.included === 'boolean' ? req.body.included : null;
   await production.pickOrder(req.params.id, included);
   res.json({ ok: true });
 }));
 
-router.put('/production/stock', anyone, handle(async (req, res) => {
+router.put('/production/stock', can('production.use'), handle(async (req, res) => {
   const entry = await production.setOnHand(String(req.body?.key || '').slice(0, 200), req.body?.onHand, req.admin?.name || req.admin?.email || 'Staff');
   res.json({ entry });
 }));
 
-router.get('/catalog', anyone, handle(async (req, res) => {
+router.get('/catalog', can('catalog.view'), handle(async (req, res) => {
   const [items, allOrders] = await Promise.all([catalogItems.list(), orders.list()]);
   items.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
   const { counts, unmatched } = orderedCounts(items.filter((item) => item.type === 'sellable'), flavorLinks.linkOrders(allOrders, items));
@@ -1223,7 +1235,7 @@ router.get('/catalog', anyone, handle(async (req, res) => {
 }));
 
 // Works out a draft's cost without saving it, for the live total in the form.
-router.post('/catalog/preview', anyone, handle(async (req, res) => {
+router.post('/catalog/preview', can('catalog.view'), handle(async (req, res) => {
   const items = await catalogItems.list();
   const id = String(req.body?.id || '__draft__');
   let draft;
@@ -1292,7 +1304,7 @@ async function saveCatalogItem(req, id) {
 }
 
 // Anyone on staff can count stock. Body: { onHand } in the item's own unit.
-router.patch('/catalog/:id/stock', anyone, handle(async (req, res) => {
+router.patch('/catalog/:id/stock', can('catalog.stock'), handle(async (req, res) => {
   const current = await catalogItems.get(req.params.id);
   if (!current) throw userError('Item not found.', 404);
   let onHand;
@@ -1323,7 +1335,7 @@ function supplierFields(body) {
   return fields;
 }
 
-router.get('/suppliers', anyone, handle(async (req, res) => {
+router.get('/suppliers', can('catalog.view'), handle(async (req, res) => {
   const [list, items] = await Promise.all([suppliers.list(), catalogItems.list()]);
   list.sort((a, b) => a.name.localeCompare(b.name));
   res.json({
@@ -1334,14 +1346,14 @@ router.get('/suppliers', anyone, handle(async (req, res) => {
   });
 }));
 
-router.post('/suppliers', managers, handle(async (req, res) => {
+router.post('/suppliers', can('suppliers.edit'), handle(async (req, res) => {
   const fields = supplierFields(req.body || {});
   const clash = (await suppliers.list()).find((supplier) => supplier.name.toLowerCase() === fields.name.toLowerCase());
   if (clash) throw userError(`There's already a supplier called "${clash.name}".`);
   res.status(201).json({ supplier: await suppliers.insert({ ...fields, createdBy: actorName(req) }) });
 }));
 
-router.patch('/suppliers/:id', managers, handle(async (req, res) => {
+router.patch('/suppliers/:id', can('suppliers.edit'), handle(async (req, res) => {
   const fields = supplierFields(req.body || {});
   const supplier = await suppliers.update(req.params.id, fields);
   if (!supplier) throw userError('Supplier not found.', 404);
@@ -1352,7 +1364,7 @@ router.patch('/suppliers/:id', managers, handle(async (req, res) => {
   res.json({ supplier });
 }));
 
-router.delete('/suppliers/:id', managers, handle(async (req, res) => {
+router.delete('/suppliers/:id', can('suppliers.edit'), handle(async (req, res) => {
   const using = (await catalogItems.list()).filter((item) => item.supplierId === req.params.id);
   if (using.length) throw userError(`It's the supplier for ${using.map((item) => item.name).join(', ')}. Change those first.`);
   await suppliers.remove(req.params.id);
@@ -1361,14 +1373,14 @@ router.delete('/suppliers/:id', managers, handle(async (req, res) => {
 
 const flavorPrices = require('../lib/flavorPrices');
 
-router.post('/catalog', managers, handle(async (req, res) => {
+router.post('/catalog', can('catalog.edit'), handle(async (req, res) => {
   const saved = await saveCatalogItem(req);
   await flavorPrices.reload();
   const items = await catalogItems.list();
   res.status(201).json({ item: catalog.describe(items).find((item) => item._id === saved._id) });
 }));
 
-router.patch('/catalog/:id', managers, handle(async (req, res) => {
+router.patch('/catalog/:id', can('catalog.edit'), handle(async (req, res) => {
   const saved = await saveCatalogItem(req, req.params.id);
   await flavorPrices.reload();
   const items = await catalogItems.list();
@@ -1378,7 +1390,7 @@ router.patch('/catalog/:id', managers, handle(async (req, res) => {
 // Renames a product tag on every product that has it (case doesn't matter),
 // merging into a tag a product already has, or removes it when the new name
 // is empty.
-router.post('/catalog/tags/rename', managers, handle(async (req, res) => {
+router.post('/catalog/tags/rename', can('catalog.edit'), handle(async (req, res) => {
   const { renameTag } = require('../lib/productCategories');
   const from = String(req.body?.from || '').replace(/\s+/g, ' ').trim();
   const to = String(req.body?.to || '').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -1392,18 +1404,18 @@ router.post('/catalog/tags/rename', managers, handle(async (req, res) => {
 
 // Product categories (lib/productCategories.js): add, rename, made here or
 // bought in, put in order, delete when empty.
-router.post('/product-categories', managers, handle(async (req, res) => {
+router.post('/product-categories', can('catalog.edit'), handle(async (req, res) => {
   const productCategories = require('../lib/productCategories');
   const category = await productCategories.create(req.body || {});
   res.status(201).json({ category, categories: await productCategories.list() });
 }));
 
-router.put('/product-categories/order', managers, handle(async (req, res) => {
+router.put('/product-categories/order', can('catalog.edit'), handle(async (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
   res.json({ categories: await require('../lib/productCategories').reorder(ids) });
 }));
 
-router.patch('/product-categories/:id', managers, handle(async (req, res) => {
+router.patch('/product-categories/:id', can('catalog.edit'), handle(async (req, res) => {
   const productCategories = require('../lib/productCategories');
   const category = await productCategories.update(req.params.id, { name: req.body?.name, mode: req.body?.mode });
   // Switching between made here and bought in changes how its products work.
@@ -1420,7 +1432,7 @@ router.patch('/product-categories/:id', managers, handle(async (req, res) => {
   res.json({ category, changed, categories: await productCategories.list() });
 }));
 
-router.delete('/product-categories/:id', managers, handle(async (req, res) => {
+router.delete('/product-categories/:id', can('catalog.edit'), handle(async (req, res) => {
   const productCategories = require('../lib/productCategories');
   const items = await catalogItems.list();
   const inIt = items.filter((item) => item.type === 'sellable' && item.categoryId === req.params.id);
@@ -1431,25 +1443,25 @@ router.delete('/product-categories/:id', managers, handle(async (req, res) => {
 
 // Why a product is unavailable (Out of stock, Seasonal...): owners and managers
 // keep the list; a product picks one, and the website shows it.
-router.post('/unavailable-reasons', managers, handle(async (req, res) => {
+router.post('/unavailable-reasons', can('catalog.edit'), handle(async (req, res) => {
   const reasons = require('../lib/unavailableReasons');
   const reason = await reasons.create(req.body || {});
   res.status(201).json({ reason, unavailableReasons: await reasons.list() });
 }));
 
-router.put('/unavailable-reasons/order', managers, handle(async (req, res) => {
+router.put('/unavailable-reasons/order', can('catalog.edit'), handle(async (req, res) => {
   const reasons = require('../lib/unavailableReasons');
   res.json({ unavailableReasons: await reasons.reorder(Array.isArray(req.body?.ids) ? req.body.ids.map(String) : []) });
 }));
 
-router.patch('/unavailable-reasons/:id', managers, handle(async (req, res) => {
+router.patch('/unavailable-reasons/:id', can('catalog.edit'), handle(async (req, res) => {
   const reasons = require('../lib/unavailableReasons');
   await reasons.rename(req.params.id, req.body?.name);
   await flavorPrices.reload();
   res.json({ unavailableReasons: await reasons.list() });
 }));
 
-router.delete('/unavailable-reasons/:id', managers, handle(async (req, res) => {
+router.delete('/unavailable-reasons/:id', can('catalog.edit'), handle(async (req, res) => {
   const reasons = require('../lib/unavailableReasons');
   const items = await catalogItems.list();
   const using = items.filter((item) => item.type === 'sellable' && item.available === false && item.unavailableReasonId === req.params.id);
@@ -1460,7 +1472,7 @@ router.delete('/unavailable-reasons/:id', managers, handle(async (req, res) => {
 
 // Copies one product's purchase lines (names, prices, amounts, icons) to every
 // other ice cream product, so a price change is made once.
-router.post('/catalog/:id/apply-lines', managers, handle(async (req, res) => {
+router.post('/catalog/:id/apply-lines', can('catalog.edit'), handle(async (req, res) => {
   const items = await catalogItems.list();
   const source = items.find((item) => item._id === req.params.id);
   if (!source || source.type !== 'sellable' || !source.sizes?.length) throw userError('Save this product with its purchase lines first.');
@@ -1484,7 +1496,7 @@ router.post('/catalog/:id/apply-lines', managers, handle(async (req, res) => {
   res.json({ updated, skipped });
 }));
 
-router.delete('/catalog/:id', managers, handle(async (req, res) => {
+router.delete('/catalog/:id', can('catalog.edit'), handle(async (req, res) => {
   const items = await catalogItems.list();
   const users = items.filter((item) => catalog.allComponents(item).some((component) => component.itemId === req.params.id) || catalog.allEquipment(item).some((line) => line.itemId === req.params.id));
   if (users.length) throw userError(`It's used in ${users.map((item) => item.name).join(', ')}. Remove it from those first.`);
@@ -1500,7 +1512,7 @@ const media = require('../lib/media');
 // name from the X-File-Name header.
 router.post(
   '/media',
-  managers,
+  can('catalog.edit'),
   express.raw({ type: ['image/*', 'video/*'], limit: `${media.MAX_BYTES.video}b` }),
   handle(async (req, res) => {
     try {
@@ -1514,8 +1526,41 @@ router.post(
 );
 
 // ---- Users (owner only; everyone can see the list to assign tasks) ----
-router.get('/users', anyone, handle(async (req, res) => {
-  res.json({ users: await staffUsers.list(), roles: staffUsers.ROLES });
+router.get('/users', can(), handle(async (req, res) => {
+  const roles = await permissions.list();
+  const users = (await staffUsers.list()).map((user) => ({ ...user, roleName: permissions.roleName(user, roles), permissions: permissions.forUser(user, roles) }));
+  res.json({ users, roles, permissions: permissions.PERMISSIONS });
+}));
+
+// ---- Roles: named sets of permissions (users.manage) ----
+router.post('/roles', can('users.manage'), handle(async (req, res) => {
+  const role = await permissions.create(req.body || {});
+  rolesChanged();
+  res.status(201).json({ role, roles: await permissions.list() });
+}));
+
+router.patch('/roles/:id', can('users.manage'), handle(async (req, res) => {
+  const role = await permissions.update(req.params.id, req.body || {});
+  rolesChanged();
+  res.json({ role, roles: await permissions.list() });
+}));
+
+router.delete('/roles/:id', can('users.manage'), handle(async (req, res) => {
+  const inUse = (await staffUsers.list()).filter((user) => user.role === req.params.id && user.active !== false);
+  if (inUse.length) throw userError(`Move ${inUse.map((user) => user.name).join(', ')} to another role first.`);
+  await permissions.remove(req.params.id);
+  rolesChanged();
+  res.json({ roles: await permissions.list() });
+}));
+
+// A user's photo, for owners setting one for someone else.
+router.put('/users/:id/photo', can('users.manage'), express.raw({ type: ['image/*'], limit: `${staffPhotos.MAX_BYTES}b` }), handle(async (req, res) => {
+  res.json({ photoUrl: await staffPhotos.save(req.params.id, req.body, req.get('content-type')) });
+}));
+
+router.delete('/users/:id/photo', can('users.manage'), handle(async (req, res) => {
+  await staffPhotos.remove(req.params.id);
+  res.json({ photoUrl: '' });
 }));
 
 function setupMessage(req, user, token) {
@@ -1529,23 +1574,23 @@ function setupMessage(req, user, token) {
   };
 }
 
-router.post('/users', owners, handle(async (req, res) => {
+router.post('/users', can('users.manage'), handle(async (req, res) => {
   try {
-    const { user, token } = await staffUsers.invite(req.body || {});
+    const { user, token } = await staffUsers.invite(req.body || {}, { _id: req.admin.id, role: req.admin.role });
     res.status(201).json({ user, ...setupMessage(req, user, token) });
   } catch (error) {
     throw userError(error.message);
   }
 }));
 
-router.post('/users/:id/setup-link', owners, handle(async (req, res) => {
+router.post('/users/:id/setup-link', can('users.manage'), handle(async (req, res) => {
   const { user, token } = await staffUsers.newSetupLink(req.params.id);
   res.json({ user, ...setupMessage(req, user, token) });
 }));
 
-router.patch('/users/:id', owners, handle(async (req, res) => {
+router.patch('/users/:id', can('users.manage'), handle(async (req, res) => {
   try {
-    res.json({ user: await staffUsers.updateUser(req.params.id, req.body || {}, { _id: req.admin.id }) });
+    res.json({ user: await staffUsers.updateUser(req.params.id, req.body || {}, { _id: req.admin.id, role: req.admin.role }) });
   } catch (error) {
     throw userError(error.message);
   }

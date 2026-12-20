@@ -15,15 +15,12 @@ const discounts = require('../lib/discounts');
 
 const router = express.Router();
 
-const { requireAdmin: requireRole } = require('../lib/adminAuth');
+const { can } = require('../lib/adminAuth');
 const staffUsers = require('../lib/staffUsers');
 
-// Any signed-in back-office user. Owner/manager-only routes use requireRole('owner', 'manager').
-const requireAdmin = requireRole();
-const requireManager = requireRole('owner', 'manager');
 
 // GET /api/admin/party-orders: tonight's party orders from the log file (survives restarts).
-router.get('/party-orders', requireAdmin, (req, res) => {
+router.get('/party-orders', can('orders.view'), (req, res) => {
   const orders = require('../lib/partyOrderLog').readAll().map((order) => ({
     _id: order._id,
     reference: String(order._id || '').slice(-6).toUpperCase(),
@@ -155,7 +152,7 @@ router.post('/google', async (req, res) => {
   }
 });
 
-router.get('/products', requireAdmin, async (req, res) => {
+router.get('/products', can(), async (req, res) => {
   try {
     const products = await listProducts();
     res.json({ products });
@@ -164,7 +161,7 @@ router.get('/products', requireAdmin, async (req, res) => {
   }
 });
 
-router.post('/products', requireManager, async (req, res) => {
+router.post('/products', can('website.manage'), async (req, res) => {
   try {
     const { name, category, price, status, description } = req.body;
 
@@ -186,7 +183,7 @@ router.post('/products', requireManager, async (req, res) => {
   }
 });
 
-router.get('/campaigns', requireManager, async (req, res) => {
+router.get('/campaigns', can('marketing.manage'), async (req, res) => {
   try {
     const campaigns = await listCampaigns();
     res.json({ campaigns });
@@ -195,7 +192,7 @@ router.get('/campaigns', requireManager, async (req, res) => {
   }
 });
 
-router.post('/campaigns', requireManager, async (req, res) => {
+router.post('/campaigns', can('marketing.manage'), async (req, res) => {
   try {
     const { name, channel, audience, scheduledFor, content, status } = req.body;
 
@@ -228,7 +225,7 @@ function segments(text) {
 }
 function maskPhone(phone) { return phone ? `•••${String(phone).slice(-4)}` : ''; }
 
-router.get('/sms/status', requireManager, async (req, res) => {
+router.get('/sms/status', can('marketing.manage'), async (req, res) => {
   try {
     const audience = await communications.smsAudience();
     res.json({
@@ -246,7 +243,7 @@ router.get('/sms/status', requireManager, async (req, res) => {
   }
 });
 
-router.get('/sms/messages', requireManager, async (req, res) => {
+router.get('/sms/messages', can('marketing.manage'), async (req, res) => {
   try {
     const messages = await communicationStore.current().messages.list({}, 300);
     res.json({
@@ -267,7 +264,7 @@ router.get('/sms/messages', requireManager, async (req, res) => {
 
 // POST without confirm: true returns a preview (audience size, exact text, send time).
 // With confirm: true it saves the campaign and queues one text per opted-in phone.
-router.post('/sms/campaigns', requireManager, async (req, res) => {
+router.post('/sms/campaigns', can('marketing.manage'), async (req, res) => {
   try {
     const name = String(req.body?.name || '').trim();
     const text = String(req.body?.text || '').trim();
@@ -311,7 +308,7 @@ router.post('/sms/campaigns', requireManager, async (req, res) => {
 });
 
 // Discount codes
-router.get('/discounts', requireManager, async (req, res) => {
+router.get('/discounts', can('marketing.manage'), async (req, res) => {
   try {
     const codes = await discounts.listCodes();
     return res.json({ codes, options: discounts.discountOptions() });
@@ -320,7 +317,7 @@ router.get('/discounts', requireManager, async (req, res) => {
   }
 });
 
-router.post('/discounts', requireManager, async (req, res) => {
+router.post('/discounts', can('marketing.manage'), async (req, res) => {
   try {
     return res.status(201).json(await discounts.createCode(req.body || {}));
   } catch (error) {
@@ -328,7 +325,7 @@ router.post('/discounts', requireManager, async (req, res) => {
   }
 });
 
-router.patch('/discounts/:code', requireManager, async (req, res) => {
+router.patch('/discounts/:code', can('marketing.manage'), async (req, res) => {
   try {
     return res.json(await discounts.updateCode(req.params.code, req.body || {}));
   } catch (error) {

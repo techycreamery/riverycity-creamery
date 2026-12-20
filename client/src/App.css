@@ -7242,3 +7242,64 @@ body.size-sheet-open .cart-total-bar {
 .site-photo-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 8px 6px; font-size: 0.78rem; color: #5b7480; }
 .site-photos-style { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .site-photos-style input:disabled + * { opacity: 0.5; }
+
+/* ---- Staff photos, roles and permissions ---- */
+.staff-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e6eef2;
+  color: #073a50;
+  font-weight: 700;
+  line-height: 1;
+  border: 1px solid rgba(7, 58, 80, 0.12);
+}
+.staff-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.staff-photo-editor { display: inline-flex; align-items: center; gap: 12px; }
+.staff-photo-actions { display: grid; gap: 4px; justify-items: start; }
+.my-photo { position: relative; display: inline-flex; vertical-align: middle; margin-right: 8px; }
+.my-photo-button { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
+.my-photo-button:focus-visible { outline: 2px solid #073a50; outline-offset: 2px; }
+.my-photo-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: 260px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(7, 58, 80, 0.14);
+  box-shadow: 0 12px 30px rgba(7, 58, 80, 0.16);
+  text-align: left;
+  font-size: 0.88rem;
+}
+.users-panel { display: grid; gap: 16px; }
+.users-panel > .admin-segmented { justify-self: start; }
+.user-row { flex-wrap: wrap; align-items: flex-start; }
+.user-row .admin-row-main { flex: 1; }
+.user-row-details { flex-basis: 100%; display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid rgba(7, 58, 80, 0.1); }
+.role-row { display: block; }
+.role-row > .admin-row-main { display: inline-grid; }
+.role-row:not(:has(.role-editor)) { display: flex; }
+.role-editor { display: grid; gap: 14px; padding: 4px 0; }
+.role-editor-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+.role-editor-fields label { display: grid; gap: 4px; font-weight: 600; font-size: 0.88rem; }
+.role-editor-actions { display: flex; gap: 10px; }
+.permission-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.permission-area { margin: 0; padding: 10px 12px; border: 1px solid rgba(7, 58, 80, 0.12); border-radius: 12px; display: grid; gap: 6px; }
+.permission-area legend { padding: 0 4px; font-weight: 700; font-size: 0.82rem; color: #073a50; text-transform: uppercase; letter-spacing: 0.04em; }
+.permission-item { display: flex; gap: 8px; align-items: flex-start; font-size: 0.88rem; color: #1d2d39; cursor: pointer; }
+.permission-item input { margin-top: 3px; }
+.permission-item.is-inherited { color: #5b7480; cursor: default; }
+@media (max-width: 640px) {
+  .role-editor-fields { grid-template-columns: 1fr; }
+}
+.users-panel .admin-card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.users-panel .admin-card-heading h2 { margin: 0; }
+.users-panel .admin-grid-two { grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); }
+@media (max-width: 900px) { .users-panel .admin-grid-two { grid-template-columns: 1fr; } }

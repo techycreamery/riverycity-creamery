@@ -41,7 +41,18 @@ const directory = () => require('./staffUsers');
 
 async function team() {
   const users = (await directory().list()).filter((user) => user.active !== false);
-  return users.map((user) => ({ _id: user._id, name: user.name || user.email, email: user.email, role: user.role }));
+  const permissions = require('./permissions');
+  const roles = await permissions.list();
+  const photos = await require('./staffPhotos').urlsByUser();
+  return users.map((user) => ({
+    _id: user._id,
+    name: user.name || user.email,
+    email: user.email,
+    role: user.role,
+    roleName: permissions.roleName(user, roles),
+    photoUrl: photos[user._id] || '',
+    permissions: permissions.forUser(user, roles)
+  }));
 }
 
 // ---- Groups: named sets of team members (e.g. "Kitchen", "Delivery") ----
@@ -140,7 +151,8 @@ async function recipients(mode, assigneeId) {
     } else if (assigneeId) return [assigneeId];
     mode = 'managers';
   }
-  if (mode === 'managers') return people.filter((person) => person.role !== 'staff').map((person) => person._id);
+  // "Managers": everyone whose role (or extras) includes "Get notices sent to managers".
+  if (mode === 'managers') return people.filter((person) => person.permissions.includes('notifications.managers')).map((person) => person._id);
   return people.map((person) => person._id);
 }
 

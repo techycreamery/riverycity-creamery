@@ -48,7 +48,7 @@ function nextStatus(order) {
 
 const statusClass = (status) => `admin-pill admin-pill-${String(status || 'Pending').toLowerCase().replace(/\s+/g, '-')}`;
 
-function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOverview, filter = 'open', onFilterChange, onCounts, team = [], groups = [], me = '', role = '' }) {
+function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOverview, filter = 'open', onFilterChange, onCounts, team = [], groups = [], me = '', canRefund = false }) {
   const [orders, setOrders] = useState([]);
   const [statuses, setStatuses] = useState([]);
   const [view, setView] = useState({});
@@ -328,7 +328,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
           <NewOrderForm
             request={request}
             editOrder={editingOrder}
-            canRefund={['owner', 'manager'].includes(role)}
+            canRefund={canRefund}
             onClose={() => setEditingOrder(null)}
             onCreated={async (order) => {
               setEditingOrder(null);

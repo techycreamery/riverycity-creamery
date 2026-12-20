@@ -5,7 +5,7 @@ const { formatName } = require('../lib/names');
 const auth = require('../lib/auth');
 const subscriptions = require('../lib/subscriptions');
 const { getStripeClient } = require('../lib/stripe');
-const { requireAdmin, actorName } = require('../lib/adminAuth');
+const { can, actorName } = require('../lib/adminAuth');
 
 const handle = (fn) => async (req, res) => {
   try {
@@ -19,7 +19,6 @@ const fail = (message, status = 400) => Object.assign(new Error(message), { stat
 
 // ---- Back office ----
 const admin = express.Router();
-const managers = requireAdmin('owner', 'manager');
 
 async function getSub(id) {
   const sub = await subscriptions.subs.get(id);
@@ -27,7 +26,7 @@ async function getSub(id) {
   return sub;
 }
 
-admin.get('/subscriptions', managers, handle(async (req, res) => {
+admin.get('/subscriptions', can('customers.manage'), handle(async (req, res) => {
   const list = (await subscriptions.subs.list()).map(subscriptions.withLabels);
   list.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   res.json({
@@ -39,22 +38,22 @@ admin.get('/subscriptions', managers, handle(async (req, res) => {
   });
 }));
 
-admin.post('/subscription-plans', managers, handle(async (req, res) => {
+admin.post('/subscription-plans', can('customers.manage'), handle(async (req, res) => {
   res.status(201).json({ plan: await subscriptions.createPlan(req.body || {}, actorName(req)) });
 }));
 
-admin.patch('/subscription-plans/:id', managers, handle(async (req, res) => {
+admin.patch('/subscription-plans/:id', can('customers.manage'), handle(async (req, res) => {
   res.json({ plan: await subscriptions.updatePlan(req.params.id, req.body || {}) });
 }));
 
-admin.post('/subscription-plans/:id/sync', managers, handle(async (req, res) => {
+admin.post('/subscription-plans/:id/sync', can('customers.manage'), handle(async (req, res) => {
   const plan = await subscriptions.plans.get(req.params.id);
   if (!plan) throw fail('Plan not found.', 404);
   if (!getStripeClient()) throw fail('Stripe is not connected yet. Add STRIPE_SECRET_KEY to the server settings.', 503);
   res.json({ plan: await subscriptions.syncPlan(plan) });
 }));
 
-admin.post('/subscriptions', managers, handle(async (req, res) => {
+admin.post('/subscriptions', can('customers.manage'), handle(async (req, res) => {
   const sub = await subscriptions.createSubscription(req.body || {}, actorName(req));
   res.status(201).json({ subscription: sub, ...signupMessage(sub, req) });
 }));
@@ -72,13 +71,13 @@ function signupMessage(sub, req) {
   };
 }
 
-admin.post('/subscriptions/:id/signup-link', managers, handle(async (req, res) => {
+admin.post('/subscriptions/:id/signup-link', can('customers.manage'), handle(async (req, res) => {
   const sub = await getSub(req.params.id);
   if (sub.status !== 'pending' || !sub.signupToken) throw fail('This customer has already signed up.');
   res.json(signupMessage(sub, req));
 }));
 
-admin.post('/subscriptions/:id/card-link', managers, handle(async (req, res) => {
+admin.post('/subscriptions/:id/card-link', can('customers.manage'), handle(async (req, res) => {
   const sub = await getSub(req.params.id);
   const link = await subscriptions.portalUrl(sub, auth.siteBase(req));
   res.json({
@@ -98,13 +97,13 @@ const actions = {
   'undo-cancel': (sub, req) => subscriptions.undoCancel(sub, actorName(req))
 };
 
-admin.post('/subscriptions/:id/:action', managers, handle(async (req, res) => {
+admin.post('/subscriptions/:id/:action', can('customers.manage'), handle(async (req, res) => {
   const run = actions[req.params.action];
   if (!run) throw fail('Unknown action.', 404);
   res.json({ subscription: await run(await getSub(req.params.id), req) });
 }));
 
-admin.patch('/subscriptions/:id', managers, handle(async (req, res) => {
+admin.patch('/subscriptions/:id', can('customers.manage'), handle(async (req, res) => {
   const sub = await getSub(req.params.id);
   const changes = {};
   for (const key of ['firstName', 'lastName', 'phone', 'address', 'notes']) {

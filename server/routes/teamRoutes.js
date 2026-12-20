@@ -4,11 +4,9 @@
 const express = require('express');
 const store = require('../lib/store');
 const automation = require('../lib/automation');
-const { requireAdmin, actorName } = require('../lib/adminAuth');
+const { can, allows, actorName } = require('../lib/adminAuth');
 
 const router = express.Router();
-const anyone = requireAdmin();
-const managers = requireAdmin('owner', 'manager');
 const messages = store.collection('team_messages');
 const reads = store.collection('team_reads');
 
@@ -22,7 +20,7 @@ const handle = (fn) => async (req, res) => {
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
 // ---- People ----
-router.get('/team', anyone, handle(async (req, res) => {
+router.get('/team', can(), handle(async (req, res) => {
   res.json({ team: await automation.team(), groups: await automation.listGroups(), me: req.admin.id });
 }));
 
@@ -39,16 +37,16 @@ async function cleanGroup(body, currentId = '') {
   return { name, memberIds };
 }
 
-router.get('/groups', anyone, handle(async (req, res) => {
+router.get('/groups', can(), handle(async (req, res) => {
   res.json({ groups: await automation.listGroups() });
 }));
 
-router.post('/groups', managers, handle(async (req, res) => {
+router.post('/groups', can('team.groups'), handle(async (req, res) => {
   const group = await automation.groups.insert({ ...(await cleanGroup(req.body)), createdBy: actorName(req) });
   res.status(201).json({ group });
 }));
 
-router.patch('/groups/:id', managers, handle(async (req, res) => {
+router.patch('/groups/:id', can('team.groups'), handle(async (req, res) => {
   const current = await automation.groups.get(req.params.id);
   if (!current) throw fail('Group not found.', 404);
   const fields = await cleanGroup({ name: current.name, memberIds: current.memberIds, ...req.body }, current._id);
@@ -61,7 +59,7 @@ router.patch('/groups/:id', managers, handle(async (req, res) => {
   res.json({ group });
 }));
 
-router.delete('/groups/:id', managers, handle(async (req, res) => {
+router.delete('/groups/:id', can('team.groups'), handle(async (req, res) => {
   const current = await automation.groups.get(req.params.id);
   if (!current) throw fail('Group not found.', 404);
   const rulesUsing = (await automation.listRules()).filter((rule) => rule.assigneeId === `${automation.GROUP_PREFIX}${current._id}`);
@@ -76,7 +74,7 @@ router.delete('/groups/:id', managers, handle(async (req, res) => {
 }));
 
 // ---- Task triggers ----
-router.get('/task-rules', anyone, handle(async (req, res) => {
+router.get('/task-rules', can('tasks.use'), handle(async (req, res) => {
   const { STATUSES, STATUS_LABELS } = require('../lib/orders');
   res.json({
     rules: await automation.listRules(),
@@ -85,36 +83,36 @@ router.get('/task-rules', anyone, handle(async (req, res) => {
   });
 }));
 
-router.post('/task-rules', managers, handle(async (req, res) => {
+router.post('/task-rules', can('tasks.rules'), handle(async (req, res) => {
   const rule = automation.cleanRule(req.body || {});
   res.status(201).json({ rule: await automation.rules.insert({ ...rule, createdBy: actorName(req) }) });
 }));
 
-router.patch('/task-rules/:id', managers, handle(async (req, res) => {
+router.patch('/task-rules/:id', can('tasks.rules'), handle(async (req, res) => {
   const current = await automation.rules.get(req.params.id);
   if (!current) throw fail('Trigger not found.', 404);
   const rule = automation.cleanRule({ ...current, ...req.body });
   res.json({ rule: await automation.rules.update(req.params.id, { ...rule, updatedBy: actorName(req) }) });
 }));
 
-router.delete('/task-rules/:id', managers, handle(async (req, res) => {
+router.delete('/task-rules/:id', can('tasks.rules'), handle(async (req, res) => {
   await automation.rules.remove(req.params.id);
   res.json({ ok: true });
 }));
 
 // ---- Notifications (only your own) ----
-router.get('/notifications', anyone, handle(async (req, res) => {
+router.get('/notifications', can(), handle(async (req, res) => {
   res.json(await automation.listNotifications(req.admin.id));
 }));
 
-router.post('/notifications/read', anyone, handle(async (req, res) => {
+router.post('/notifications/read', can(), handle(async (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : null;
   res.json({ marked: await automation.markRead(req.admin.id, ids) });
 }));
 
 // ---- Notification settings and rules ----
 const notificationRules = require('../lib/notificationRules');
-const isManager = (req) => ['owner', 'manager'].includes(req.admin.role);
+const isManager = (req) => allows(req, 'notifications.team');
 
 async function notificationOverview(req) {
   const settings = await notificationRules.getSettings(req.admin.id);
@@ -125,7 +123,7 @@ async function notificationOverview(req) {
     settings,
     loginEmail: me?.email || req.admin.email || '',
     silencedNow: notificationRules.silencedReason(settings),
-    rules: (await notificationRules.rulesFor(req.admin.id, req.admin.role)).map((rule) => ({
+    rules: (await notificationRules.rulesFor(req.admin.id, isManager(req))).map((rule) => ({
       ...rule,
       mine: rule.scope === 'personal',
       muted: settings.mutedRules.includes(rule._id)
@@ -141,17 +139,17 @@ async function notificationOverview(req) {
   };
 }
 
-router.get('/notification-settings', anyone, handle(async (req, res) => {
+router.get('/notification-settings', can(), handle(async (req, res) => {
   res.json(await notificationOverview(req));
 }));
 
-router.patch('/notification-settings', anyone, handle(async (req, res) => {
+router.patch('/notification-settings', can(), handle(async (req, res) => {
   await notificationRules.saveSettings(req.admin.id, req.body || {});
   res.json(await notificationOverview(req));
 }));
 
 // Turn a team notification off just for me (not allowed if it's required).
-router.post('/notification-rules/:id/mute', anyone, handle(async (req, res) => {
+router.post('/notification-rules/:id/mute', can(), handle(async (req, res) => {
   const rule = await notificationRules.rules.get(req.params.id);
   if (!rule) throw fail('Notification not found.', 404);
   if (rule.required && req.body?.muted) throw fail('This notification is required by an owner or manager, so it can’t be turned off.', 403);
@@ -170,27 +168,27 @@ async function editableRule(req) {
   return rule;
 }
 
-router.post('/notification-rules', anyone, handle(async (req, res) => {
+router.post('/notification-rules', can(), handle(async (req, res) => {
   const fields = await notificationRules.cleanRule(req.body || {}, { me: req.admin.id, canManage: isManager(req) });
   await notificationRules.rules.insert({ ...fields, createdBy: actorName(req), createdById: req.admin.id });
   res.status(201).json(await notificationOverview(req));
 }));
 
-router.patch('/notification-rules/:id', anyone, handle(async (req, res) => {
+router.patch('/notification-rules/:id', can(), handle(async (req, res) => {
   const rule = await editableRule(req);
   const fields = await notificationRules.cleanRule(req.body || {}, { me: req.admin.id, canManage: isManager(req), existing: rule });
   await notificationRules.rules.update(rule._id, fields);
   res.json(await notificationOverview(req));
 }));
 
-router.delete('/notification-rules/:id', anyone, handle(async (req, res) => {
+router.delete('/notification-rules/:id', can(), handle(async (req, res) => {
   const rule = await editableRule(req);
   await notificationRules.rules.remove(rule._id);
   res.json(await notificationOverview(req));
 }));
 
 // Sends a test to yourself on the chosen channels (respects your silence settings unless told not to).
-router.post('/notification-settings/test', anyone, handle(async (req, res) => {
+router.post('/notification-settings/test', can(), handle(async (req, res) => {
   const channels = { bell: true, email: Boolean(req.body?.email), text: Boolean(req.body?.text) };
   await automation.notifications.insert({ userId: req.admin.id, read: false, type: 'rule', title: 'Test notification', body: 'Your notifications are working.', link: { tab: 'Notifications' } });
   const before = await notificationRules.recentDeliveries(req.admin.id, 1);
@@ -248,7 +246,7 @@ async function threadTitle(thread, info, people) {
 }
 
 // The conversations you can see, with unread counts.
-router.get('/team/threads', anyone, handle(async (req, res) => {
+router.get('/team/threads', can(), handle(async (req, res) => {
   const me = req.admin.id;
   const [all, people, readMap, mine] = await Promise.all([messages.list(), automation.team(), lastRead(me), automation.groupsFor(me)]);
   const myGroups = mine.map((group) => group._id);
@@ -298,7 +296,7 @@ router.get('/team/threads', anyone, handle(async (req, res) => {
   res.json({ threads, unread: threads.reduce((sum, thread) => sum + thread.unread, 0) });
 }));
 
-router.get('/team/messages', anyone, handle(async (req, res) => {
+router.get('/team/messages', can(), handle(async (req, res) => {
   const thread = String(req.query.thread || '');
   checkThread(thread, req.admin.id, (await automation.groupsFor(req.admin.id)).map((group) => group._id));
   const list = (await messages.list()).filter((message) => message.thread === thread);
@@ -306,7 +304,7 @@ router.get('/team/messages', anyone, handle(async (req, res) => {
   res.json({ messages: list.slice(-300) });
 }));
 
-router.post('/team/messages', anyone, handle(async (req, res) => {
+router.post('/team/messages', can(), handle(async (req, res) => {
   const me = req.admin.id;
   const thread = String(req.body?.thread || '');
   const info = checkThread(thread, me, (await automation.groupsFor(me)).map((group) => group._id));
@@ -368,7 +366,7 @@ async function markThreadRead(userId, thread) {
   else await reads.insert({ userId, thread, at });
 }
 
-router.post('/team/read', anyone, handle(async (req, res) => {
+router.post('/team/read', can(), handle(async (req, res) => {
   const thread = String(req.body?.thread || '');
   checkThread(thread, req.admin.id, (await automation.groupsFor(req.admin.id)).map((group) => group._id));
   await markThreadRead(req.admin.id, thread);

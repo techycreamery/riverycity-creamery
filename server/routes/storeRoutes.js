@@ -1,6 +1,6 @@
 const express = require('express');
 const stores = require('../lib/stores');
-const { requireAdmin } = require('../lib/adminAuth');
+const { can } = require('../lib/adminAuth');
 
 // Stores: public list for the site, and the back office's Stores section.
 const handle = (fn) => async (req, res) => {
@@ -11,8 +11,6 @@ const handle = (fn) => async (req, res) => {
   }
 };
 
-const anyone = requireAdmin();
-const managers = requireAdmin('owner', 'manager');
 
 const publicRoutes = express.Router();
 
@@ -29,19 +27,19 @@ publicRoutes.post('/stores/check-pickup', handle(async (req, res) => {
 
 const admin = express.Router();
 
-admin.get('/stores', anyone, handle(async (req, res) => {
+admin.get('/stores', can(), handle(async (req, res) => {
   res.json({ stores: await stores.list() });
 }));
 
-admin.post('/stores', managers, handle(async (req, res) => {
+admin.post('/stores', can('website.manage'), handle(async (req, res) => {
   res.status(201).json({ store: await stores.create(req.body || {}) });
 }));
 
-admin.patch('/stores/:id', managers, handle(async (req, res) => {
+admin.patch('/stores/:id', can('website.manage'), handle(async (req, res) => {
   res.json({ store: await stores.update(req.params.id, req.body || {}) });
 }));
 
-admin.delete('/stores/:id', managers, handle(async (req, res) => {
+admin.delete('/stores/:id', can('website.manage'), handle(async (req, res) => {
   await stores.remove(req.params.id);
   res.json({ ok: true });
 }));

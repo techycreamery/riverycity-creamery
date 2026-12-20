@@ -6,7 +6,7 @@ const connections = require('../lib/connections');
 const { emailConfigured, emailSender } = require('../lib/communications');
 const quickbooks = require('../lib/quickbooks');
 const orders = require('../lib/orders');
-const { requireAdmin, actorName } = require('../lib/adminAuth');
+const { can, actorName } = require('../lib/adminAuth');
 
 const handle = (fn) => async (req, res) => {
   try {
@@ -18,9 +18,8 @@ const handle = (fn) => async (req, res) => {
 };
 
 const admin = express.Router();
-const owners = requireAdmin('owner');
 
-admin.get('/connections', owners, handle(async (req, res) => {
+admin.get('/connections', can('connections.manage'), handle(async (req, res) => {
   res.json({
     connections: (await connections.list()).filter((entry) => entry.type === 'custom'),
     quickbooks: await quickbooks.status(),
@@ -37,27 +36,27 @@ admin.get('/connections', owners, handle(async (req, res) => {
 }));
 
 // Everything the site runs on, and what still needs setting up.
-admin.get('/site-setup', owners, handle(async (req, res) => {
+admin.get('/site-setup', can('site.setup'), handle(async (req, res) => {
   res.json(await require('../lib/siteSetup').overview());
 }));
-admin.post('/site-setup/check-database', owners, handle(async (req, res) => {
+admin.post('/site-setup/check-database', can('site.setup'), handle(async (req, res) => {
   res.json(await require('../lib/siteSetup').checkDatabase());
 }));
 
-admin.post('/connections', owners, handle(async (req, res) => {
+admin.post('/connections', can('connections.manage'), handle(async (req, res) => {
   res.status(201).json({ connection: await connections.create(req.body || {}, actorName(req)) });
 }));
-admin.patch('/connections/:id', owners, handle(async (req, res) => {
+admin.patch('/connections/:id', can('connections.manage'), handle(async (req, res) => {
   res.json({ connection: await connections.update(req.params.id, req.body || {}) });
 }));
-admin.delete('/connections/:id', owners, handle(async (req, res) => {
+admin.delete('/connections/:id', can('connections.manage'), handle(async (req, res) => {
   await connections.remove(req.params.id);
   res.json({ ok: true });
 }));
-admin.post('/connections/:id/test', owners, handle(async (req, res) => {
+admin.post('/connections/:id/test', can('connections.manage'), handle(async (req, res) => {
   res.json({ result: await connections.test(req.params.id) });
 }));
-admin.post('/connections/:id/send-test-event', owners, handle(async (req, res) => {
+admin.post('/connections/:id/send-test-event', can('connections.manage'), handle(async (req, res) => {
   const connection = await connections.connections.get(req.params.id);
   if (!connection || connection.type !== 'custom') throw connections.userError('Connection not found.', 404);
   if (!connection.eventPath && !connection.events?.length) throw connections.userError('Choose which events to send first.');
@@ -66,21 +65,21 @@ admin.post('/connections/:id/send-test-event', owners, handle(async (req, res) =
 }));
 
 // ---- QuickBooks ----
-admin.post('/connections/quickbooks/connect', owners, handle(async (req, res) => {
+admin.post('/connections/quickbooks/connect', can('connections.manage'), handle(async (req, res) => {
   res.json({ url: await quickbooks.startConnect(auth.siteBase(req), actorName(req)) });
 }));
-admin.post('/connections/quickbooks/disconnect', owners, handle(async (req, res) => {
+admin.post('/connections/quickbooks/disconnect', can('connections.manage'), handle(async (req, res) => {
   await quickbooks.disconnect();
   res.json({ quickbooks: await quickbooks.status() });
 }));
-admin.post('/connections/quickbooks/sync', owners, handle(async (req, res) => {
+admin.post('/connections/quickbooks/sync', can('connections.manage'), handle(async (req, res) => {
   const result = await quickbooks.syncAll();
   res.json({ result, quickbooks: await quickbooks.status() });
 }));
-admin.patch('/connections/quickbooks', owners, handle(async (req, res) => {
+admin.patch('/connections/quickbooks', can('connections.manage'), handle(async (req, res) => {
   res.json({ quickbooks: await quickbooks.settings(req.body || {}) });
 }));
-admin.post('/orders/:id/quickbooks', requireAdmin('owner', 'manager'), handle(async (req, res) => {
+admin.post('/orders/:id/quickbooks', can('orders.refund'), handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw connections.userError('Order not found.', 404);
   if (!connections.isPaid(order)) throw connections.userError('Only paid orders go to QuickBooks.');

@@ -1,11 +1,17 @@
 const auth = require('./auth');
 const store = require('./store');
 
-// Back-office users. Roles:
-//   owner   - everything, including adding and removing users
-//   manager - everything except users
-//   staff   - orders, chats, tasks and messages
-const ROLES = ['owner', 'manager', 'staff'];
+// Back-office users. Each has a role (lib/permissions.js: Owner, Manager, Staff
+// or one an owner added) and can have extra permissions on top of it.
+const ROLES = ['owner', 'manager', 'staff']; // the built-in roles
+const permissions = () => require('./permissions');
+
+// A role must exist; only an owner can make someone an owner.
+async function checkRole(role, actingUser) {
+  const roles = await permissions().list();
+  if (!roles.some((entry) => entry._id === role)) throw new Error('Choose a role.');
+  if (role === 'owner' && actingUser && actingUser.role !== 'owner') throw new Error('Only an owner can make someone an owner.');
+}
 const users = store.collection('staff_users');
 
 const TOKEN_SECRET = () => process.env.ADMIN_TOKEN_SECRET || 'river-city-admin-secret';
@@ -75,13 +81,14 @@ async function fromToken(token) {
 
 async function list() {
   const all = await users.list();
-  return all.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map(publicUser);
+  const photos = await require('./staffPhotos').urlsByUser();
+  return all.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map((user) => ({ ...publicUser(user), photoUrl: photos[user._id] || '' }));
 }
 
-async function invite({ email, name, role }) {
+async function invite({ email, name, role }, actingUser) {
   const normalized = auth.normalizeEmail(email);
   if (!auth.looksLikeEmail(normalized)) throw new Error('Enter a valid email address.');
-  if (!ROLES.includes(role)) throw new Error('Choose a role.');
+  await checkRole(role, actingUser);
   if (normalized === envOwner().email) throw new Error('That email is the server login. Use a different email.');
   if (await users.findOne({ email: normalized })) throw new Error('There is already a user with that email.');
   const token = auth.newToken();
@@ -133,12 +140,15 @@ async function owners() {
 async function updateUser(id, changes, actingUser) {
   const user = await users.get(id);
   if (!user) throw new Error('User not found.');
+  // Owners are changed only by owners (someone given "manage users" can't remove them).
+  if (user.role === 'owner' && actingUser && actingUser.role !== 'owner') throw new Error('Only an owner can change an owner.');
   const patch = {};
   if (changes.name !== undefined) patch.name = String(changes.name).trim() || user.name;
-  if (changes.role !== undefined) {
-    if (!ROLES.includes(changes.role)) throw new Error('Choose a role.');
+  if (changes.role !== undefined && changes.role !== user.role) {
+    await checkRole(changes.role, actingUser);
     patch.role = changes.role;
   }
+  if (changes.extraPermissions !== undefined) patch.extraPermissions = permissions().cleanPermissions(changes.extraPermissions);
   if (changes.active !== undefined) patch.active = Boolean(changes.active);
   const losingOwner = user.role === 'owner' && user.active && (patch.active === false || (patch.role && patch.role !== 'owner'));
   if (losingOwner && actingUser && actingUser._id === user._id) throw new Error("You can't remove your own owner access.");

@@ -26,34 +26,34 @@ import SiteSetupPanel from './admin/SiteSetupPanel';
 import SocialsPanel from './admin/SocialsPanel';
 import StoresPanel from './admin/StoresPanel';
 import NotificationBell from './admin/NotificationBell';
+import MyPhoto from './admin/MyPhoto';
 
-// Which tabs each role sees. Owners see everything.
-const ALL = ['owner', 'manager', 'staff'];
-const MANAGERS = ['owner', 'manager'];
+// Which tabs a person sees: those their permissions allow (null: everyone signed in).
+// Roles and their permissions are set under Settings → Users.
 const TABS = [
-  { id: 'Orders', group: 'Work', roles: ALL },
-  { id: 'Chats', group: 'Work', roles: ALL },
-  { id: 'Tasks', group: 'Work', roles: ALL },
-  { id: 'Team Chat', group: 'Work', roles: ALL },
-  { id: 'Messages', group: 'Work', roles: ALL },
-  { id: 'Customers', group: 'Customers', roles: MANAGERS },
-  { id: 'Mailing List', group: 'Customers', roles: MANAGERS },
-  { id: 'Subscriptions', group: 'Customers', roles: MANAGERS },
-  { id: 'Discounts', group: 'Marketing', roles: MANAGERS },
-  { id: 'Texts', group: 'Marketing', roles: MANAGERS },
-  { id: 'Campaigns', group: 'Marketing', roles: MANAGERS },
-  { id: 'Socials', group: 'Marketing', roles: MANAGERS },
-  { id: 'Products', group: 'Inventory', roles: ALL },
-  { id: 'Order Page', group: 'Website', roles: MANAGERS },
-  { id: 'Production', group: 'Kitchen', roles: ALL },
-  { id: 'Recipes', group: 'Kitchen', roles: ALL },
-  { id: 'Equipment', group: 'Inventory', roles: ALL },
-  { id: 'Stores', group: 'Settings', roles: ALL },
-  { id: 'Users', group: 'Settings', roles: ['owner'] },
-  { id: 'Notifications', group: 'Settings', roles: ALL },
-  { id: 'Connections', group: 'Settings', roles: ['owner'] },
-  { id: 'Site Setup', group: 'Settings', roles: ['owner'] },
-  { id: 'Groups', group: 'Settings', roles: MANAGERS }
+  { id: 'Orders', group: 'Work', needs: 'orders.view' },
+  { id: 'Chats', group: 'Work', needs: 'chats.use' },
+  { id: 'Tasks', group: 'Work', needs: 'tasks.use' },
+  { id: 'Team Chat', group: 'Work', needs: null },
+  { id: 'Messages', group: 'Work', needs: 'chats.use' },
+  { id: 'Customers', group: 'Customers', needs: 'customers.manage' },
+  { id: 'Mailing List', group: 'Customers', needs: 'customers.manage' },
+  { id: 'Subscriptions', group: 'Customers', needs: 'customers.manage' },
+  { id: 'Discounts', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Texts', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Campaigns', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Socials', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Products', group: 'Inventory', needs: 'catalog.view' },
+  { id: 'Order Page', group: 'Website', needs: 'website.manage' },
+  { id: 'Production', group: 'Kitchen', needs: 'production.use' },
+  { id: 'Recipes', group: 'Kitchen', needs: 'catalog.view' },
+  { id: 'Equipment', group: 'Inventory', needs: 'catalog.view' },
+  { id: 'Stores', group: 'Settings', needs: null },
+  { id: 'Users', group: 'Settings', needs: 'users.manage' },
+  { id: 'Notifications', group: 'Settings', needs: null },
+  { id: 'Connections', group: 'Settings', needs: 'connections.manage' },
+  { id: 'Site Setup', group: 'Settings', needs: 'site.setup' },
+  { id: 'Groups', group: 'Settings', needs: 'team.groups' }
 ];
 const GROUPS = ['Work', 'Customers', 'Inventory', 'Kitchen', 'Marketing', 'Website', 'Settings'];
 
@@ -67,6 +67,10 @@ function readTab() {
 function AdminDashboardPage() {
   const { session, request, authHeaders } = useAdminApi();
   const role = session?.admin?.role || 'owner';
+  // Who's signed in, with their permissions and photo (from /me).
+  const [profile, setProfile] = useState(null);
+  const permissions = profile?.permissions || [];
+  const has = (key) => permissions.includes(key);
   const [activeTab, setActiveTab] = useState(readTab);
   const [overview, setOverview] = useState(null);
   const [users, setUsers] = useState([]);
@@ -86,7 +90,7 @@ function AdminDashboardPage() {
   const [focusThread, setFocusThread] = useState('');
   const [focusEmail, setFocusEmail] = useState('');
 
-  const tabs = TABS.filter((tab) => tab.roles.includes(role));
+  const tabs = profile ? TABS.filter((tab) => !tab.needs || has(tab.needs)) : [];
   const badge = { Orders: overview?.openOrders, Chats: overview?.openChats, Tasks: overview?.myOpenTasks || overview?.openTasks, 'Team Chat': chatUnread };
 
   const loadOverview = useCallback(async () => {
@@ -128,6 +132,9 @@ function AdminDashboardPage() {
       window.location.assign('/admin/login');
       return;
     }
+    request('/me')
+      .then((payload) => setProfile(payload.admin))
+      .catch(() => setProfile({ permissions: [] }));
     loadOverview();
     loadUsers();
     loadChatUnread();
@@ -176,6 +183,7 @@ function AdminDashboardPage() {
   if (!session?.token) {
     return null;
   }
+  const shownTab = !profile || tabs.some((tab) => tab.id === activeTab) ? activeTab : tabs[0]?.id || '';
 
   const shared = { request, onCompose: setDraft, onRefreshOverview: loadOverview };
 
@@ -187,7 +195,8 @@ function AdminDashboardPage() {
           <div className="admin-topbar-actions">
             <NotificationBell request={request} onOpen={follow} />
             <span>
-              {session.admin?.name || session.admin?.email} · {role[0].toUpperCase() + role.slice(1)}
+              <MyPhoto request={request} authHeaders={authHeaders} profile={profile} onChange={(photoUrl) => { setProfile((current) => ({ ...current, photoUrl })); loadUsers(); }} />
+              {session.admin?.name || session.admin?.email} · {profile?.roleName || role[0].toUpperCase() + role.slice(1)}
             </span>
             <button type="button" className="account-nav-button" onClick={async () => { if (await confirmLeave()) logoutAdmin(); }}>
               Logout
@@ -199,7 +208,7 @@ function AdminDashboardPage() {
         {error ? <p className="account-error">{error}</p> : null}
 
         <button type="button" className="admin-nav-toggle" onClick={() => setNavOpen((open) => !open)} aria-expanded={navOpen}>
-          ☰ {activeTab}
+          ☰ {shownTab}
         </button>
 
         <div className="admin-layout">
@@ -214,14 +223,14 @@ function AdminDashboardPage() {
                     <React.Fragment key={tab.id}>
                       <button
                         type="button"
-                        className={`admin-nav-item${activeTab === tab.id ? ' is-active' : ''}`}
-                        aria-current={activeTab === tab.id ? 'page' : undefined}
+                        className={`admin-nav-item${shownTab === tab.id ? ' is-active' : ''}`}
+                        aria-current={shownTab === tab.id ? 'page' : undefined}
                         onClick={() => openTab(tab.id)}
                       >
                         <span>{tab.id}</span>
                         {badge[tab.id] ? <span className="admin-nav-count">{badge[tab.id]}</span> : null}
                       </button>
-                      {tab.id === 'Orders' && activeTab === 'Orders' ? (
+                      {tab.id === 'Orders' && shownTab === 'Orders' ? (
                         <div className="admin-nav-sub">
                           {ORDER_FILTERS.map((entry) => (
                             <button
@@ -247,7 +256,7 @@ function AdminDashboardPage() {
           </nav>
 
           <div className="admin-main">
-            {overview ? (
+            {overview && has('orders.view') ? (
               <div className="admin-stat-strip">
                 <span>
                   <strong>{overview.openOrders}</strong> open orders
@@ -266,29 +275,29 @@ function AdminDashboardPage() {
                 </span>
               </div>
             ) : null}
-          {activeTab === 'Orders' ? <OrdersPanel {...shared} onAddTask={addTask} focusOrderId={focusOrderId} filter={orderFilter} onFilterChange={setOrderFilter} onCounts={setOrderCounts} team={team} groups={groups} me={me} role={role} /> : null}
-          {activeTab === 'Chats' ? <ChatsPanel {...shared} onOpenOrder={openOrder} /> : null}
-          {activeTab === 'Tasks' ? <TasksPanel {...shared} team={team} groups={groups} me={me} role={role} prefill={taskPrefill} focusTaskId={focusTaskId} onOpenOrder={openOrder} /> : null}
-          {activeTab === 'Team Chat' ? <TeamChatPanel request={request} team={team} groups={groups} me={me} focusThread={focusThread} onOpenOrder={openOrder} onOpenCustomer={openCustomer} onUnread={setChatUnread} /> : null}
-          {activeTab === 'Messages' ? <MessagesPanel request={request} onOpenOrder={openOrder} refreshKey={messagesKey} /> : null}
-          {activeTab === 'Customers' ? <CustomersPanel {...shared} onOpenOrder={openOrder} focusEmail={focusEmail} team={team} groups={groups} me={me} /> : null}
-          {activeTab === 'Mailing List' ? <MailingListPanel request={request} /> : null}
-          {activeTab === 'Connections' ? <ConnectionsPanel request={request} /> : null}
-          {activeTab === 'Notifications' ? <NotificationsPanel request={request} /> : null}
-          {activeTab === 'Site Setup' ? <SiteSetupPanel request={request} /> : null}
-          {activeTab === 'Socials' ? <SocialsPanel request={request} authHeaders={authHeaders} /> : null}
-          {activeTab === 'Subscriptions' ? <SubscriptionsPanel request={request} onCompose={setDraft} onOpenOrder={openOrder} /> : null}
-          {activeTab === 'Discounts' ? <AdminDiscountsPanel authHeaders={authHeaders} /> : null}
-          {activeTab === 'Texts' ? <AdminSmsPanel authHeaders={authHeaders} /> : null}
-          {activeTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
-          {activeTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
-          {activeTab === 'Order Page' ? <OrderLayoutPanel request={request} /> : null}
-          {activeTab === 'Production' ? <ProductionPanel request={request} onOpenOrder={openOrder} canEdit={role !== 'staff'} /> : null}
-          {activeTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
-          {activeTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
-          {activeTab === 'Users' ? <UsersPanel request={request} users={users} groups={groups} currentUser={session.admin} onChanged={loadUsers} onCompose={setDraft} /> : null}
-          {activeTab === 'Stores' ? <StoresPanel request={request} canEdit={role !== 'staff'} /> : null}
-          {activeTab === 'Groups' ? <GroupsPanel request={request} team={team} groups={groups} onChanged={loadUsers} /> : null}
+          {shownTab === 'Orders' ? <OrdersPanel {...shared} onAddTask={addTask} focusOrderId={focusOrderId} filter={orderFilter} onFilterChange={setOrderFilter} onCounts={setOrderCounts} team={team} groups={groups} me={me} canRefund={has('orders.refund')} /> : null}
+          {shownTab === 'Chats' ? <ChatsPanel {...shared} onOpenOrder={openOrder} /> : null}
+          {shownTab === 'Tasks' ? <TasksPanel {...shared} team={team} groups={groups} me={me} canEditRules={has('tasks.rules')} prefill={taskPrefill} focusTaskId={focusTaskId} onOpenOrder={openOrder} /> : null}
+          {shownTab === 'Team Chat' ? <TeamChatPanel request={request} team={team} groups={groups} me={me} focusThread={focusThread} onOpenOrder={openOrder} onOpenCustomer={openCustomer} onUnread={setChatUnread} /> : null}
+          {shownTab === 'Messages' ? <MessagesPanel request={request} onOpenOrder={openOrder} refreshKey={messagesKey} /> : null}
+          {shownTab === 'Customers' ? <CustomersPanel {...shared} onOpenOrder={openOrder} focusEmail={focusEmail} team={team} groups={groups} me={me} /> : null}
+          {shownTab === 'Mailing List' ? <MailingListPanel request={request} /> : null}
+          {shownTab === 'Connections' ? <ConnectionsPanel request={request} /> : null}
+          {shownTab === 'Notifications' ? <NotificationsPanel request={request} /> : null}
+          {shownTab === 'Site Setup' ? <SiteSetupPanel request={request} /> : null}
+          {shownTab === 'Socials' ? <SocialsPanel request={request} authHeaders={authHeaders} /> : null}
+          {shownTab === 'Subscriptions' ? <SubscriptionsPanel request={request} onCompose={setDraft} onOpenOrder={openOrder} /> : null}
+          {shownTab === 'Discounts' ? <AdminDiscountsPanel authHeaders={authHeaders} /> : null}
+          {shownTab === 'Texts' ? <AdminSmsPanel authHeaders={authHeaders} /> : null}
+          {shownTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
+          {shownTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
+          {shownTab === 'Order Page' ? <OrderLayoutPanel request={request} /> : null}
+          {shownTab === 'Production' ? <ProductionPanel request={request} onOpenOrder={openOrder} canEdit={has('production.link')} /> : null}
+          {shownTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
+          {shownTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
+          {shownTab === 'Users' ? <UsersPanel request={request} authHeaders={authHeaders} users={users} groups={groups} currentUser={{ ...session.admin, role: profile?.role || role }} onChanged={loadUsers} onCompose={setDraft} /> : null}
+          {shownTab === 'Stores' ? <StoresPanel request={request} canEdit={has('website.manage')} /> : null}
+          {shownTab === 'Groups' ? <GroupsPanel request={request} team={team} groups={groups} onChanged={loadUsers} /> : null}
           </div>
         </div>
       </div>

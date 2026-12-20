@@ -2,7 +2,7 @@
 // (owners and managers), read by the website at /api/menu/order-layout.
 const express = require('express');
 const orderLayout = require('../lib/orderLayout');
-const { requireAdmin, actorName } = require('../lib/adminAuth');
+const { can, actorName } = require('../lib/adminAuth');
 
 const handle = (fn) => async (req, res) => {
   try {
@@ -12,17 +12,16 @@ const handle = (fn) => async (req, res) => {
     res.status(error.status || 500).json({ error: error.status ? error.message : 'Something went wrong. Try again.' });
   }
 };
-const managers = requireAdmin('owner', 'manager');
 
 const admin = express.Router();
 // With what auto-sort goes by, so the editor can show the order customers will see.
-admin.get('/order-layout', managers, handle(async (req, res) => {
+admin.get('/order-layout', can('website.manage'), handle(async (req, res) => {
   res.json({ layout: await orderLayout.getLayout(), stats: await require('../lib/orderStats').getStats({ fresh: true }) });
 }));
-admin.put('/order-layout', managers, handle(async (req, res) => {
+admin.put('/order-layout', can('website.manage'), handle(async (req, res) => {
   res.json({ layout: await orderLayout.saveLayout(req.body || {}, actorName(req)) });
 }));
-admin.delete('/order-layout', managers, handle(async (req, res) => {
+admin.delete('/order-layout', can('website.manage'), handle(async (req, res) => {
   res.json({ layout: await orderLayout.resetLayout() });
 }));
 

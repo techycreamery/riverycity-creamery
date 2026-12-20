@@ -24,6 +24,17 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/order-support', orderSupportRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin', require('./routes/officeRoutes'));
+// Back-office users' profile photos (random ids, so safe to serve without a login).
+app.get('/api/staff-photos/:id', async (req, res) => {
+  try {
+    const photo = await require('./lib/staffPhotos').get(req.params.id);
+    if (!photo) return res.status(404).end();
+    res.set({ 'Content-Type': photo.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+    return res.send(photo.buffer);
+  } catch {
+    return res.status(500).end();
+  }
+});
 app.use('/api/admin', require('./routes/teamRoutes'));
 const subscriptionRoutes = require('./routes/subscriptionRoutes');
 app.use('/api/admin', subscriptionRoutes.admin);
