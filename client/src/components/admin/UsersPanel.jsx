@@ -83,6 +83,7 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
   const [users, setUsers] = useState(startUsers || []);
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
+  const [territories, setTerritories] = useState([]);
   const [view, setView] = useState('users');
   const [form, setForm] = useState({ name: '', email: '', role: 'staff' });
   const [error, setError] = useState('');
@@ -96,6 +97,7 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
       setUsers(payload.users || []);
       setRoles(payload.roles || []);
       setPermissions(payload.permissions || []);
+      setTerritories(payload.territories || []);
     } catch (loadError) {
       setError(loadError.message);
     }
@@ -262,6 +264,7 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
                       <span className="admin-muted">
                         {!user.active ? 'Turned off' : user.invitePending ? "Hasn't set a password yet" : user.lastLoginAt ? `Last login ${shortDate(user.lastLoginAt)}` : 'Active'}
                       </span>
+                      {(user.territoryIds || []).length ? <span className="admin-muted">Works in: {user.territoryIds.map((id) => territories.find((entry) => entry._id === id)?.name).filter(Boolean).join(', ')}</span> : null}
                       {extras.length ? <span className="admin-muted">Extra: {extras.map((key) => permissions.find((entry) => entry.key === key)?.label || key).join('; ')}</span> : null}
                       {groups.some((group) => group.memberIds.includes(user._id)) ? (
                         <span className="admin-muted">Groups: {groups.filter((group) => group.memberIds.includes(user._id)).map((group) => group.name).join(', ')}</span>
@@ -295,6 +298,25 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
                     {openUser === user._id ? (
                       <div className="user-row-details">
                         <PhotoEditor name={user.name} photoUrl={user.photoUrl} path={`/users/${user._id}/photo`} request={request} authHeaders={authHeaders} onChange={changed} />
+                        {territories.length && !ownerRow ? (
+                          <fieldset className="permission-area user-territories">
+                            <legend>Works in</legend>
+                            <label className="permission-item">
+                              <input type="radio" checked={!(user.territoryIds || []).length} onChange={() => update(user, { territoryIds: [] })} />
+                              <span>The whole company</span>
+                            </label>
+                            {territories.map((territory) => {
+                              const mine = user.territoryIds || [];
+                              return (
+                                <label key={territory._id} className="permission-item">
+                                  <input type="checkbox" checked={mine.includes(territory._id)} onChange={() => update(user, { territoryIds: mine.includes(territory._id) ? mine.filter((id) => id !== territory._id) : [...mine, territory._id] })} />
+                                  <span>{territory.name}</span>
+                                </label>
+                              );
+                            })}
+                            <span className="admin-muted">Someone in a territory sees and sets prices only for its stores.</span>
+                          </fieldset>
+                        ) : null}
                         {ownerRow ? (
                           <p className="admin-muted">Owners have every permission.</p>
                         ) : (

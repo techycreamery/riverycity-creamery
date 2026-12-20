@@ -46,7 +46,9 @@ function statusFrom(items, reasons = []) {
   return next;
 }
 
-function fromItems(items) {
+// charged: Map(productId -> Map(lineId -> approved price)) at the main store
+// (lib/pricingEngine.js). A size not approved yet sells at its typed price.
+function fromItems(items, charged = new Map()) {
   const next = new Map();
   for (const item of items) {
     if (item.type !== 'sellable' || !onlineOf(item) || !item.siteFlavor || !item.sizes?.length) continue;
@@ -54,7 +56,10 @@ function fromItems(items) {
     if (next.has(key)) continue;
     next.set(key, {
       flavor: item.siteFlavor,
-      sizes: item.sizes.map((line) => ({ name: line.name, short: line.short || '', cents: Math.round(Number(line.price) * 100), icon: line.icon || '' }))
+      sizes: item.sizes.map((line) => {
+        const price = charged.get(item._id)?.get(line.id) ?? Number(line.price);
+        return { name: line.name, short: line.short || '', cents: Math.round(price * 100), icon: line.icon || '' };
+      })
     });
   }
   return next;
@@ -62,9 +67,9 @@ function fromItems(items) {
 
 async function reload() {
   if (!loading) {
-    loading = Promise.all([catalogItems.list({ type: 'sellable' }), require('./unavailableReasons').list()])
-      .then(([items, reasons]) => {
-        byFlavor = fromItems(items);
+    loading = Promise.all([catalogItems.list({ type: 'sellable' }), require('./unavailableReasons').list(), mainStorePrices()])
+      .then(([items, reasons, charged]) => {
+        byFlavor = fromItems(items, charged);
         statusByFlavor = statusFrom(items, reasons);
         loadedAt = Date.now();
       })
@@ -74,6 +79,12 @@ async function reload() {
       });
   }
   return loading;
+}
+
+// The website and app sell at the main (first) store's approved prices.
+async function mainStorePrices() {
+  const [main] = await require('./stores').list();
+  return main ? require('./pricingEngine').chargedAt(main._id) : new Map();
 }
 
 // Reloads in the background when a minute old; pricing never waits for it.
@@ -111,8 +122,8 @@ function allFlavorStatus() {
 }
 
 // For tests: use these products (and reasons) instead of the database.
-function setForTest(items, reasons = []) {
-  byFlavor = fromItems(items);
+function setForTest(items, reasons = [], charged = new Map()) {
+  byFlavor = fromItems(items, charged);
   statusByFlavor = statusFrom(items, reasons);
   loadedAt = Date.now() + 365 * 24 * 60 * 60 * 1000;
 }

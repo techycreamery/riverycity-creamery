@@ -27,6 +27,7 @@ import SocialsPanel from './admin/SocialsPanel';
 import StoresPanel from './admin/StoresPanel';
 import NotificationBell from './admin/NotificationBell';
 import MyPhoto from './admin/MyPhoto';
+import PricingPanel from './admin/PricingPanel';
 
 // Which tabs a person sees: those their permissions allow (null: everyone signed in).
 // Roles and their permissions are set under Settings → Users.
@@ -44,6 +45,7 @@ const TABS = [
   { id: 'Campaigns', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Socials', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Products', group: 'Inventory', needs: 'catalog.view' },
+  { id: 'Pricing', group: 'Inventory', needs: 'pricing.view' },
   { id: 'Order Page', group: 'Website', needs: 'website.manage' },
   { id: 'Production', group: 'Kitchen', needs: 'production.use' },
   { id: 'Recipes', group: 'Kitchen', needs: 'catalog.view' },
@@ -291,6 +293,7 @@ function AdminDashboardPage() {
           {shownTab === 'Texts' ? <AdminSmsPanel authHeaders={authHeaders} /> : null}
           {shownTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
           {shownTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
+          {shownTab === 'Pricing' ? <PricingPanel request={request} /> : null}
           {shownTab === 'Order Page' ? <OrderLayoutPanel request={request} /> : null}
           {shownTab === 'Production' ? <ProductionPanel request={request} onOpenOrder={openOrder} canEdit={has('production.link')} /> : null}
           {shownTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}

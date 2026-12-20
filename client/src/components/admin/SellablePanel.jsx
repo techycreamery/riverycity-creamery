@@ -31,6 +31,7 @@ const blank = (category) => ({
   type: 'sellable',
   kind: kindFor(category),
   categoryId: category?._id || '',
+  pricingCategoryId: '',
   tags: [],
   name: '',
   sku: '',
@@ -76,6 +77,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [reasons, setReasons] = useState([]);
+  const [pricingCategories, setPricingCategories] = useState([]);
   const [units, setUnits] = useState([]);
   const [dimensions, setDimensions] = useState({});
   const [suppliers, setSuppliers] = useState([]);
@@ -103,6 +105,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
       setItems(payload.items || []);
       setCategories(payload.categories || []);
       setReasons(payload.unavailableReasons || []);
+      setPricingCategories(payload.pricingCategories || []);
       setOrphans(payload.orderedWithoutProduct || []);
       setUnits(payload.units || []);
       setDimensions(payload.dimensions || {});
@@ -251,6 +254,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
       type: 'sellable',
       kind: item.kind || 'other',
       categoryId: categoryOf(item) ? item.categoryId : '',
+      pricingCategoryId: item.pricingCategoryId || '',
       tags: item.tags || [],
       name: item.name,
       sku: item.sku || '',
@@ -861,6 +865,20 @@ function SellablePanel({ request, canEdit, authHeaders }) {
                 notes={(preview?.containsAllergens ? preview : selected)?.allergenNotes || []}
                 empty={form.recipeId ? 'None of its recipe’s ingredients list an allergen.' : 'None of its ingredients list an allergen.'}
               />
+            ) : null}
+
+            {pricingCategories.length > 1 ? (
+              <label className="sellable-priced-by">
+                Priced by
+                <select value={form.pricingCategoryId || 'by-hand'} onChange={(event) => set('pricingCategoryId', event.target.value === 'by-hand' ? '' : event.target.value)} disabled={!canEdit}>
+                  {pricingCategories.map((entry) => (
+                    <option key={entry._id} value={entry._id}>
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="admin-muted">Prices customers pay are approved under Pricing.</span>
+              </label>
             ) : null}
 
             <SellingSettings

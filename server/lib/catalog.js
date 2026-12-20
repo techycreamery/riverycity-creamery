@@ -316,6 +316,8 @@ function cleanItem(input, existingItems = [], selfId = '') {
     // Its category (lib/productCategories.js, which also sets kind from it) and
     // tags. The old free-text category isn't used for products any more.
     item.categoryId = String(input.categoryId || '').slice(0, 64);
+    // How it's priced (lib/pricingEngine.js); blank is "Set by hand".
+    item.pricingCategoryId = String(input.pricingCategoryId || '').slice(0, 64);
     try {
       item.tags = require('./productCategories').cleanTags(input.tags);
     } catch (error) {

@@ -36,6 +36,7 @@ app.get('/api/staff-photos/:id', async (req, res) => {
   }
 });
 app.use('/api/admin', require('./routes/teamRoutes'));
+app.use('/api/admin', require('./routes/pricingRoutes'));
 const subscriptionRoutes = require('./routes/subscriptionRoutes');
 app.use('/api/admin', subscriptionRoutes.admin);
 app.use('/api', subscriptionRoutes.publicRoutes);

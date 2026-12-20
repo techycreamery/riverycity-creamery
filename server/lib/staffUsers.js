@@ -149,6 +149,12 @@ async function updateUser(id, changes, actingUser) {
     patch.role = changes.role;
   }
   if (changes.extraPermissions !== undefined) patch.extraPermissions = permissions().cleanPermissions(changes.extraPermissions);
+  // Where they work: territory ids, or none for the whole company. Limits which
+  // stores they can set prices for (lib/pricingEngine.js storesFor).
+  if (changes.territoryIds !== undefined) {
+    const known = (await require('./pricingEngine').listTerritories()).map((entry) => entry._id);
+    patch.territoryIds = [...new Set((Array.isArray(changes.territoryIds) ? changes.territoryIds : []).map(String))].filter((id) => known.includes(id));
+  }
   if (changes.active !== undefined) patch.active = Boolean(changes.active);
   const losingOwner = user.role === 'owner' && user.active && (patch.active === false || (patch.role && patch.role !== 'owner'));
   if (losingOwner && actingUser && actingUser._id === user._id) throw new Error("You can't remove your own owner access.");

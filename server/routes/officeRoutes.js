@@ -1227,6 +1227,7 @@ router.get('/catalog', can('catalog.view'), handle(async (req, res) => {
     items: described,
     categories: await require('../lib/productCategories').list(),
     unavailableReasons: await require('../lib/unavailableReasons').list(),
+    pricingCategories: (await require('../lib/pricingEngine').listCategories()).map(({ _id, name }) => ({ _id, name })),
     units: catalog.UNITS,
     dimensions: catalog.DIMENSION_LABELS,
     allergens: catalog.ALLERGENS,
@@ -1269,6 +1270,8 @@ async function withCategory(body = {}, { required = true } = {}) {
 async function saveCatalogItem(req, id) {
   const items = await catalogItems.list();
   const body = await withCategory(req.body || {});
+  // A form that doesn't send the pricing category keeps the one it had.
+  if (body.pricingCategoryId === undefined && id) body.pricingCategoryId = items.find((item) => item._id === id)?.pricingCategoryId || '';
   if (body.type === 'sellable' && body.available === false && body.unavailableReasonId) {
     const reasons = await require('../lib/unavailableReasons').list();
     if (!reasons.some((reason) => reason._id === body.unavailableReasonId)) throw userError("Choose why it's unavailable from the list.");
@@ -1373,8 +1376,18 @@ router.delete('/suppliers/:id', can('suppliers.edit'), handle(async (req, res) =
 
 const flavorPrices = require('../lib/flavorPrices');
 
+// Someone who can approve prices: what they type on a product is approved as
+// they save it (at the stores they work for), as before prices needed approval.
+async function approveTyped(req, productId) {
+  if (!allows(req, 'pricing.approve')) return;
+  const pricingEngine = require('../lib/pricingEngine');
+  const user = await staffUsers.users.get(req.admin.id);
+  await pricingEngine.approve({ productId, actor: actorName(req), reason: 'Saved on the product', allowedStores: await pricingEngine.storesFor({ role: req.admin.role, territoryIds: user?.territoryIds || [] }) });
+}
+
 router.post('/catalog', can('catalog.edit'), handle(async (req, res) => {
   const saved = await saveCatalogItem(req);
+  if (saved.type === 'sellable') await approveTyped(req, saved._id);
   await flavorPrices.reload();
   const items = await catalogItems.list();
   res.status(201).json({ item: catalog.describe(items).find((item) => item._id === saved._id) });
@@ -1382,6 +1395,7 @@ router.post('/catalog', can('catalog.edit'), handle(async (req, res) => {
 
 router.patch('/catalog/:id', can('catalog.edit'), handle(async (req, res) => {
   const saved = await saveCatalogItem(req, req.params.id);
+  if (saved.type === 'sellable') await approveTyped(req, saved._id);
   await flavorPrices.reload();
   const items = await catalogItems.list();
   res.json({ item: catalog.describe(items).find((item) => item._id === saved._id) });
@@ -1484,12 +1498,15 @@ router.post('/catalog/:id/apply-lines', can('catalog.edit'), handle(async (req, 
     const recipe = target.recipeId ? items.find((item) => item._id === target.recipeId) : null;
     let lines;
     try {
-      lines = catalog.cleanPurchaseLines(source.sizes.map(({ id, ...line }) => ({ ...line, quantity: line.quantityText || line.quantity })), recipe);
+      // Keep each flavor's own size ids (by name) so their approved prices still match.
+      const idFor = (name) => (target.sizes || []).find((own) => own.name.toLowerCase() === name.toLowerCase())?.id;
+      lines = catalog.cleanPurchaseLines(source.sizes.map(({ id, ...line }) => ({ ...line, id: idFor(line.name), quantity: line.quantityText || line.quantity })), recipe);
     } catch {
       skipped.push(target.name); // a recipe measured another way keeps its own lines
       continue;
     }
     await catalogItems.update(target._id, { sizes: lines, price: lines[0].price, updatedBy: by });
+    await approveTyped(req, target._id);
     updated += 1;
   }
   await flavorPrices.reload();
@@ -1529,7 +1546,8 @@ router.post(
 router.get('/users', can(), handle(async (req, res) => {
   const roles = await permissions.list();
   const users = (await staffUsers.list()).map((user) => ({ ...user, roleName: permissions.roleName(user, roles), permissions: permissions.forUser(user, roles) }));
-  res.json({ users, roles, permissions: permissions.PERMISSIONS });
+  const territories = (await require('../lib/pricingEngine').listTerritories()).map(({ _id, name }) => ({ _id, name }));
+  res.json({ users, roles, permissions: permissions.PERMISSIONS, territories });
 }));
 
 // ---- Roles: named sets of permissions (users.manage) ----
