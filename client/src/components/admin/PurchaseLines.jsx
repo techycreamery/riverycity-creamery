@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { amountForSave, formatAmount } from './amounts';
 import { uploadFile } from './MediaManager';
 import { UnitSelect } from './CatalogPanel';
@@ -44,7 +44,26 @@ function IconPicker({ value, onChange, authHeaders, canEdit, label }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const fileRef = useRef(null);
+  const boxRef = useRef(null);
   const src = purchaseLineIcon(value);
+
+  // Clicking anywhere else (another size's icon included) or pressing Escape
+  // closes it, so only one is ever open. Not mid-upload.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointer = (event) => {
+      if (!busy && boxRef.current && !boxRef.current.contains(event.target)) setOpen(false);
+    };
+    const onKey = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, busy]);
 
   const upload = async (file) => {
     if (!file) return;
@@ -62,7 +81,7 @@ function IconPicker({ value, onChange, authHeaders, canEdit, label }) {
   };
 
   return (
-    <span className="purchase-line-icon">
+    <span className="purchase-line-icon" ref={boxRef}>
       <button type="button" className="purchase-line-icon-button" onClick={() => setOpen((current) => !current)} disabled={!canEdit} aria-label={`Icon for ${label || 'this size'}`} aria-expanded={open}>
         {src ? <img src={src} alt="" /> : <span aria-hidden="true">+</span>}
       </button>
