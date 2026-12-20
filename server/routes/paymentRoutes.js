@@ -2,7 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const inMemoryOrders = require('../lib/inMemoryOrders');
-const { getStripeClient } = require('../lib/stripe');
+const { getStripeClient, cardOnlyPaymentParams } = require('../lib/stripe');
 const {
   assertTotalMatches,
   createHttpError,
@@ -103,7 +103,7 @@ router.post('/create-intent', async (req, res) => {
     const paymentIntent = await stripe.paymentIntents.create({
       amount: totalCents,
       currency: 'usd',
-      payment_method_types: ['card'],
+      ...(await cardOnlyPaymentParams(stripe)),
       receipt_email: req.body?.customer?.email || undefined,
       metadata: {
         source: req.body?.source || 'web',

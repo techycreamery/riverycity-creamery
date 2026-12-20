@@ -18,8 +18,9 @@ async function main() {
   assert.ok(publishableKey?.startsWith('pk_test_'), 'Only Stripe test publishable keys are allowed.');
   process.env.STRIPE_SECRET_KEY = secretKey;
 
-  const stripe = new Stripe(secretKey, { timeout: 15000, maxNetworkRetries: 0 });
-  const browserStripe = new Stripe(publishableKey, { timeout: 15000, maxNetworkRetries: 0 });
+  const { STRIPE_API_VERSION } = require('../lib/stripe');
+  const stripe = new Stripe(secretKey, { apiVersion: STRIPE_API_VERSION, timeout: 15000, maxNetworkRetries: 0 });
+  const browserStripe = new Stripe(publishableKey, { apiVersion: STRIPE_API_VERSION, timeout: 15000, maxNetworkRetries: 0 });
   const app = express();
   app.use(express.json());
   app.use('/api/payments', require('../routes/paymentRoutes'));
@@ -50,6 +51,9 @@ async function main() {
     });
     assert.equal(clientIntent.livemode, false, 'Payment session must be in test mode.');
     assert.equal(clientIntent.amount, 795);
+    const serverIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    assert.deepEqual(serverIntent.payment_method_types.filter((type) => !['card', 'link'].includes(type)), [], `Checkout must be cards only; got ${serverIntent.payment_method_types.join(', ')}.`);
+    console.log(`PASS: Cards only (${serverIntent.payment_method_types.join(', ')}) on Stripe API ${STRIPE_API_VERSION}.`);
     console.log('PASS: Both keys access the same test payment session; invalid totals are rejected.');
 
     const order = {
@@ -83,6 +87,6 @@ async function main() {
 
 main().catch((error) => {
   // Do not log Stripe request objects, client secrets, or keys.
-  console.error('Checkout smoke test failed:', error.code || error.type || error.name);
+  console.error('Checkout smoke test failed:', error.code || error.type || error.name, '-', String(error.message || '').slice(0, 300));
   process.exitCode = 1;
 });
