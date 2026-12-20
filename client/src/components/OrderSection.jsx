@@ -71,6 +71,56 @@ import cakeIllustration from '../assets/illustrations/ice_cream_cake.svg';
 import partyBoxIllustration from '../assets/illustrations/party_in_a_box.svg';
 import { isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
 import { useOrderLayout, visibleFilters } from './orderLayout';
+
+// The order page's "Sort by". Most popular and top rated come from the server
+// as rankings (product keys in order, no counts); A–Z sorts by name here.
+const SORT_OPTIONS = [
+  { value: 'popular', label: 'Most popular' },
+  { value: 'topRated', label: 'Top rated' },
+  { value: 'name', label: 'A–Z' }
+];
+let rankingsCache = null;
+let rankingsRequest = null;
+function loadRankings() {
+  if (rankingsCache) return Promise.resolve(rankingsCache);
+  if (!rankingsRequest) {
+    rankingsRequest = fetch('/api/menu/rankings')
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error('rankings'))))
+      .then((data) => {
+        rankingsCache = { popular: data.popular || [], topRated: data.topRated || [] };
+        return rankingsCache;
+      })
+      .catch(() => {
+        rankingsRequest = null;
+        return null;
+      });
+  }
+  return rankingsRequest;
+}
+function useRankings(wanted) {
+  const [rankings, setRankings] = useState(rankingsCache);
+  useEffect(() => {
+    if (!wanted || rankings) return undefined;
+    let live = true;
+    loadRankings().then((loaded) => live && loaded && setRankings(loaded));
+    return () => {
+      live = false;
+    };
+  }, [wanted, rankings]);
+  return rankings;
+}
+// Products in the chosen order; ties (and products the ranking doesn't know)
+// keep the shop's own order.
+function sortProducts(products, sortBy, rankings) {
+  if (sortBy === 'name') {
+    return [...products].sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }));
+  }
+  const ranking = sortBy && rankings?.[sortBy];
+  if (!ranking?.length) return products;
+  const rank = new Map(ranking.map((key, index) => [key, index]));
+  const place = (product) => (rank.has(product.productKey) ? rank.get(product.productKey) : Infinity);
+  return products.map((product, index) => ({ product, index })).sort((a, b) => place(a.product) - place(b.product) || a.index - b.index).map((entry) => entry.product);
+}
 import { getSeasonalTags } from './seasonal';
 
 
@@ -584,6 +634,9 @@ function OrderSection({
   const initialFilter = useMemo(() => new URLSearchParams(window.location.search).get('filter') || 'All', []);
   const [cart, setCart] = useState(() => readCart());
   const [filterText, setFilterText] = useState('');
+  // Sort by (most popular, top rated, A–Z); empty is the shop's own order.
+  const [sortBy, setSortBy] = useState('');
+  const rankings = useRankings(sortBy === 'popular' || sortBy === 'topRated');
   const [activeQuickFilter, setActiveQuickFilter] = useState(initialFilter);
   const [glutenFreeSelections, setGlutenFreeSelections] = useState({});
   const [veganSelections, setVeganSelections] = useState({});
@@ -619,13 +672,13 @@ function OrderSection({
     const keys = currentFilter === 'All'
       ? orderLayout.all
       : orderLayout.filters.find((filter) => filter.name === currentFilter)?.products || [];
-    const ordered = keys.map((key) => byKey.get(key)).filter(Boolean);
+    const ordered = sortProducts(keys.map((key) => byKey.get(key)).filter(Boolean), sortBy, rankings);
     if (!filterText) return ordered;
     const text = filterText.toLowerCase();
     return ordered.filter((product) =>
       `${product.title} ${product.badge || ''} ${product.description || ''} ${getSearchTags(product).join(' ')} ${product.filterTags.join(' ')}`.toLowerCase().includes(text)
     );
-  }, [currentFilter, filterText, orderLayout]);
+  }, [currentFilter, filterText, orderLayout, sortBy, rankings]);
 
   // The cart as last read from storage. A cart that came from storage is never written
   // back: another tab may already have changed it again (for example, emptied it at checkout).
@@ -858,13 +911,30 @@ function OrderSection({
       <div className="section order-catalog-shell">
         <section className="catalog-group">
           <div className="flavor-filter-bar">
-            <input
-              className="flavor-filter-input"
-              type="search"
-              placeholder="Search products or flavors"
-              value={filterText}
-              onChange={(event) => setFilterText(event.target.value)}
-            />
+            <div className="flavor-filter-row">
+              <input
+                className="flavor-filter-input"
+                type="search"
+                placeholder="Search products or flavors"
+                value={filterText}
+                onChange={(event) => setFilterText(event.target.value)}
+              />
+              <div className={`flavor-sort${sortBy ? ' is-active' : ''}`}>
+                <select className="flavor-sort-select" value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort by">
+                  <option value="">Sort by</option>
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {sortBy ? (
+                  <button type="button" className="flavor-sort-clear" onClick={() => setSortBy('')} aria-label="Clear sort">
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+            </div>
             <div className="flavor-filter-pills">
               {quickFilters.map((filterOption) => (
                 <button

@@ -790,6 +790,50 @@ textarea {
   color: var(--text);
 }
 
+.flavor-filter-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.flavor-filter-row .flavor-filter-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.flavor-sort {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.flavor-sort-select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 170px;
+  padding: 0 40px 0 16px;
+  border: 1px solid rgba(12, 41, 64, 0.12);
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23073a50' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 16px center;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.flavor-sort.is-active .flavor-sort-select {
+  border-color: var(--river);
+  color: var(--river);
+  font-weight: 700;
+}
+.flavor-sort-clear {
+  padding: 0 14px;
+  border: 1px solid rgba(12, 41, 64, 0.12);
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+  color: var(--river);
+  cursor: pointer;
+}
+.flavor-sort-clear:hover {
+  background: #f1f6f8;
+}
+
 .flavor-filter-pills {
   display: flex;
   flex-wrap: wrap;
@@ -5893,6 +5937,26 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
   .flavor-filter-input {
     padding: 10px 14px !important;
     border-radius: 999px;
+  }
+  .flavor-filter-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .flavor-filter-row .flavor-filter-input {
+    flex-basis: 100%;
+  }
+  .flavor-sort-select {
+    min-width: 0;
+    width: auto;
+    padding: 7px 32px 7px 14px;
+    background-position: right 12px center;
+    border-radius: 999px;
+    font-size: 0.88rem;
+  }
+  .flavor-sort-clear {
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 0.88rem;
   }
   .order-page-intro h1 {
     font-size: 2.1rem;

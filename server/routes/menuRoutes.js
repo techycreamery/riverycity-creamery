@@ -34,4 +34,26 @@ router.get('/catalog', async (req, res) => {
   }
 });
 
+// The order page's "Sort by": products ranked most popular (ordered most in the
+// last 90 days, then all time) and top rated (rated by enough customers, then
+// most ordered). Only the order of product keys is shared, never counts.
+// Ties keep the order page's own order.
+router.get('/rankings', async (req, res) => {
+  try {
+    const { sortKeys } = require('../lib/orderSort');
+    const layout = await require('../lib/orderLayout').liveLayout();
+    const keys = layout?.all || require('../lib/menu').orderProducts().map((product) => product.key);
+    const stats = await require('../lib/orderStats').getStats();
+    const byAllTime = sortKeys(keys, { sort: 'mostOrdered', window: 0 }, stats);
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({
+      popular: sortKeys(byAllTime, { sort: 'mostOrdered', window: 90 }, stats),
+      topRated: sortKeys(keys, { sort: 'rating' }, stats)
+    });
+  } catch (error) {
+    console.error('Menu rankings error:', error.message);
+    res.status(500).json({ error: 'Sorting is unavailable right now.' });
+  }
+});
+
 module.exports = router;
