@@ -112,6 +112,7 @@ async function saveExperiment(id, input, by = 'Staff') {
   return experiments.update(id, { ...clean, updatedAt: now, updatedBy: by });
 }
 async function setStatus(id, action, by = 'Staff', winner = '') {
+  if (!['start', 'pause', 'end'].includes(action)) throw fail('Unknown action.', 404);
   const existing = await experiments.get(id);
   if (!existing) throw fail('That test was not found.', 404);
   const now = new Date().toISOString();

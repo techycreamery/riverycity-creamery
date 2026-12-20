@@ -6,6 +6,8 @@ require('dotenv').config();
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '1mb', verify: (req, res, buffer) => { req.rawBody = buffer; } }));
+// Express 5 leaves req.body undefined when a request has no JSON body; the routes expect {}.
+app.use((req, res, next) => { if (req.body === undefined) req.body = {}; next(); });
 app.use('/api/communications', require('./routes/communicationRoutes'));
 
 const deliveryWindowsRoutes = require('./routes/deliveryWindowsRoutes');

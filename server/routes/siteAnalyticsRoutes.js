@@ -54,7 +54,7 @@ admin.post('/experiments', can('experiments.manage'), handle(async (req, res) =>
 admin.put('/experiments/:id', can('experiments.manage'), handle(async (req, res) => {
   res.json({ experiment: await analytics.saveExperiment(req.params.id, req.body || {}, actorName(req)) });
 }));
-admin.post('/experiments/:id/:action(start|pause|end)', can('experiments.manage'), handle(async (req, res) => {
+admin.post('/experiments/:id/:action', can('experiments.manage'), handle(async (req, res) => {
   res.json({ experiment: await analytics.setStatus(req.params.id, req.params.action, actorName(req), req.body?.winner || '') });
 }));
 admin.delete('/experiments/:id', can('experiments.manage'), handle(async (req, res) => {
