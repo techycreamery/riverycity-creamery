@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import DependenciesSection from './DependenciesSection';
 
 const STATUS = {
   ready: { label: 'Set up', className: 'is-ready' },
@@ -113,6 +114,7 @@ function SiteSetupPanel({ request }) {
       ))}
       {!shown.length ? <p className="empty-state">Nothing here.</p> : null}
       <p className="notif-sub">Checked {new Date(data.checkedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.</p>
+      <DependenciesSection request={request} />
     </div>
   );
 }

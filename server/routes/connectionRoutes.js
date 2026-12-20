@@ -36,6 +36,30 @@ admin.get('/connections', can('connections.manage'), handle(async (req, res) => 
 }));
 
 // Everything the site runs on, and what still needs setting up.
+// Site Setup → Dependencies: the last library check (server/reports/dependencies.json,
+// written by scripts/check-dependencies.cjs) and what this server is actually running.
+admin.get('/site-setup/dependencies', can('site.setup'), handle(async (req, res) => {
+  const fs = require('fs');
+  const path = require('path');
+  let report = null;
+  try {
+    report = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'reports', 'dependencies.json'), 'utf8'));
+  } catch {
+    report = null;
+  }
+  const pkg = require('../package.json');
+  const running = Object.keys(pkg.dependencies || {}).map((name) => {
+    let version = '';
+    try {
+      version = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'node_modules', name, 'package.json'), 'utf8')).version;
+    } catch {
+      version = '';
+    }
+    return { name, version };
+  });
+  res.json({ report, live: { node: process.version, packages: running } });
+}));
+
 admin.get('/site-setup', can('site.setup'), handle(async (req, res) => {
   res.json(await require('../lib/siteSetup').overview());
 }));

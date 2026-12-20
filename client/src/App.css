@@ -7634,3 +7634,13 @@ body.size-sheet-open .cart-total-bar {
 .messages-editor fieldset select { width: 100%; }
 .sales-report input:not([type]), .sales-report input[type='text'] { font: inherit; padding: 7px 12px; border-radius: 12px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; color: #073a50; }
 .messages-editor input, .messages-editor textarea, .messages-editor select { font-weight: 400; }
+
+/* Site Setup → Dependencies */
+.setup-badge.is-critical { background: #fbe3df; color: #a3372b; }
+.deps { display: grid; gap: 12px; }
+.deps-app-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.deps-app-head h4 { margin: 0; font-size: 1.05rem; }
+.deps-advisories summary, .deps-history summary { cursor: pointer; font-weight: 700; }
+.deps-advisories ul, .deps-history ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.9rem; }
+.deps-table { margin-top: 4px; }
+.deps-toggle { justify-self: start; }
