@@ -98,22 +98,23 @@ function GoogleSettings({ request, canSet }) {
     try {
       const payload = await request('/traffic/settings', { method: 'PUT', body: { ...settings, gaId } });
       setSettings(payload.settings);
-      setNote(payload.settings.gaId ? 'Saved. The website now sends visits to Google Analytics too (within a minute or so).' : 'Saved. Google Analytics is off.');
+      setGaId(payload.settings.gaId);
+      setNote(!payload.settings.gaId ? 'Saved. Google is off.' : /^GTM-/.test(payload.settings.gaId) ? 'Saved. The website now loads your Tag Manager container (within a minute or so). Add a Google Analytics tag inside the container to see visits there.' : 'Saved. The website now sends visits to Google Analytics too (within a minute or so).');
     } catch (saveError) {
       setError(saveError.message);
     }
   };
   return (
     <details className="admin-card traffic-google" open={!settings.gaId}>
-      <summary><strong>Google Analytics</strong> <span className="admin-muted">{settings.gaId ? `On (${settings.gaId})` : 'Not set up'}</span></summary>
+      <summary><strong>Google Analytics / Tag Manager</strong> <span className="admin-muted">{settings.gaId ? `On (${settings.gaId})` : 'Not set up'}</span></summary>
       <form onSubmit={save} className="traffic-google-form">
         <p className="admin-muted">
           The numbers on this page are counted by the website itself. To also see them in Google Analytics (with its maps, ages and longer history),
-          make a free Google Analytics property, add a Web data stream for steelbarrelcreamery.com, and paste its Measurement ID here.
+          make a free Google Analytics property, add a Web data stream for steelbarrelcreamery.com, and paste its Measurement ID (G-…) here. Or paste a Google Tag Manager container ID (GTM-…), or Google's whole install code, and the ID is picked out of it.
           Visitors whose browser asks not to be tracked aren't sent to Google.
         </p>
         <div className="sales-filter-row">
-          <input value={gaId} onChange={(event) => setGaId(event.target.value)} placeholder="G-XXXXXXXXXX" aria-label="Measurement ID" disabled={!canSet} />
+          <input value={gaId} onChange={(event) => setGaId(event.target.value)} placeholder="G-XXXXXXXXXX or GTM-XXXXXXX" aria-label="Google Analytics or Tag Manager ID" disabled={!canSet} />
           {canSet ? <button type="submit" className="admin-button admin-button-primary">Save</button> : <span className="admin-muted">Only people who can change Site setup can set this.</span>}
         </div>
         {note ? <p className="admin-success">{note}</p> : null}

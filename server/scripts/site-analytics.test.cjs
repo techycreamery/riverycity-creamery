@@ -50,9 +50,13 @@ test('events in: bots, bad ids and repeat purchases are skipped', async () => {
 });
 
 test('settings: Google Analytics id is checked', async () => {
-  await assert.rejects(analytics.saveSettings({ gaId: 'UA-123' }), /G-ABC123XYZ/);
+  await assert.rejects(analytics.saveSettings({ gaId: 'UA-123' }), /G-ABC123XYZ.*GTM-ABC1234/);
   assert.equal((await analytics.saveSettings({ gaId: 'g-abc123xyz' })).gaId, 'G-ABC123XYZ');
   assert.equal((await analytics.publicConfig()).gaId, 'G-ABC123XYZ');
+  assert.equal((await analytics.saveSettings({ gaId: '<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PG3TEST"></script>' })).gaId, 'GTM-PG3TEST');
+  assert.equal((await analytics.saveSettings({ gaId: ' gtm-abc1234 ' })).gaId, 'GTM-ABC1234');
+  assert.equal((await analytics.saveSettings({ gaId: '' })).gaId, '');
+  assert.equal((await analytics.saveSettings({ gaId: 'g-abc123xyz' })).gaId, 'G-ABC123XYZ');
 });
 
 test('A/B test: checks, one per slot, config, results and winner', async () => {

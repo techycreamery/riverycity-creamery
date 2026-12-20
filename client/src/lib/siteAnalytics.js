@@ -136,24 +136,46 @@ function send(type, data = {}) {
   fetch('/api/t', { method: 'POST', body: payload, headers: { 'Content-Type': 'text/plain' }, keepalive: true }).catch(() => {});
 }
 
-function gtag(...args) {
-  if (!window.gtag) return;
-  window.gtag(...args);
+const tagManager = () => /^GTM-/.test(window.__sbGa || '');
+
+// Sends one event to Google. With a Google Analytics ID it goes through gtag;
+// with a Tag Manager container it is pushed to the dataLayer as
+// { event, ...details } (shop events under `ecommerce`, as GA4 tags expect),
+// for the container's triggers to pick up.
+function googleEvent(name, params = {}) {
+  if (!window.__sbGa) return;
+  if (tagManager()) {
+    const { items, currency, value, transaction_id: transactionId, ...rest } = params;
+    const shop = currency !== undefined;
+    if (shop) window.dataLayer.push({ ecommerce: null });
+    window.dataLayer.push({
+      event: name,
+      ...rest,
+      ...(shop ? { ecommerce: { currency, value, ...(transactionId ? { transaction_id: transactionId } : {}), ...(items ? { items } : {}) } } : {}),
+    });
+    return;
+  }
+  if (window.gtag) window.gtag('event', name, params);
 }
 function loadGoogle(id) {
   if (!id || privacy() || staffPage() || window.__sbGa) return;
   window.__sbGa = id;
   window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtagShim() {
-    // eslint-disable-next-line prefer-rest-params
-    window.dataLayer.push(arguments);
-  };
-  window.gtag('js', new Date());
-  // Page views are sent by us on each page change (the site doesn't reload between pages).
-  window.gtag('config', id, { send_page_view: false });
   const script = document.createElement('script');
   script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
+  if (/^GTM-/.test(id)) {
+    window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+    script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(id)}`;
+  } else {
+    window.gtag = function gtagShim() {
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer.push(arguments);
+    };
+    window.gtag('js', new Date());
+    // Page views are sent by us on each page change (the site doesn't reload between pages).
+    window.gtag('config', id, { send_page_view: false });
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
+  }
   document.head.appendChild(script);
 }
 
@@ -181,18 +203,18 @@ export function loadSiteConfig() {
 export async function trackPageView() {
   await loadSiteConfig();
   send('view');
-  gtag('event', 'page_view', { page_path: window.location.pathname, page_location: window.location.href, page_title: document.title });
+  googleEvent('page_view', { page_path: window.location.pathname, page_location: window.location.href, page_title: document.title });
 }
 export function trackAddToCart(item = {}) {
   loadSiteConfig().then(() => {
     send('cart', { item: [item.flavor, item.size || item.name].filter(Boolean).join(' ') });
-    gtag('event', 'add_to_cart', { currency: 'USD', value: Number(item.price || 0) * Number(item.quantity || 1), items: [{ item_name: item.flavor || item.name, item_variant: item.size || '', price: Number(item.price || 0), quantity: Number(item.quantity || 1) }] });
+    googleEvent('add_to_cart', { currency: 'USD', value: Number(item.price || 0) * Number(item.quantity || 1), items: [{ item_name: item.flavor || item.name, item_variant: item.size || '', price: Number(item.price || 0), quantity: Number(item.quantity || 1) }] });
   });
 }
 export function trackCheckout(value = 0) {
   loadSiteConfig().then(() => {
     send('checkout');
-    gtag('event', 'begin_checkout', { currency: 'USD', value: Number(value || 0) });
+    googleEvent('begin_checkout', { currency: 'USD', value: Number(value || 0) });
   });
 }
 export function trackPurchase(order = {}) {
@@ -203,7 +225,7 @@ export function trackPurchase(order = {}) {
   storage('local')?.setItem(key, '1');
   loadSiteConfig().then(() => {
     send('purchase', { orderId: orderId.slice(-40), value: Number(order.total || 0) });
-    gtag('event', 'purchase', { transaction_id: orderId, currency: 'USD', value: Number(order.total || 0) });
+    googleEvent('purchase', { transaction_id: orderId, currency: 'USD', value: Number(order.total || 0) });
   });
 }
 

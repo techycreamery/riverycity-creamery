@@ -35,8 +35,11 @@ async function getSettings() {
   return { ...DEFAULT_SETTINGS, ...((await settingsStore.get('settings')) || {}) };
 }
 async function saveSettings(input = {}, by = 'Staff') {
-  const gaId = String(input.gaId || '').trim().toUpperCase();
-  if (gaId && !/^G-[A-Z0-9]{4,20}$/.test(gaId)) throw fail('A Google Analytics measurement ID looks like G-ABC123XYZ (Admin → Data streams in Google Analytics).');
+  // A Google Analytics measurement ID (G-…) or a Tag Manager container ID (GTM-…).
+  // Pasting Google's whole install snippet works too: the ID is picked out of it.
+  const raw = String(input.gaId || '').trim().toUpperCase();
+  const gaId = raw.match(/\bGTM-[A-Z0-9]{4,20}\b/)?.[0] || raw.match(/\bG-[A-Z0-9]{4,20}\b/)?.[0] || '';
+  if (raw && !gaId) throw fail('Paste a Google Analytics measurement ID (looks like G-ABC123XYZ) or a Tag Manager container ID (looks like GTM-ABC1234).');
   const doc = { gaId, tracking: input.tracking !== false, updatedAt: new Date().toISOString(), updatedBy: by };
   if (await settingsStore.get('settings')) await settingsStore.update('settings', doc);
   else await settingsStore.insert({ _id: 'settings', ...doc });
