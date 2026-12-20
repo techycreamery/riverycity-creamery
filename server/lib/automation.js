@@ -215,7 +215,7 @@ function describeEvent(event, context) {
     const made = context.made ?? (item.type === 'product' || (item.type === 'sellable' && Boolean(item.recipeId || (item.components || []).length)));
     const amount = (value) => (value == null ? '' : String(Math.round(value * 100) / 100));
     const supplierLines = supplier
-      ? [`Supplier: ${supplier.name}`, supplier.contact && `Contact: ${supplier.contact}`, supplier.phone && `Phone: ${supplier.phone}`, supplier.email && `Email: ${supplier.email}`, supplier.website && `Website: ${supplier.website}`].filter(Boolean).join('\n')
+      ? [context.draft ? `Added to the draft order for ${supplier.name} (Inventory > Supplier orders).` : '', `Supplier: ${supplier.name}`, supplier.accountNumber && `Account: ${supplier.accountNumber}`, supplier.contact && `Contact: ${supplier.contact}`, supplier.phone && `Phone: ${supplier.phone}`, supplier.email && `Email: ${supplier.email}`, supplier.website && `Website: ${supplier.website}`].filter(Boolean).join('\n')
       : item.supplier
         ? `Supplier: ${item.supplier}`
         : item.type === 'product'

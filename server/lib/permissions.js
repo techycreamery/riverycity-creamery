@@ -30,6 +30,8 @@ const PERMISSION_LIST = [
   ['catalog.stock', 'Kitchen', 'Count stock', 'staff'],
   ['catalog.edit', 'Kitchen', 'Add and change products, recipes, equipment and their photos', 'manager'],
   ['suppliers.edit', 'Kitchen', 'Add and change suppliers', 'manager'],
+  ['suppliers.order', 'Kitchen', 'Make, send and cancel orders to suppliers', 'manager'],
+  ['suppliers.passwords', 'Kitchen', 'See supplier website passwords', 'owner'],
   ['pricing.view', 'Pricing', 'See the price list, formulas and territories', 'manager'],
   ['pricing.local', 'Pricing', 'Set local prices and store adjustments (inside the band)', 'manager'],
   ['pricing.formulas', 'Pricing', 'Change pricing categories, formulas and territory adjustments', 'manager'],

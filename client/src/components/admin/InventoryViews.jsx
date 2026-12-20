@@ -127,10 +127,66 @@ export function StockTable({ items, onOpen, onSaveStock }) {
   );
 }
 
-const blankSupplier = { name: '', contact: '', phone: '', email: '', website: '', notes: '' };
+const blankSupplier = {
+  name: '', contact: '', phone: '', email: '', website: '', notes: '',
+  accountNumber: '', orderMethod: 'email', orderEmail: '', orderUrl: '', connectionId: '', apiPath: '',
+  loginUser: '', password: '', removePassword: false,
+  deliveryDays: [], cutoffDays: '1', cutoffTime: '12:00', minimumOrder: '', deliveryFee: ''
+};
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const ORDER_METHODS = [
+  ['email', 'Email'],
+  ['website', 'Their website'],
+  ['phone', 'Phone'],
+  ['api', 'API']
+];
+const webLink = (value) => (/^https?:\/\//.test(value) ? value : `https://${value}`);
+const whenSet = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
+
+// The saved website password: hidden until someone allowed to see it asks (each look is recorded).
+function PasswordReveal({ supplier, request }) {
+  const [shown, setShown] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!shown) return undefined;
+    const timer = setTimeout(() => setShown(''), 30000);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  const reveal = async () => {
+    setError('');
+    try {
+      const payload = await request(`/suppliers/${supplier._id}/password`, { method: 'POST' });
+      setShown(payload.password);
+    } catch (revealError) {
+      setError(revealError.message);
+    }
+  };
+  return (
+    <span className="supplier-password">
+      {shown ? (
+        <>
+          <code>{shown}</code>
+          <button type="button" className="admin-link-button" onClick={() => navigator.clipboard?.writeText(shown)}>
+            Copy
+          </button>
+          <button type="button" className="admin-link-button" onClick={() => setShown('')}>
+            Hide
+          </button>
+        </>
+      ) : (
+        <button type="button" className="admin-link-button" onClick={reveal}>
+          Show password
+        </button>
+      )}
+      {error ? <small className="admin-error-text">{error}</small> : null}
+    </span>
+  );
+}
 
 export function SuppliersView({ request, canEdit, onChanged }) {
   const [list, setList] = useState([]);
+  const [connections, setConnections] = useState([]);
+  const [canSeePasswords, setCanSeePasswords] = useState(false);
   const [form, setForm] = useState(null);
   const [editingId, setEditingId] = useState('');
   const [error, setError] = useState('');
@@ -139,6 +195,8 @@ export function SuppliersView({ request, canEdit, onChanged }) {
     try {
       const payload = await request('/suppliers');
       setList(payload.suppliers || []);
+      setConnections(payload.connections || []);
+      setCanSeePasswords(Boolean(payload.canSeePasswords));
     } catch (loadError) {
       setError(loadError.message);
     }
@@ -149,12 +207,15 @@ export function SuppliersView({ request, canEdit, onChanged }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const editing = list.find((supplier) => supplier._id === editingId);
+
   const save = async (event) => {
     event.preventDefault();
     setError('');
     try {
-      if (editingId) await request(`/suppliers/${editingId}`, { method: 'PATCH', body: form });
-      else await request('/suppliers', { method: 'POST', body: form });
+      const body = { ...form, deliveryDays: form.deliveryDays };
+      if (editingId) await request(`/suppliers/${editingId}`, { method: 'PATCH', body });
+      else await request('/suppliers', { method: 'POST', body });
       setForm(null);
       setEditingId('');
       await load();
@@ -177,6 +238,20 @@ export function SuppliersView({ request, canEdit, onChanged }) {
   };
 
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const toggleDay = (day) => set('deliveryDays', form.deliveryDays.includes(day) ? form.deliveryDays.filter((entry) => entry !== day) : [...form.deliveryDays, day].sort());
+  const startEdit = (supplier) => {
+    setEditingId(supplier._id);
+    setForm({
+      ...blankSupplier,
+      ...Object.fromEntries(Object.entries(supplier).filter(([key]) => key in blankSupplier)),
+      minimumOrder: supplier.minimumOrder == null ? '' : String(supplier.minimumOrder),
+      deliveryFee: supplier.deliveryFee == null ? '' : String(supplier.deliveryFee),
+      cutoffDays: String(supplier.cutoffDays ?? 1),
+      deliveryDays: supplier.deliveryDays || [],
+      password: '',
+      removePassword: false
+    });
+  };
 
   return (
     <div className="admin-card">
@@ -190,14 +265,14 @@ export function SuppliersView({ request, canEdit, onChanged }) {
       </div>
 
       {form ? (
-        <form className="admin-form-card inventory-supplier-form" onSubmit={save}>
+        <form className="admin-form-card inventory-supplier-form" onSubmit={save} autoComplete="off">
           <div className="admin-field-row">
             <label>
               Name
               <input value={form.name} onChange={(event) => set('name', event.target.value)} required placeholder="Sysco, Costco, local dairy..." />
             </label>
             <label>
-              Contact person
+              Rep or contact
               <input value={form.contact} onChange={(event) => set('contact', event.target.value)} />
             </label>
           </div>
@@ -211,13 +286,123 @@ export function SuppliersView({ request, canEdit, onChanged }) {
               <input type="email" value={form.email} onChange={(event) => set('email', event.target.value)} />
             </label>
             <label>
-              Website or order link
-              <input value={form.website} onChange={(event) => set('website', event.target.value)} />
+              Website
+              <input value={form.website} onChange={(event) => set('website', event.target.value)} placeholder="sysco.com" />
             </label>
           </div>
+
+          <fieldset className="supplier-fieldset">
+            <legend>Ordering</legend>
+            <div className="admin-field-row">
+              <label>
+                How we order
+                <select value={form.orderMethod} onChange={(event) => set('orderMethod', event.target.value)}>
+                  {ORDER_METHODS.map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Account number
+                <input value={form.accountNumber} onChange={(event) => set('accountNumber', event.target.value)} />
+              </label>
+            </div>
+            {form.orderMethod === 'email' ? (
+              <label>
+                Orders go to (email)
+                <input type="email" value={form.orderEmail} onChange={(event) => set('orderEmail', event.target.value)} placeholder={form.email || 'orders@supplier.com'} />
+              </label>
+            ) : null}
+            {form.orderMethod === 'website' ? (
+              <label>
+                Order page
+                <input value={form.orderUrl} onChange={(event) => set('orderUrl', event.target.value)} placeholder="https://shop.supplier.com/order" />
+              </label>
+            ) : null}
+            {form.orderMethod === 'api' ? (
+              <div className="admin-field-row">
+                <label>
+                  API connection
+                  <select value={form.connectionId} onChange={(event) => set('connectionId', event.target.value)}>
+                    <option value="">Choose…</option>
+                    {connections.map((connection) => (
+                      <option key={connection._id} value={connection._id}>
+                        {connection.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Orders path
+                  <input value={form.apiPath} onChange={(event) => set('apiPath', event.target.value)} placeholder="/orders" />
+                </label>
+              </div>
+            ) : null}
+            {form.orderMethod === 'api' && !connections.length ? <p className="admin-muted">Add the supplier&rsquo;s API first under Settings &gt; Connections.</p> : null}
+          </fieldset>
+
+          <fieldset className="supplier-fieldset">
+            <legend>Website login</legend>
+            <div className="admin-field-row">
+              <label>
+                Username
+                <input value={form.loginUser} onChange={(event) => set('loginUser', event.target.value)} autoComplete="off" />
+              </label>
+              <label>
+                {editing?.hasPassword ? 'New password' : 'Password'}
+                <input type="password" value={form.password} onChange={(event) => set('password', event.target.value)} autoComplete="new-password" placeholder={editing?.hasPassword ? 'Leave blank to keep it' : ''} disabled={form.removePassword} />
+              </label>
+            </div>
+            {editing?.hasPassword ? (
+              <p className="admin-muted supplier-password-row">
+                Saved{editing.passwordSetBy ? ` by ${editing.passwordSetBy}` : ''}{editing.passwordSetAt ? ` on ${whenSet(editing.passwordSetAt)}` : ''}. Kept encrypted.{' '}
+                {canSeePasswords ? <PasswordReveal supplier={editing} request={request} /> : 'Owners can show it.'}
+                <label className="supplier-remove-password">
+                  <input type="checkbox" checked={form.removePassword} onChange={(event) => set('removePassword', event.target.checked)} /> Remove it
+                </label>
+              </p>
+            ) : (
+              <p className="admin-muted">Kept encrypted. Only people allowed to see supplier passwords can show it, and each time is recorded.</p>
+            )}
+          </fieldset>
+
+          <fieldset className="supplier-fieldset">
+            <legend>Delivery</legend>
+            <div className="supplier-days" role="group" aria-label="Delivery days">
+              {DAY_NAMES.map((name, day) => (
+                <label key={name} className={`admin-allergen-chip${form.deliveryDays.includes(day) ? ' is-on' : ''}`}>
+                  <input type="checkbox" checked={form.deliveryDays.includes(day)} onChange={() => toggleDay(day)} /> {name}
+                </label>
+              ))}
+            </div>
+            <div className="admin-field-row admin-field-row-3">
+              <label>
+                Order by (days before)
+                <input type="number" min="0" max="14" value={form.cutoffDays} onChange={(event) => set('cutoffDays', event.target.value)} />
+              </label>
+              <label>
+                at (time)
+                <input type="time" value={form.cutoffTime} onChange={(event) => set('cutoffTime', event.target.value)} />
+              </label>
+              <span />
+            </div>
+            <div className="admin-field-row">
+              <label>
+                Minimum order ($)
+                <input type="number" min="0" step="0.01" value={form.minimumOrder} onChange={(event) => set('minimumOrder', event.target.value)} />
+              </label>
+              <label>
+                Delivery fee ($)
+                <input type="number" min="0" step="0.01" value={form.deliveryFee} onChange={(event) => set('deliveryFee', event.target.value)} />
+              </label>
+            </div>
+          </fieldset>
+
           <label>
             Notes
-            <textarea rows={2} value={form.notes} onChange={(event) => set('notes', event.target.value)} placeholder="Order days, minimums, account number..." />
+            <textarea rows={2} value={form.notes} onChange={(event) => set('notes', event.target.value)} />
           </label>
           <div className="admin-actions">
             <button type="submit" className="admin-button admin-button-primary">
@@ -237,10 +422,10 @@ export function SuppliersView({ request, canEdit, onChanged }) {
             <thead>
               <tr>
                 <th>Supplier</th>
-                <th>Contact</th>
-                <th>Phone</th>
-                <th>Email</th>
-                <th>Ingredients</th>
+                <th>Order by</th>
+                <th>Next delivery</th>
+                <th>Account</th>
+                <th>Items</th>
                 {canEdit ? <th /> : null}
               </tr>
             </thead>
@@ -249,28 +434,37 @@ export function SuppliersView({ request, canEdit, onChanged }) {
                 <tr key={supplier._id}>
                   <td>
                     <strong>{supplier.name}</strong>
-                    {supplier.website ? (
-                      <div>
-                        <a href={/^https?:\/\//.test(supplier.website) ? supplier.website : `https://${supplier.website}`} target="_blank" rel="noreferrer">
-                          {supplier.website}
-                        </a>
-                      </div>
-                    ) : null}
+                    {supplier.contact ? <div className="admin-muted">{supplier.contact}</div> : null}
+                    {supplier.phone ? <div><a href={`tel:${supplier.phone}`}>{supplier.phone}</a></div> : null}
+                    {supplier.email ? <div><a href={emailShortcut(supplier.email)}>{supplier.email}</a></div> : null}
+                    {supplier.website ? <div><a href={webLink(supplier.website)} target="_blank" rel="noreferrer">{supplier.website}</a></div> : null}
                   </td>
-                  <td>{supplier.contact || '—'}</td>
-                  <td>{supplier.phone ? <a href={`tel:${supplier.phone}`}>{supplier.phone}</a> : '—'}</td>
-                  <td>{supplier.email ? <a href={emailShortcut(supplier.email)}>{supplier.email}</a> : '—'}</td>
+                  <td>
+                    {ORDER_METHODS.find(([id]) => id === (supplier.orderMethod || 'email'))?.[1]}
+                    {supplier.orderMethod === 'website' && supplier.orderUrl ? (
+                      <div><a href={webLink(supplier.orderUrl)} target="_blank" rel="noreferrer">Order page</a></div>
+                    ) : null}
+                    {supplier.minimumOrder ? <div className="admin-muted">Min ${supplier.minimumOrder}</div> : null}
+                  </td>
+                  <td>
+                    {supplier.next ? (
+                      <>
+                        {supplier.next.label}
+                        <div className="admin-muted">order by {supplier.next.cutoff.slice(5, 10).replace('-', '/')} {supplier.next.cutoff.slice(11)}</div>
+                      </>
+                    ) : (
+                      <span className="admin-muted">No days set</span>
+                    )}
+                  </td>
+                  <td>
+                    {supplier.accountNumber || '—'}
+                    {supplier.loginUser ? <div className="admin-muted">Login: {supplier.loginUser}</div> : null}
+                    {supplier.hasPassword && canSeePasswords ? <PasswordReveal supplier={supplier} request={request} /> : null}
+                  </td>
                   <td>{supplier.items?.length ? supplier.items.map((item) => item.name).join(', ') : '—'}</td>
                   {canEdit ? (
                     <td className="inventory-actions">
-                      <button
-                        type="button"
-                        className="admin-link-button"
-                        onClick={() => {
-                          setEditingId(supplier._id);
-                          setForm({ ...blankSupplier, ...supplier });
-                        }}
-                      >
+                      <button type="button" className="admin-link-button" onClick={() => startEdit(supplier)}>
                         Edit
                       </button>
                       <button type="button" className="admin-link-button" onClick={() => remove(supplier)}>

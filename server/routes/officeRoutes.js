@@ -1371,55 +1371,124 @@ router.get('/stock', can('catalog.view'), handle(async (req, res) => {
 }));
 
 // ---- Suppliers ----
-function supplierFields(body) {
-  const text = (value, max) => String(value || '').trim().slice(0, max);
-  const fields = {
-    name: text(body.name, 120),
-    contact: text(body.contact, 120),
-    phone: text(body.phone, 40),
-    email: text(body.email, 160).toLowerCase(),
-    website: text(body.website, 300),
-    notes: String(body.notes || '').slice(0, 2000)
-  };
-  if (!fields.name) throw userError('Give the supplier a name.');
-  if (fields.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) throw userError('That email address does not look right.');
-  return fields;
-}
+const suppliersLib = require('../lib/suppliers');
+const supplierOrders = require('../lib/supplierOrders');
+const failWith = (error) => {
+  if (error.status && error.status < 500) throw userError(error.message, error.status);
+  throw error;
+};
 
 router.get('/suppliers', can('catalog.view'), handle(async (req, res) => {
   const [list, items] = await Promise.all([suppliers.list(), catalogItems.list()]);
   list.sort((a, b) => a.name.localeCompare(b.name));
+  const connectionList = allows(req, 'suppliers.edit') ? (await require('../lib/connections').list()).map((connection) => ({ _id: connection._id, name: connection.name || connection.baseUrl || connection.type })) : [];
   res.json({
     suppliers: list.map((supplier) => ({
-      ...supplier,
+      ...suppliersLib.publicView(supplier),
       items: items.filter((item) => item.supplierId === supplier._id).map((item) => ({ _id: item._id, name: item.name }))
-    }))
+    })),
+    connections: connectionList,
+    canSeePasswords: allows(req, 'suppliers.passwords')
   });
 }));
 
 router.post('/suppliers', can('suppliers.edit'), handle(async (req, res) => {
-  const fields = supplierFields(req.body || {});
+  let fields;
+  try {
+    fields = suppliersLib.clean(req.body || {}, {}, actorName(req));
+  } catch (error) {
+    failWith(error);
+  }
   const clash = (await suppliers.list()).find((supplier) => supplier.name.toLowerCase() === fields.name.toLowerCase());
   if (clash) throw userError(`There's already a supplier called "${clash.name}".`);
-  res.status(201).json({ supplier: await suppliers.insert({ ...fields, createdBy: actorName(req) }) });
+  res.status(201).json({ supplier: suppliersLib.publicView(await suppliers.insert({ ...fields, createdBy: actorName(req) })) });
 }));
 
 router.patch('/suppliers/:id', can('suppliers.edit'), handle(async (req, res) => {
-  const fields = supplierFields(req.body || {});
+  const current = await suppliers.get(req.params.id);
+  if (!current) throw userError('Supplier not found.', 404);
+  let fields;
+  try {
+    fields = suppliersLib.clean(req.body || {}, current, actorName(req));
+  } catch (error) {
+    failWith(error);
+  }
+  const clash = (await suppliers.list()).find((supplier) => supplier._id !== current._id && supplier.name.toLowerCase() === fields.name.toLowerCase());
+  if (clash) throw userError(`There's already a supplier called "${clash.name}".`);
   const supplier = await suppliers.update(req.params.id, fields);
-  if (!supplier) throw userError('Supplier not found.', 404);
   // Keep the supplier name shown on its ingredients in step.
   for (const item of (await catalogItems.list()).filter((entry) => entry.supplierId === supplier._id)) {
     await catalogItems.update(item._id, { supplier: supplier.name });
   }
-  res.json({ supplier });
+  res.json({ supplier: suppliersLib.publicView(supplier) });
+}));
+
+// Shows the saved website password (and records who looked).
+router.post('/suppliers/:id/password', can('suppliers.passwords'), handle(async (req, res) => {
+  let password;
+  try {
+    password = await suppliersLib.reveal(req.params.id, req.admin || {});
+  } catch (error) {
+    failWith(error);
+  }
+  res.set('Cache-Control', 'no-store');
+  res.json({ password, views: await suppliersLib.revealLog(req.params.id) });
 }));
 
 router.delete('/suppliers/:id', can('suppliers.edit'), handle(async (req, res) => {
   const using = (await catalogItems.list()).filter((item) => item.supplierId === req.params.id);
   if (using.length) throw userError(`It's the supplier for ${using.map((item) => item.name).join(', ')}. Change those first.`);
+  const open = (await supplierOrders.collection.list()).filter((order) => order.supplierId === req.params.id && ['draft', 'ordered'].includes(order.status));
+  if (open.length) throw userError('It has open orders. Cancel or receive them first.');
   await suppliers.remove(req.params.id);
   res.json({ ok: true });
+}));
+
+// ---- Orders to suppliers ----
+router.get('/supplier-orders', can('catalog.view'), handle(async (req, res) => {
+  const [list, supplierList, items] = await Promise.all([supplierOrders.list(), suppliers.list(), catalogItems.list()]);
+  res.json({
+    orders: list,
+    suppliers: supplierList.map((supplier) => ({ _id: supplier._id, name: supplier.name, orderMethod: supplier.orderMethod || 'email' })).sort((a, b) => a.name.localeCompare(b.name)),
+    // What can go on an order: things we buy in (and their sizes).
+    items: items
+      .filter((item) => item.type === 'ingredient' || (item.type === 'sellable' && item.kind !== 'ice-cream' && !item.recipeId && !(item.components || []).length))
+      .flatMap((item) => (item.type === 'sellable' && (item.sizes || []).length ? item.sizes.map((line) => ({ itemId: item._id, lineId: line.id, name: `${item.name} (${line.name})`, unit: 'each', supplierId: item.supplierId || '', unitCost: supplierOrders.unitCostOf(item, line) })) : [{ itemId: item._id, lineId: '', name: item.name, unit: item.type === 'ingredient' ? item.unit : 'each', supplierId: item.supplierId || '', unitCost: supplierOrders.unitCostOf(item, null) }]))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    can: { order: allows(req, 'suppliers.order'), receive: allows(req, 'catalog.stock') }
+  });
+}));
+
+const orderResult = async (res, promise) => {
+  let order;
+  try {
+    order = await promise;
+  } catch (error) {
+    failWith(error);
+  }
+  const listed = (await supplierOrders.list()).find((entry) => entry._id === order._id);
+  res.json({ order: listed, text: listed ? supplierOrders.orderText(listed, (await suppliers.get(listed.supplierId)) || {}) : '' });
+};
+
+router.post('/supplier-orders', can('suppliers.order'), handle(async (req, res) => {
+  await orderResult(res, supplierOrders.draftFor(String(req.body?.supplierId || ''), actorName(req)));
+}));
+router.get('/supplier-orders/:id/text', can('catalog.view'), handle(async (req, res) => {
+  const order = await supplierOrders.collection.get(req.params.id);
+  if (!order) throw userError('Order not found.', 404);
+  res.json({ text: supplierOrders.orderText(order, (await suppliers.get(order.supplierId)) || {}) });
+}));
+router.patch('/supplier-orders/:id', can('suppliers.order'), handle(async (req, res) => {
+  await orderResult(res, supplierOrders.save(req.params.id, req.body || {}, actorName(req)));
+}));
+router.post('/supplier-orders/:id/send', can('suppliers.order'), handle(async (req, res) => {
+  await orderResult(res, supplierOrders.send(req.params.id, String(req.body?.how || ''), actorName(req)));
+}));
+router.post('/supplier-orders/:id/receive', can('catalog.stock'), handle(async (req, res) => {
+  await orderResult(res, supplierOrders.receive(req.params.id, req.body?.lines || [], actorName(req), Boolean(req.body?.close)));
+}));
+router.post('/supplier-orders/:id/cancel', can('suppliers.order'), handle(async (req, res) => {
+  await orderResult(res, supplierOrders.cancel(req.params.id, actorName(req)));
 }));
 
 const flavorPrices = require('../lib/flavorPrices');

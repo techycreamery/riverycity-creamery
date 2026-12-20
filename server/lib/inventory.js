@@ -17,7 +17,7 @@ const items = store.collection('catalog_items');
 const moves = store.collection('stock_moves');
 
 const TAKEN_STATUSES = ['Ready', 'Out for Delivery', 'Completed'];
-const REASONS = { sale: 'Sold', return: 'Back from a cancelled order', made: 'Made', used: 'Used to make', count: 'Counted', saved: 'Edited' };
+const REASONS = { received: 'Received', sale: 'Sold', return: 'Back from a cancelled order', made: 'Made', used: 'Used to make', count: 'Counted', saved: 'Edited' };
 const round = (value) => Math.round(value * 10000) / 10000;
 const plain = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -75,10 +75,18 @@ async function alertIfLow(item, line, before) {
   const threshold = source.reorderAt ?? 0;
   if (before != null && before <= threshold && !(low.onHand === 0 && before > 0)) return null;
   try {
-    const supplier = item.supplierId ? await store.collection('suppliers').get(item.supplierId) : null;
+    // Bought in: onto its supplier's draft order.
+    let draft = null;
+    try {
+      draft = await require('./supplierOrders').addLow(item, line, low);
+    } catch (error) {
+      console.error('Could not add to the supplier order:', error.message);
+    }
+    const saved = item.supplierId ? await store.collection('suppliers').get(item.supplierId) : null;
+    const supplier = saved ? require('./suppliers').publicView(saved) : null;
     const automation = require('./automation');
     const event = source.reorderAt != null ? 'stock.low' : 'stock.out';
-    const created = await automation.fire(event, { item: line ? { ...item, name: labelOf(item, line), lineId: line.id, onHand: line.onHand } : item, supplier, low, made: madeHere(item) });
+    const created = await automation.fire(event, { item: line ? { ...item, name: labelOf(item, line), lineId: line.id, onHand: line.onHand } : item, supplier, low, made: madeHere(item), draft });
     return created[0] || null;
   } catch (error) {
     console.error('Low stock check failed:', error.message);
