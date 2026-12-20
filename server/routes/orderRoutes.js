@@ -10,9 +10,14 @@ const partyOrderLog = require('../lib/partyOrderLog');
 const { choices } = require('../lib/communicationSecurity');
 
 // POST /api/orders
+// A paired kiosk (X-Device-Key) places its orders at its own store.
 router.post('/', async (req, res) => {
   try {
-    const { orderData } = await normalizeOrderPayload(req.body);
+    const kiosk = req.headers['x-device-key'] ? await require('../lib/devices').fromKey(String(req.headers['x-device-key'])) : null;
+    if (req.headers['x-device-key'] && !kiosk) return res.status(401).json({ error: 'This kiosk isn’t paired, or was removed. Ask staff to pair it again.', unpaired: true });
+    const body = kiosk ? { ...req.body, storeId: kiosk.storeId, fulfillmentMethod: 'pickup' } : req.body;
+    const { orderData } = await normalizeOrderPayload(body, { counter: Boolean(kiosk) });
+    if (kiosk) Object.assign(orderData, { source: 'kiosk', deviceId: kiosk._id });
 
     const saved = mongoose.connection.readyState === 1
       ? await new Order(orderData).save()

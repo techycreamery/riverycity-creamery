@@ -11,7 +11,7 @@ import {
   TextInput,
   View
 } from 'react-native';
-import { getStaffOrders, staffLogin, updateStaffOrderStatus } from './src/lib/api';
+import { getDevice, getStaffOrders, pairDevice, staffLogin, updateStaffOrderStatus } from './src/lib/api';
 
 const palette = {
   page: '#f4f8fc',
@@ -28,6 +28,7 @@ const palette = {
 };
 
 const SESSION_KEY = 'riverCityStaffTabletSession';
+const DEVICE_KEY = 'steelBarrelTabletDeviceKey';
 
 function formatCurrency(value) {
   return new Intl.NumberFormat('en-US', {
@@ -49,7 +50,100 @@ function itemLine(item) {
   return bits.join(' · ');
 }
 
-function LoginView({ onLogin, loading, error }) {
+// First run: type the pairing code from the back office (Settings > Devices).
+function PairView({ onPair, onShared, loading, error }) {
+  const [code, setCode] = useState('');
+
+  return (
+    <View style={styles.loginShell}>
+      <View style={styles.loginCard}>
+        <Text style={styles.eyebrow}>Staff Tablet</Text>
+        <Text style={styles.loginTitle}>Pair this tablet</Text>
+        <Text style={styles.loginCopy}>A manager makes a code in the back office under Settings, then Devices, then Pair a device. Type it here once; the tablet then belongs to that store.</Text>
+        <TextInput
+          style={[styles.input, styles.codeInput]}
+          placeholder="ABCD-1234"
+          placeholderTextColor={palette.muted}
+          value={code}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          onChangeText={(text) => setCode(text.toUpperCase())}
+        />
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        <Pressable style={[styles.primaryButton, (loading || code.replace(/[^A-Z0-9]/g, '').length < 8) && styles.buttonDisabled]} onPress={() => onPair(code)} disabled={loading || code.replace(/[^A-Z0-9]/g, '').length < 8}>
+          <Text style={styles.primaryButtonLabel}>{loading ? 'Pairing...' : 'Pair Tablet'}</Text>
+        </Pressable>
+        <Pressable onPress={onShared}>
+          <Text style={styles.linkText}>Use the shared staff PIN instead</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+// A paired tablet: tap your name, then enter your own PIN.
+function PickPersonView({ device, staff, onLogin, onRefresh, loading, error }) {
+  const [person, setPerson] = useState(null);
+  const [pin, setPin] = useState('');
+
+  if (person) {
+    return (
+      <View style={styles.loginShell}>
+        <View style={styles.loginCard}>
+          <Text style={styles.eyebrow}>{device?.storeName || 'Staff Tablet'}</Text>
+          <Text style={styles.loginTitle}>Hi, {person.name.split(' ')[0]}</Text>
+          <Text style={styles.loginCopy}>Enter your PIN.</Text>
+          <TextInput
+            style={[styles.input, styles.codeInput]}
+            placeholder="PIN"
+            placeholderTextColor={palette.muted}
+            value={pin}
+            secureTextEntry
+            autoFocus
+            keyboardType="number-pad"
+            maxLength={8}
+            onChangeText={(text) => setPin(text.replace(/\D/g, ''))}
+            onSubmitEditing={() => pin.length >= 4 && onLogin(person, pin)}
+          />
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          <Pressable style={[styles.primaryButton, (loading || pin.length < 4) && styles.buttonDisabled]} onPress={() => onLogin(person, pin)} disabled={loading || pin.length < 4}>
+            <Text style={styles.primaryButtonLabel}>{loading ? 'Signing In...' : 'Open Queue'}</Text>
+          </Pressable>
+          <Pressable onPress={() => { setPerson(null); setPin(''); }}>
+            <Text style={styles.linkText}>Not {person.name.split(' ')[0]}? Go back</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.loginShell}>
+      <View style={[styles.loginCard, styles.pickCard]}>
+        <Text style={styles.eyebrow}>{device?.storeName || 'Staff Tablet'}</Text>
+        <Text style={styles.loginTitle}>Who&apos;s working?</Text>
+        <View style={styles.peopleGrid}>
+          {staff.map((entry) => (
+            <Pressable key={entry.id} style={[styles.personButton, !entry.hasPin && styles.personNoPin]} onPress={() => entry.hasPin && setPerson(entry)}>
+              <View style={styles.personInitial}>
+                <Text style={styles.personInitialText}>{entry.name.slice(0, 1).toUpperCase()}</Text>
+              </View>
+              <Text style={styles.personName}>{entry.name}</Text>
+              {!entry.hasPin ? <Text style={styles.personHint}>Set a PIN in the back office</Text> : null}
+            </Pressable>
+          ))}
+        </View>
+        {!staff.length && !loading ? <Text style={styles.emptyCopy}>No one at this store can see orders yet. Add people under Users in the back office.</Text> : null}
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        <Pressable onPress={onRefresh}>
+          <Text style={styles.linkText}>{loading ? 'Loading...' : 'Refresh the list'}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function LoginView({ onLogin, onBack, loading, error }) {
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
 
@@ -79,6 +173,9 @@ function LoginView({ onLogin, loading, error }) {
         <Pressable style={[styles.primaryButton, loading && styles.buttonDisabled]} onPress={() => onLogin({ name, pin })} disabled={loading}>
           <Text style={styles.primaryButtonLabel}>{loading ? 'Signing In...' : 'Open Queue'}</Text>
         </Pressable>
+        <Pressable onPress={onBack}>
+          <Text style={styles.linkText}>Pair this tablet instead</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -93,7 +190,7 @@ function QueueView({ session, orders, loading, error, refreshing, onRefresh, onA
     <View style={styles.queueShell}>
       <View style={styles.topBar}>
         <View>
-          <Text style={styles.eyebrow}>River City Creamery</Text>
+          <Text style={styles.eyebrow}>{session.store?.name || 'Steel Barrel Creamery'}</Text>
           <Text style={styles.screenTitle}>Production queue</Text>
           <Text style={styles.screenCopy}>{session.staff?.name || 'Staff'} is signed in.</Text>
         </View>
@@ -223,6 +320,10 @@ function QueueView({ session, orders, loading, error, refreshing, onRefresh, onA
 export default function App() {
   const [hydrated, setHydrated] = useState(false);
   const [session, setSession] = useState(null);
+  const [deviceKey, setDeviceKey] = useState('');
+  const [device, setDevice] = useState(null);
+  const [staff, setStaff] = useState([]);
+  const [useShared, setUseShared] = useState(false);
   const [orders, setOrders] = useState([]);
   const [authLoading, setAuthLoading] = useState(false);
   const [queueLoading, setQueueLoading] = useState(false);
@@ -232,13 +333,14 @@ export default function App() {
   useEffect(() => {
     let active = true;
 
-    AsyncStorage.getItem(SESSION_KEY)
-      .then((stored) => {
+    Promise.all([AsyncStorage.getItem(SESSION_KEY), AsyncStorage.getItem(DEVICE_KEY)])
+      .then(([stored, key]) => {
         if (!active) {
           return;
         }
 
         setSession(stored ? JSON.parse(stored) : null);
+        setDeviceKey(key || '');
         setHydrated(true);
       })
       .catch(() => {
@@ -264,9 +366,68 @@ export default function App() {
       const response = await getStaffOrders(token);
       setOrders(response.orders || []);
     } catch (loadError) {
+      // Signed out on the server (PIN changed, moved store, tablet removed): back to sign-in.
+      if (loadError.status === 401) await handleLogout();
       setError(loadError.message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const loadDevice = async (key = deviceKey) => {
+    if (!key) return;
+    setAuthLoading(true);
+    try {
+      const response = await getDevice(key);
+      setDevice(response.device);
+      setStaff(response.staff || []);
+      setError('');
+    } catch (deviceError) {
+      if (deviceError.unpaired) {
+        await AsyncStorage.removeItem(DEVICE_KEY);
+        setDeviceKey('');
+      }
+      setError(deviceError.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (hydrated && deviceKey && !session?.token) loadDevice(deviceKey);
+  }, [hydrated, deviceKey, session?.token]);
+
+  const handlePair = async (code) => {
+    setAuthLoading(true);
+    setError('');
+    try {
+      const paired = await pairDevice(code);
+      await AsyncStorage.setItem(DEVICE_KEY, paired.deviceKey);
+      setDevice(paired.device);
+      setDeviceKey(paired.deviceKey);
+    } catch (pairError) {
+      setError(pairError.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handlePinLogin = async (person, pin) => {
+    setAuthLoading(true);
+    setError('');
+    try {
+      const nextSession = await staffLogin({ userId: person.id, pin }, deviceKey);
+      setSession(nextSession);
+      await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
+      await loadOrders(nextSession.token);
+    } catch (loginError) {
+      if (loginError.unpaired) {
+        await AsyncStorage.removeItem(DEVICE_KEY);
+        setDeviceKey('');
+      }
+      setError(loginError.message);
+    } finally {
+      setAuthLoading(false);
     }
   };
 
@@ -345,8 +506,12 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <StatusBar style="dark" />
-        {!session?.token ? (
-          <LoginView onLogin={handleLogin} loading={authLoading} error={error} />
+        {!session?.token && deviceKey ? (
+          <PickPersonView device={device} staff={staff} onLogin={handlePinLogin} onRefresh={() => loadDevice()} loading={authLoading} error={error} />
+        ) : !session?.token && useShared ? (
+          <LoginView onLogin={handleLogin} onBack={() => { setUseShared(false); setError(''); }} loading={authLoading} error={error} />
+        ) : !session?.token ? (
+          <PairView onPair={handlePair} onShared={() => { setUseShared(true); setError(''); }} loading={authLoading} error={error} />
         ) : (
           <QueueView
             session={session}
@@ -365,6 +530,66 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  codeInput: {
+    fontSize: 24,
+    letterSpacing: 4,
+    textAlign: 'center'
+  },
+  linkText: {
+    marginTop: 14,
+    textAlign: 'center',
+    color: palette.river,
+    fontSize: 15,
+    textDecorationLine: 'underline'
+  },
+  pickCard: {
+    maxWidth: 760
+  },
+  peopleGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 14,
+    marginTop: 18
+  },
+  personButton: {
+    width: 150,
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: palette.border,
+    backgroundColor: palette.mint
+  },
+  personNoPin: {
+    opacity: 0.55
+  },
+  personInitial: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.navy,
+    marginBottom: 8
+  },
+  personInitialText: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: '700'
+  },
+  personName: {
+    color: palette.text,
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center'
+  },
+  personHint: {
+    color: palette.muted,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 4
+  },
   safeArea: {
     flex: 1,
     backgroundColor: palette.page

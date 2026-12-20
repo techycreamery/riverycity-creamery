@@ -47,8 +47,8 @@ function envOwner() {
 
 function publicUser(user) {
   if (!user) return null;
-  const { passwordHash, inviteTokenHash, ...rest } = user;
-  return { ...rest, hasPassword: Boolean(passwordHash), invitePending: Boolean(inviteTokenHash) && !passwordHash };
+  const { passwordHash, inviteTokenHash, pinHash, ...rest } = user;
+  return { ...rest, hasPassword: Boolean(passwordHash), hasPin: Boolean(pinHash), invitePending: Boolean(inviteTokenHash) && !passwordHash };
 }
 
 function sessionFor(user) {
@@ -193,4 +193,4 @@ async function movePlace(fromKey, toKey) {
   }
 }
 
-module.exports = { ROLES, login, googleLogin, fromToken, list, invite, newSetupLink, findByInvite, finishSetup, updateUser, owners, publicUser, movePlace, ENV_OWNER_ID, users };
+module.exports = { checkManages, ROLES, login, googleLogin, fromToken, list, invite, newSetupLink, findByInvite, finishSetup, updateUser, owners, publicUser, movePlace, ENV_OWNER_ID, users };

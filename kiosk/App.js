@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -10,7 +11,34 @@ import {
   TextInput,
   View
 } from 'react-native';
-import { submitKioskOrder } from './src/lib/api';
+import { getDevice, pairDevice, submitKioskOrder } from './src/lib/api';
+
+const DEVICE_KEY = 'steelBarrelKioskDeviceKey';
+
+// First run: staff type the pairing code from the back office (Settings > Devices).
+function PairScreen({ onPair, busy, error }) {
+  const [code, setCode] = useState('');
+  const ready = code.replace(/[^A-Z0-9]/g, '').length >= 8;
+  return (
+    <View style={styles.startScreen}>
+      <Text style={styles.startEyebrow}>Staff setup</Text>
+      <Text style={styles.startTitle}>Pair this kiosk</Text>
+      <Text style={styles.startCopy}>In the back office go to Settings, then Devices, then Pair a device, and choose Order kiosk. Type the code here once; orders from this kiosk then go to that store.</Text>
+      <TextInput
+        style={[styles.input, styles.pairInput]}
+        placeholder="ABCD-1234"
+        value={code}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        onChangeText={(text) => setCode(text.toUpperCase())}
+      />
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      <Pressable onPress={() => ready && onPair(code)} style={[styles.startButton, (!ready || busy) && styles.pairDisabled]} disabled={!ready || busy}>
+        <Text style={styles.startButtonLabel}>{busy ? 'Pairing...' : 'Pair Kiosk'}</Text>
+      </Pressable>
+    </View>
+  );
+}
 import {
   cakeLayers,
   cakeMiddles,
@@ -472,6 +500,45 @@ function StartScreen({ onStart }) {
 
 export default function App() {
   const [screen, setScreen] = useState('start');
+  const [deviceKey, setDeviceKey] = useState(null); // null: still reading; '': not paired
+  const [device, setDevice] = useState(null);
+  const [pairError, setPairError] = useState('');
+  const [pairing, setPairing] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(DEVICE_KEY)
+      .then((key) => setDeviceKey(key || ''))
+      .catch(() => setDeviceKey(''));
+  }, []);
+
+  useEffect(() => {
+    if (!deviceKey) return;
+    getDevice(deviceKey)
+      .then((response) => setDevice(response.device))
+      .catch(async (error) => {
+        if (error.unpaired) {
+          await AsyncStorage.removeItem(DEVICE_KEY);
+          setDeviceKey('');
+          setPairError(error.message);
+        }
+      });
+  }, [deviceKey]);
+
+  const handlePair = async (code) => {
+    setPairing(true);
+    setPairError('');
+    try {
+      const paired = await pairDevice(code);
+      if (paired.device?.kind !== 'kiosk') throw new Error('That code is for a kitchen tablet. Make one for an order kiosk.');
+      await AsyncStorage.setItem(DEVICE_KEY, paired.deviceKey);
+      setDevice(paired.device);
+      setDeviceKey(paired.deviceKey);
+    } catch (error) {
+      setPairError(error.message);
+    } finally {
+      setPairing(false);
+    }
+  };
   const [selectedCategoryId, setSelectedCategoryId] = useState(menuCategories[0].id);
   const [activeProduct, setActiveProduct] = useState(null);
   const [builder, setBuilder] = useState(null);
@@ -541,17 +608,41 @@ export default function App() {
         total: subtotal
       };
 
-      const response = await submitKioskOrder(payload);
+      const response = await submitKioskOrder(payload, deviceKey);
       setSubmittedOrder(response);
       setCart([]);
       setCheckout({ firstName: '', lastName: '', email: '', phone: '', notes: '' });
       setScreen('success');
     } catch (error) {
+      if (error.unpaired) {
+        await AsyncStorage.removeItem(DEVICE_KEY);
+        setDeviceKey('');
+        setPairError(error.message);
+      }
       setSubmitError(error.message);
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (deviceKey === null) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']} />
+      </SafeAreaProvider>
+    );
+  }
+
+  if (!deviceKey) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+          <StatusBar style="dark" />
+          <PairScreen onPair={handlePair} busy={pairing} error={pairError} />
+        </SafeAreaView>
+      </SafeAreaProvider>
+    );
+  }
 
   if (screen === 'start') {
     return (
@@ -590,7 +681,7 @@ export default function App() {
         <StatusBar style="dark" />
         <View style={styles.appShell}>
           <View style={styles.leftRail}>
-            <Text style={styles.brandEyebrow}>River City Creamery</Text>
+            <Text style={styles.brandEyebrow}>{device?.storeName || 'Steel Barrel Creamery'}</Text>
             <Text style={styles.appTitle}>In-store kiosk</Text>
             <ScrollView contentContainerStyle={styles.menuRail}>
               {menuCategories.map((entry) => {
@@ -757,6 +848,17 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  pairInput: {
+    width: 320,
+    maxWidth: '100%',
+    fontSize: 26,
+    letterSpacing: 4,
+    textAlign: 'center',
+    marginVertical: 18
+  },
+  pairDisabled: {
+    opacity: 0.5
+  },
   safeArea: {
     flex: 1,
     backgroundColor: palette.page

@@ -12,15 +12,33 @@ async function request(path, options = {}) {
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(payload.error || payload.message || 'Request failed.');
+    // status 401 + unpaired: the tablet was removed in the back office.
+    throw Object.assign(new Error(payload.error || payload.message || 'Request failed.'), { status: response.status, unpaired: Boolean(payload.unpaired) });
   }
 
   return payload;
 }
 
-export function staffLogin(input) {
+// Pairing: the code from the back office (Settings > Devices) ties this tablet to a store.
+export function pairDevice(code) {
+  return request('/api/staff/pair', {
+    method: 'POST',
+    body: JSON.stringify({ code })
+  });
+}
+
+// The paired tablet's store and the people who can sign in on it.
+export function getDevice(deviceKey) {
+  return request('/api/staff/device', {
+    headers: { 'X-Device-Key': deviceKey }
+  });
+}
+
+// With deviceKey: { userId, pin }, the person's own PIN. Without: the old shared PIN { name, pin }.
+export function staffLogin(input, deviceKey = '') {
   return request('/api/staff/login', {
     method: 'POST',
+    headers: deviceKey ? { 'X-Device-Key': deviceKey } : {},
     body: JSON.stringify(input)
   });
 }

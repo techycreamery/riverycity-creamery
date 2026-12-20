@@ -12,15 +12,30 @@ async function request(path, options = {}) {
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(payload.error || payload.message || 'Request failed.');
+    // unpaired: the kiosk was removed in the back office and needs pairing again.
+    throw Object.assign(new Error(payload.error || payload.message || 'Request failed.'), { status: response.status, unpaired: Boolean(payload.unpaired) });
   }
 
   return payload;
 }
 
-export function submitKioskOrder(order) {
+// Pairing: the code from the back office (Settings > Devices) ties this kiosk to a store.
+export function pairDevice(code) {
+  return request('/api/staff/pair', {
+    method: 'POST',
+    body: JSON.stringify({ code })
+  });
+}
+
+export function getDevice(deviceKey) {
+  return request('/api/staff/device', { headers: { 'X-Device-Key': deviceKey } });
+}
+
+// A paired kiosk's orders go to its store.
+export function submitKioskOrder(order, deviceKey = '') {
   return request('/api/orders', {
     method: 'POST',
+    headers: deviceKey ? { 'X-Device-Key': deviceKey } : {},
     body: JSON.stringify(order)
   });
 }

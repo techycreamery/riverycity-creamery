@@ -42,6 +42,7 @@ const PERMISSION_LIST = [
   ['customers.manage', 'Customers', 'Customers, the mailing list and subscriptions', 'manager'],
   ['marketing.manage', 'Marketing', 'Discounts, texts, campaigns and socials', 'manager'],
   ['website.manage', 'Website', 'The order page layout and stores', 'manager'],
+  ['devices.manage', 'Settings', 'Pair and remove store tablets and kiosks, and reset staff PINs', 'manager'],
   ['users.manage', 'Settings', 'Add users and change their roles and permissions', 'owner'],
   ['connections.manage', 'Settings', 'Connections (QuickBooks and others)', 'owner'],
   ['site.setup', 'Settings', 'Site setup', 'owner']

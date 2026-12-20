@@ -197,7 +197,8 @@ async function priceAt(body, { requireDeliveryZip = true, paid = false, staff = 
   };
 }
 
-async function normalizeOrderPayload(body = {}, { paid = false } = {}) {
+// counter: an order placed at the store's own kiosk (now, at the counter), so no pickup time is checked.
+async function normalizeOrderPayload(body = {}, { paid = false, counter = false } = {}) {
   const {
     customer,
     fulfillmentMethod,
@@ -212,7 +213,7 @@ async function normalizeOrderPayload(body = {}, { paid = false } = {}) {
   let pickupStore = null;
   if (fulfillmentMethod === 'pickup') {
     pickupStore = await stores.forPickup(body.storeId);
-    if (!paid && pickupTime) stores.checkPickupTime(pickupStore, pickupTime, { now: launch.now() });
+    if (!paid && !counter && pickupTime) stores.checkPickupTime(pickupStore, pickupTime, { now: launch.now() });
   }
 
   const normalizedCustomer = normalizeCustomer(customer, body);

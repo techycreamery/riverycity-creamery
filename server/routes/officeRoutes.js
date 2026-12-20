@@ -121,7 +121,7 @@ router.get('/me', can(), handle(async (req, res) => {
   const { nodes } = await places.load();
   const visible = access.visibleKeys(req.staffUser, nodes);
   res.json({
-    admin: { ...req.admin, photoUrl },
+    admin: { ...req.admin, photoUrl, hasPin: Boolean(req.staffUser?.pinHash) },
     roles: staffUsers.ROLES,
     place: { key: req.scope.place, name: req.scope.name, all: req.scope.all, storeCount: req.scope.storeIds.length },
     // The stores in it, for "Counting at" on the stock screens.
@@ -140,6 +140,80 @@ router.put('/me/photo', can(), express.raw({ type: ['image/*'], limit: `${staffP
 router.delete('/me/photo', can(), handle(async (req, res) => {
   await staffPhotos.remove(req.admin.id);
   res.json({ photoUrl: '' });
+}));
+
+// ---- My PIN for the kitchen tablet ----
+router.put('/me/pin', can(), handle(async (req, res) => {
+  if (req.admin.id === staffUsers.ENV_OWNER_ID) throw userError('The server login can’t have a PIN. Sign in with your own account to set one.');
+  try {
+    res.json(await require('../lib/devices').setPin(req.admin.id, req.body?.pin ?? null));
+  } catch (error) {
+    throw userError(error.message, error.status || 400);
+  }
+}));
+
+// ---- Store devices: kitchen tablets and order kiosks (lib/devices.js) ----
+const devices = require('../lib/devices');
+const deviceHere = async (req) => {
+  const device = await devices.get(req.params.id);
+  if (!device || !req.scope.storeIds.includes(device.storeId)) throw userError('Device not found.', 404);
+  return device;
+};
+
+router.get('/devices', can('devices.manage'), handle(async (req, res) => {
+  const names = await storeNamesById();
+  res.json({
+    devices: await devices.list(req.scope.storeIds),
+    stores: req.scope.storeIds.map((id) => ({ id, name: names[id] || '' })).sort((a, b) => a.name.localeCompare(b.name)),
+    kinds: devices.KINDS,
+    sharedPinAllowed: await devices.sharedPinAllowed(),
+    canChangeSharedPin: access.isCompanyOwner(req.staffUser)
+  });
+}));
+
+router.post('/devices/pairing', can('devices.manage'), handle(async (req, res) => {
+  const storeId = String(req.body?.storeId || '');
+  if (!req.scope.storeIds.includes(storeId)) throw userError('Choose one of your stores.');
+  try {
+    res.json(await devices.startPairing({ storeId, kind: req.body?.kind, name: req.body?.name }, actorName(req)));
+  } catch (error) {
+    throw userError(error.message, error.status || 400);
+  }
+}));
+
+router.patch('/devices/:id', can('devices.manage'), handle(async (req, res) => {
+  await deviceHere(req);
+  try {
+    res.json({ device: await devices.rename(req.params.id, req.body?.name) });
+  } catch (error) {
+    throw userError(error.message, error.status || 400);
+  }
+}));
+
+router.delete('/devices/:id', can('devices.manage'), handle(async (req, res) => {
+  await deviceHere(req);
+  await devices.remove(req.params.id);
+  res.json({ ok: true });
+}));
+
+router.put('/devices/shared-pin', can('devices.manage'), handle(async (req, res) => {
+  if (!access.isCompanyOwner(req.staffUser)) throw userError('Only an owner of the whole company can change this.', 403);
+  res.json({ sharedPinAllowed: await devices.setSharedPin(req.body?.allowed === true, actorName(req)) });
+}));
+
+// A person's tablet PIN, set or cleared by someone who manages them.
+router.put('/users/:id/pin', can('devices.manage'), handle(async (req, res) => {
+  const user = await staffUsers.users.get(req.params.id);
+  if (!user) throw userError('User not found.', 404);
+  try {
+    await staffUsers.checkManages(req.staffUser, user);
+    const { nodes } = await places.load();
+    const visible = access.visibleKeys(req.staffUser, nodes);
+    if (!access.liveAssignments(user, nodes).some((entry) => visible.has(entry.place)) && !access.isCompanyOwner(req.staffUser)) throw userError('User not found.', 404);
+    res.json(await devices.setPin(user._id, req.body?.pin ?? null));
+  } catch (error) {
+    throw userError(error.message, error.status || 400);
+  }
 }));
 
 // ---- Overview ----

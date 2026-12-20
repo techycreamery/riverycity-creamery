@@ -25,6 +25,7 @@ import NotificationsPanel from './admin/NotificationsPanel';
 import SiteSetupPanel from './admin/SiteSetupPanel';
 import SocialsPanel from './admin/SocialsPanel';
 import StoresPanel from './admin/StoresPanel';
+import DevicesPanel from './admin/DevicesPanel';
 import NotificationBell from './admin/NotificationBell';
 import RewardsPanel from './admin/RewardsPanel';
 import MessageBuilderPanel from './admin/MessageBuilderPanel';
@@ -66,6 +67,7 @@ const TABS = [
   { id: 'Equipment', group: 'Inventory', needs: 'catalog.view' },
   { id: 'Stores', group: 'Settings', needs: null },
   { id: 'Users', group: 'Settings', needs: 'users.manage' },
+  { id: 'Devices', group: 'Settings', needs: 'devices.manage' },
   { id: 'Notifications', group: 'Settings', needs: null },
   { id: 'Connections', group: 'Settings', needs: 'connections.manage' },
   { id: 'Site Setup', group: 'Settings', needs: 'site.setup' },
@@ -270,7 +272,7 @@ function AdminDashboardPage() {
           <div className="admin-topbar-actions">
             <NotificationBell request={request} onOpen={follow} team={team} />
             <span>
-              <MyPhoto request={request} authHeaders={authHeaders} profile={profile} onChange={(photoUrl) => { setProfile((current) => ({ ...current, photoUrl })); loadUsers(); }} />
+              <MyPhoto request={request} authHeaders={authHeaders} profile={profile} onChange={(photoUrl) => { setProfile((current) => ({ ...current, photoUrl })); loadUsers(); }} onPin={(hasPin) => setProfile((current) => ({ ...current, hasPin }))} />
               {session.admin?.name || session.admin?.email} · {profile?.roleName || role[0].toUpperCase() + role.slice(1)}
             </span>
             <button type="button" className="account-nav-button" onClick={async () => { if (await confirmLeave()) logoutAdmin(); }}>
@@ -380,6 +382,7 @@ function AdminDashboardPage() {
           {shownTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
           {shownTab === 'Users' ? <UsersPanel request={request} authHeaders={authHeaders} users={users} groups={groups} currentUser={{ ...session.admin, role: profile?.role || role }} onChanged={loadUsers} onCompose={setDraft} rolesEditable={!place || place.all} /> : null}
           {shownTab === 'Stores' ? <StoresPanel request={request} canEdit={has('website.manage')} /> : null}
+          {shownTab === 'Devices' ? <DevicesPanel request={request} currentUser={session.admin} /> : null}
           {shownTab === 'Groups' ? <GroupsPanel request={request} team={team} groups={groups} onChanged={loadUsers} /> : null}
           </div>
         </div>

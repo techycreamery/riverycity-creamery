@@ -7278,6 +7278,16 @@ body.size-sheet-open .cart-total-bar {
   text-align: left;
   font-size: 0.88rem;
 }
+.my-pin { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid rgba(7, 58, 80, 0.1); }
+.my-pin-row { display: flex; gap: 6px; }
+.my-pin-row input { flex: 1; min-width: 0; letter-spacing: 0.2em; }
+/* Settings > Devices */
+.devices-pair-form { margin: 12px 0; padding: 12px; border-radius: 12px; background: rgba(7, 58, 80, 0.04); }
+.devices-code { display: grid; gap: 4px; justify-items: start; margin: 12px 0; padding: 14px; border-radius: 12px; background: #eef6f9; border: 1px solid rgba(11, 92, 128, 0.25); }
+.devices-code-value { font-size: 1.9rem; letter-spacing: 0.18em; font-variant-numeric: tabular-nums; color: #073a50; }
+.devices-pin-side form { display: flex; gap: 8px; align-items: center; }
+.devices-pin-input { width: 7.5em; letter-spacing: 0.2em; }
+.admin-link-danger { color: #a3271b; }
 .users-panel { display: grid; gap: 16px; }
 .users-panel > .admin-segmented { justify-self: start; }
 .user-row { flex-wrap: wrap; align-items: flex-start; }
