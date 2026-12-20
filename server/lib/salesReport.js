@@ -178,14 +178,21 @@ function discountCodes(list) {
   return [...map.values()].sort((a, b) => b.orders - a.orders);
 }
 
-async function report({ from, to, storeId = '' } = {}, { list: given } = {}) {
+// storeIds: the stores in the place being looked at (the switcher); storeId: one
+// of them, from the report's own store filter. Orders from before stores were
+// recorded count as the first store's. `place` adds a breakdown by the groups
+// and stores directly inside it (the roll-up).
+async function report({ from, to, storeId = '', storeIds = null, place = '' } = {}, { list: given } = {}) {
   const today = localDay(new Date());
   const end = validDay(to) ? to : today;
   const start = validDay(from) ? from : addDays(end, -29);
   if (start > end) throw Object.assign(new Error('The start date is after the end date.'), { status: 400 });
   if (daysBetween(start, end) > 3 * 366) throw Object.assign(new Error('Choose up to three years at a time.'), { status: 400 });
-  const all = given || (await orders.list());
-  const inStore = (order) => !storeId || String(order.storeId || '') === String(storeId);
+  const places = require('./places');
+  const { nodes, defaultStoreId } = await places.load();
+  const storeOf = (order) => places.storeOfRecord(order, defaultStoreId);
+  const all = (given || (await orders.list())).filter((order) => !storeIds || storeIds.includes(storeOf(order)));
+  const inStore = (order) => !storeId || storeOf(order) === String(storeId);
   const pick = (a, b) => all.filter((order) => counted(order) && inStore(order) && order.createdAt && (() => { const day = localDay(order.createdAt); return day >= a && day <= b; })());
   const current = pick(start, end);
   const length = daysBetween(start, end);
@@ -193,6 +200,7 @@ async function report({ from, to, storeId = '' } = {}, { list: given } = {}) {
   const previousFrom = addDays(start, -length);
   const previous = pick(previousFrom, previousTo);
   const sold = products(current);
+  const inPeriod = all.filter((order) => counted(order) && order.createdAt && (() => { const day = localDay(order.createdAt); return day >= start && day <= end; })());
   return {
     from: start, to: end, previousFrom, previousTo, storeId,
     totals: summarize(current),
@@ -204,7 +212,9 @@ async function report({ from, to, storeId = '' } = {}, { list: given } = {}) {
     sizes: sold.sizes,
     fulfillment: groupSum(current, (order) => (order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup')),
     channels: groupSum(current, channelOf),
-    stores: groupSum(all.filter((order) => counted(order) && order.createdAt && (() => { const day = localDay(order.createdAt); return day >= start && day <= end; })()), (order) => order.storeName || 'Main store'),
+    stores: groupSum(inPeriod, (order) => nodes.get(places.storeKey(storeOf(order)))?.name || order.storeName || 'Removed store'),
+    rollup: rollupOf(nodes, place, inPeriod, storeOf),
+    storeOptions: (storeIds || [...nodes.values()].filter((node) => node.kind === 'store').map((node) => node.id)).map((id) => ({ id, name: nodes.get(places.storeKey(id))?.name || 'Removed store' })),
     busy: busyTimes(current),
     customers: topCustomers(current),
     codes: discountCodes(current),
@@ -212,15 +222,35 @@ async function report({ from, to, storeId = '' } = {}, { list: given } = {}) {
   };
 }
 
+// Sales for each group or store directly inside the place, this period
+// (e.g. each territory in a region): [{ key, label, kind, orders, sales }].
+function rollupOf(nodes, place, list, storeOf) {
+  const node = nodes.get(place);
+  if (!node || node.kind === 'store' || node.children.length < 2) return [];
+  const places = require('./places');
+  const childOf = (order) => {
+    const key = places.storeKey(storeOf(order));
+    return node.children.find((child) => places.coversIn(nodes, child, key)) || '';
+  };
+  return node.children.map((child) => {
+    const mine = list.filter((order) => childOf(order) === child);
+    const entry = nodes.get(child);
+    return { key: child, label: entry.name, kind: entry.kind, level: entry.level, orders: mine.length, sales: round(mine.reduce((sum, order) => sum + netSales(order), 0)) };
+  }).sort((a, b) => b.sales - a.sales);
+}
+
 // The period's orders as CSV rows, for a spreadsheet.
-async function csv({ from, to, storeId = '' } = {}) {
-  const data = await report({ from, to, storeId });
-  const all = (await orders.list()).filter((order) => counted(order) && (!storeId || String(order.storeId || '') === String(storeId)) && order.createdAt && localDay(order.createdAt) >= data.from && localDay(order.createdAt) <= data.to);
+async function csv({ from, to, storeId = '', storeIds = null } = {}) {
+  const data = await report({ from, to, storeId, storeIds });
+  const places = require('./places');
+  const { nodes, defaultStoreId } = await places.load();
+  const storeOf = (order) => places.storeOfRecord(order, defaultStoreId);
+  const all = (await orders.list()).filter((order) => counted(order) && (!storeIds || storeIds.includes(storeOf(order))) && (!storeId || storeOf(order) === String(storeId)) && order.createdAt && localDay(order.createdAt) >= data.from && localDay(order.createdAt) <= data.to);
   const quote = (value) => (/[",\n]/.test(String(value ?? '')) ? `"${String(value).replace(/"/g, '""')}"` : String(value ?? ''));
   const header = ['Date', 'Order', 'Customer', 'Email', 'Status', 'Pickup/Delivery', 'Store', 'Items', 'Subtotal', 'Discounts', 'Delivery fee', 'Total', 'Refunded', 'Net sales'];
   const rows = all.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map((order) => [
     localDay(order.createdAt), orders.reference(order), order.customer?.fullName || order.customer?.firstName || '', order.customer?.email || '', order.status,
-    order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup', order.storeName || '',
+    order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup', nodes.get(places.storeKey(storeOf(order)))?.name || order.storeName || '',
     (order.items || []).map((item) => `${item.quantity} x ${[item.flavor, item.size || item.name].filter(Boolean).join(' ')}`).join('; '),
     round(order.subtotal), round(order.discountTotal), round(order.deliveryFee), round(order.total), round(order.refundedAmount), netSales(order)
   ]);

@@ -113,7 +113,9 @@ async function get(id) {
 }
 
 async function create(input) {
-  return stores.insert(cleanStore(input));
+  const saved = await stores.insert(cleanStore(input));
+  require('./places').changed();
+  return saved;
 }
 
 async function update(id, input) {
@@ -123,13 +125,20 @@ async function update(id, input) {
   if (current.active && !next.active && (await list()).filter((entry) => entry.active && entry._id !== current._id).length === 0) {
     throw fail('Keep at least one store active.');
   }
-  return stores.update(id, next);
+  const saved = await stores.update(id, next);
+  require('./places').changed();
+  return saved;
 }
 
 async function remove(id) {
   const all = await list();
   if (all.filter((entry) => entry._id !== String(id)).length === 0) throw fail('Keep at least one store.');
+  const places = require('./places');
+  const { nodes } = await places.load();
+  const parentKey = nodes.get(places.storeKey(id))?.parent || places.COMPANY;
   await stores.remove(id);
+  places.changed();
+  await require('./staffUsers').movePlace(places.storeKey(id), parentKey);
 }
 
 // ---- Hours ----

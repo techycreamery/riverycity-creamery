@@ -3,7 +3,7 @@
 const express = require('express');
 const analytics = require('../lib/siteAnalytics');
 const googleData = require('../lib/googleAnalyticsData');
-const { can, actorName } = require('../lib/adminAuth');
+const { can, companyView, actorName } = require('../lib/adminAuth');
 
 const handle = (fn) => (req, res) => fn(req, res).catch((error) => {
   const status = error.status || error.statusCode || 500;
@@ -33,45 +33,45 @@ publicRoutes.post('/t', express.text({ type: 'text/plain', limit: '4kb' }), hand
 
 // ---- Back office (mounted under /api/admin) ----
 const admin = express.Router();
-admin.get('/traffic/settings', can('reports.view'), handle(async (req, res) => {
+admin.get('/traffic/settings', can('reports.view'), companyView, handle(async (req, res) => {
   res.json({ settings: await analytics.getSettings() });
 }));
-admin.put('/traffic/settings', can('site.setup'), handle(async (req, res) => {
+admin.put('/traffic/settings', can('site.setup'), companyView, handle(async (req, res) => {
   res.json({ settings: await analytics.saveSettings(req.body || {}, actorName(req)) });
 }));
-admin.get('/reports/traffic', can('reports.view'), handle(async (req, res) => {
+admin.get('/reports/traffic', can('reports.view'), companyView, handle(async (req, res) => {
   res.json(await analytics.trafficReport({ from: req.query.from, to: req.query.to }));
 }));
 // Google Analytics' own numbers, read with a service account (Reports → Traffic).
-admin.get('/reports/traffic/google', can('reports.view'), handle(async (req, res) => {
+admin.get('/reports/traffic/google', can('reports.view'), companyView, handle(async (req, res) => {
   res.json(await googleData.report({ from: req.query.from, to: req.query.to }));
 }));
-admin.get('/traffic/google', can('reports.view'), handle(async (req, res) => {
+admin.get('/traffic/google', can('reports.view'), companyView, handle(async (req, res) => {
   res.json({ google: await googleData.status() });
 }));
-admin.put('/traffic/google', can('site.setup'), handle(async (req, res) => {
+admin.put('/traffic/google', can('site.setup'), companyView, handle(async (req, res) => {
   res.json({ google: await googleData.connect(req.body || {}, actorName(req)) });
 }));
-admin.delete('/traffic/google', can('site.setup'), handle(async (req, res) => {
+admin.delete('/traffic/google', can('site.setup'), companyView, handle(async (req, res) => {
   res.json({ google: await googleData.disconnect() });
 }));
-admin.get('/experiments', can('reports.view'), handle(async (req, res) => {
+admin.get('/experiments', can('reports.view'), companyView, handle(async (req, res) => {
   const list = await analytics.listExperiments();
   res.json({ experiments: list, slots: analytics.SLOTS, goals: analytics.GOALS });
 }));
-admin.get('/experiments/:id/results', can('reports.view'), handle(async (req, res) => {
+admin.get('/experiments/:id/results', can('reports.view'), companyView, handle(async (req, res) => {
   res.json(await analytics.results(req.params.id));
 }));
-admin.post('/experiments', can('experiments.manage'), handle(async (req, res) => {
+admin.post('/experiments', can('experiments.manage'), companyView, handle(async (req, res) => {
   res.json({ experiment: await analytics.saveExperiment('', req.body || {}, actorName(req)) });
 }));
-admin.put('/experiments/:id', can('experiments.manage'), handle(async (req, res) => {
+admin.put('/experiments/:id', can('experiments.manage'), companyView, handle(async (req, res) => {
   res.json({ experiment: await analytics.saveExperiment(req.params.id, req.body || {}, actorName(req)) });
 }));
-admin.post('/experiments/:id/:action', can('experiments.manage'), handle(async (req, res) => {
+admin.post('/experiments/:id/:action', can('experiments.manage'), companyView, handle(async (req, res) => {
   res.json({ experiment: await analytics.setStatus(req.params.id, req.params.action, actorName(req), req.body?.winner || '') });
 }));
-admin.delete('/experiments/:id', can('experiments.manage'), handle(async (req, res) => {
+admin.delete('/experiments/:id', can('experiments.manage'), companyView, handle(async (req, res) => {
   res.json(await analytics.removeExperiment(req.params.id));
 }));
 

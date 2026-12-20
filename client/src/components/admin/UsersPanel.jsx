@@ -79,17 +79,88 @@ function RoleEditor({ role, permissions, request, onSaved, onClose }) {
   );
 }
 
-function UsersPanel({ request, authHeaders, users: startUsers, groups = [], currentUser, onChanged, onCompose }) {
+// Where someone works and what they do there: one row per store, group or the
+// whole company. A role held at a group covers every store inside it.
+function AssignmentEditor({ user, places, roles, canMakeOwner, onSave }) {
+  const [rows, setRows] = useState(user.assignments || []);
+  const [saving, setSaving] = useState(false);
+  const placeName = (key) => places.find((entry) => entry.key === key)?.name || 'A place you don\u2019t manage';
+  const dirty = JSON.stringify(rows) !== JSON.stringify(user.assignments || []);
+  const unused = places.filter((entry) => !rows.some((row) => row.place === entry.key));
+  const rolesFor = (place) => roles.filter((role) => role._id !== 'owner' || place !== 'company' || canMakeOwner);
+  const set = (index, changes) => setRows((current) => current.map((row, at) => (at === index ? { ...row, ...changes } : row)));
+  const save = async () => {
+    setSaving(true);
+    await onSave(rows);
+    setSaving(false);
+  };
+  return (
+    <fieldset className="permission-area user-territories">
+      <legend>Works at</legend>
+      {rows.map((row, index) => {
+        const known = places.some((entry) => entry.key === row.place);
+        return (
+          <div key={row.place} className="admin-assignment-row">
+            <select value={row.place} disabled={!known} onChange={(event) => set(index, { place: event.target.value })} aria-label="Place">
+              {!known ? <option value={row.place}>{placeName(row.place)}</option> : null}
+              {places.filter((entry) => entry.key === row.place || !rows.some((other) => other.place === entry.key)).map((entry) => (
+                <option key={entry.key} value={entry.key}>
+                  {'\u2003'.repeat(Math.max(0, entry.depth - (places[0]?.depth || 0)))}
+                  {entry.name}
+                </option>
+              ))}
+            </select>
+            <span className="admin-muted">as</span>
+            <select value={row.role} disabled={!known} onChange={(event) => set(index, { role: event.target.value })} aria-label={`Role at ${placeName(row.place)}`}>
+              {!roles.some((role) => role._id === row.role) ? <option value={row.role}>No role (deleted)</option> : null}
+              {rolesFor(row.place).map((role) => (
+                <option key={role._id} value={role._id}>{role.name}</option>
+              ))}
+            </select>
+            {known && rows.length > 1 ? (
+              <button type="button" className="admin-link-button" onClick={() => setRows((current) => current.filter((_, at) => at !== index))}>
+                Remove
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
+      <div className="admin-assignment-row">
+        {unused.length ? (
+          <button type="button" className="admin-link-button" onClick={() => setRows((current) => [...current, { place: unused[0].key, role: current[current.length - 1]?.role || 'staff' }])}>
+            + Another store or group
+          </button>
+        ) : null}
+        {dirty ? (
+          <>
+            <button type="button" className="button button-primary" disabled={saving} onClick={save}>
+              {saving ? 'Saving\u2026' : 'Save'}
+            </button>
+            <button type="button" className="admin-link-button" onClick={() => setRows(user.assignments || [])}>
+              Cancel
+            </button>
+          </>
+        ) : null}
+      </div>
+      <span className="admin-muted">A role at a group (like a territory) covers every store in it. Company-wide settings (recipes, the website, roles) need a role at All of Steel Barrel.</span>
+    </fieldset>
+  );
+}
+
+// rolesEditable: roles mean the same everywhere, so they're changed only while
+// looking at the whole company.
+function UsersPanel({ request, authHeaders, users: startUsers, groups = [], currentUser, onChanged, onCompose, rolesEditable = true }) {
   const [users, setUsers] = useState(startUsers || []);
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
-  const [territories, setTerritories] = useState([]);
+  const [places, setPlaces] = useState([]);
+  const [canMakeOwner, setCanMakeOwner] = useState(false);
   const [view, setView] = useState('users');
-  const [form, setForm] = useState({ name: '', email: '', role: 'staff' });
+  const [form, setForm] = useState({ name: '', email: '', role: 'staff', place: '' });
   const [error, setError] = useState('');
   const [editingRole, setEditingRole] = useState(null);
   const [openUser, setOpenUser] = useState('');
-  const isOwner = currentUser?.role === 'owner';
+  const isOwner = canMakeOwner;
 
   const load = useCallback(async () => {
     try {
@@ -97,7 +168,8 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
       setUsers(payload.users || []);
       setRoles(payload.roles || []);
       setPermissions(payload.permissions || []);
-      setTerritories(payload.territories || []);
+      setPlaces(payload.places || []);
+      setCanMakeOwner(Boolean(payload.canMakeOwner));
     } catch (loadError) {
       setError(loadError.message);
     }
@@ -119,8 +191,8 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
     event.preventDefault();
     setError('');
     try {
-      const payload = await request('/users', { method: 'POST', body: form });
-      setForm({ name: '', email: '', role: 'staff' });
+      const payload = await request('/users', { method: 'POST', body: { ...form, place: form.place || places[0]?.key || 'company' } });
+      setForm({ name: '', email: '', role: 'staff', place: form.place });
       changed();
       sendSetup(payload);
     } catch (inviteError) {
@@ -158,9 +230,12 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
     }
   };
 
-  // Owners can be made only by owners.
-  const choosable = roles.filter((role) => role._id !== 'owner' || isOwner);
-  const usersIn = (roleId) => users.filter((user) => user.role === roleId && user.active);
+  // Owners of the whole company can be made only by owners of the whole company.
+  const invitePlace = form.place || places[0]?.key || 'company';
+  const choosable = roles.filter((role) => role._id !== 'owner' || isOwner || invitePlace !== 'company');
+  const usersIn = (roleId) => users.filter((user) => user.active && (user.assignments || [{ role: user.role }]).some((entry) => entry.role === roleId));
+  const placeName = (key) => places.find((entry) => entry.key === key)?.name || 'another store';
+  const roleName = (id) => roles.find((entry) => entry._id === id)?.name || 'No role';
 
   return (
     <div className="users-panel">
@@ -178,13 +253,14 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
         <div className="admin-card">
           <div className="admin-card-heading">
             <h2>Roles</h2>
-            {!editingRole ? (
+            {!editingRole && rolesEditable ? (
               <button type="button" className="button button-primary" onClick={() => setEditingRole({})}>
                 Add Role
               </button>
             ) : null}
           </div>
           <p className="admin-muted">A role is a set of permissions. Everyone with that role gets them; you can also give one person extras under Users.</p>
+          {!rolesEditable ? <p className="admin-muted">Roles mean the same at every store. To change them, switch to All of Steel Barrel at the top.</p> : null}
           {editingRole && !editingRole._id ? <RoleEditor role={null} permissions={permissions} request={request} onSaved={setRoles} onClose={() => setEditingRole(null)} /> : null}
           <div className="admin-rows">
             {roles.map((role) => (
@@ -201,10 +277,10 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
                       </span>
                     </span>
                     <span className="admin-row-side">
-                      <button type="button" className="admin-link-button" onClick={() => setEditingRole(role)}>
-                        {role.locked ? 'See permissions' : 'Edit'}
+                      <button type="button" className="admin-link-button" onClick={() => setEditingRole(rolesEditable ? role : { ...role, locked: true })}>
+                        {role.locked || !rolesEditable ? 'See permissions' : 'Edit'}
                       </button>
-                      {!role.builtIn ? (
+                      {!role.builtIn && rolesEditable ? (
                         <button type="button" className="admin-link-button" onClick={() => removeRole(role)}>
                           Delete
                         </button>
@@ -228,6 +304,19 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
               Email
               <input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required />
             </label>
+            {places.length > 1 ? (
+              <label>
+                Works at
+                <select value={invitePlace} onChange={(event) => setForm({ ...form, place: event.target.value })}>
+                  {places.map((entry) => (
+                    <option key={entry.key} value={entry.key}>
+                      {'\u2003'.repeat(Math.max(0, entry.depth - (places[0]?.depth || 0)))}
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <label>
               Role
               <select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>
@@ -249,8 +338,12 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
             <div className="admin-rows">
               {users.map((user) => {
                 const role = roles.find((entry) => entry._id === user.role);
-                const ownerRow = user.role === 'owner';
-                const canChange = isOwner || !ownerRow;
+                const ownerRow = Boolean(user.companyOwner);
+                const assignments = user.assignments || [];
+                // Someone who also works somewhere this person doesn't manage can't be changed by them.
+                const outside = assignments.some((entry) => !places.some((place) => place.key === entry.place));
+                const canChange = (isOwner || !ownerRow) && !outside;
+                const single = assignments.length <= 1;
                 const extras = user.extraPermissions || [];
                 return (
                   <article key={user._id} className={`admin-row admin-row-static user-row${user.active ? '' : ' is-muted'}`}>
@@ -264,25 +357,29 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
                       <span className="admin-muted">
                         {!user.active ? 'Turned off' : user.invitePending ? "Hasn't set a password yet" : user.lastLoginAt ? `Last login ${shortDate(user.lastLoginAt)}` : 'Active'}
                       </span>
-                      {(user.territoryIds || []).length ? <span className="admin-muted">Works in: {user.territoryIds.map((id) => territories.find((entry) => entry._id === id)?.name).filter(Boolean).join(', ')}</span> : null}
+                      {places.length > 1 || assignments.length > 1 ? (
+                        <span className="admin-muted">{assignments.map((entry) => `${roleName(entry.role)} at ${placeName(entry.place)}`).join('; ')}</span>
+                      ) : null}
                       {extras.length ? <span className="admin-muted">Extra: {extras.map((key) => permissions.find((entry) => entry.key === key)?.label || key).join('; ')}</span> : null}
                       {groups.some((group) => group.memberIds.includes(user._id)) ? (
                         <span className="admin-muted">Groups: {groups.filter((group) => group.memberIds.includes(user._id)).map((group) => group.name).join(', ')}</span>
                       ) : null}
                     </span>
                     <span className="admin-row-side">
-                      <select value={user.role} disabled={!canChange} onChange={(event) => update(user, { role: event.target.value })} aria-label={`Role for ${user.name}`}>
-                        {!role ? <option value={user.role}>No role (deleted)</option> : null}
-                        {(canChange ? choosable : roles).map((entry) => (
-                          <option key={entry._id} value={entry._id}>
-                            {entry.name}
-                          </option>
-                        ))}
-                      </select>
+                      {single ? (
+                        <select value={user.role} disabled={!canChange} onChange={(event) => update(user, { role: event.target.value })} aria-label={`Role for ${user.name}`}>
+                          {!role ? <option value={user.role}>No role (deleted)</option> : null}
+                          {(canChange ? roles.filter((entry) => entry._id !== 'owner' || isOwner || assignments[0]?.place !== 'company') : roles).map((entry) => (
+                            <option key={entry._id} value={entry._id}>
+                              {entry.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : null}
                       {canChange ? (
                         <>
                           <button type="button" className="admin-link-button" onClick={() => setOpenUser(openUser === user._id ? '' : user._id)}>
-                            {openUser === user._id ? 'Done' : 'Photo & permissions'}
+                            {openUser === user._id ? 'Done' : places.length > 1 ? 'Places, photo & permissions' : 'Photo & permissions'}
                           </button>
                           <button type="button" className="admin-link-button" onClick={() => newLink(user)}>
                             {user.invitePending ? 'Resend login link' : 'Send password reset link'}
@@ -298,35 +395,19 @@ function UsersPanel({ request, authHeaders, users: startUsers, groups = [], curr
                     {openUser === user._id ? (
                       <div className="user-row-details">
                         <PhotoEditor name={user.name} photoUrl={user.photoUrl} path={`/users/${user._id}/photo`} request={request} authHeaders={authHeaders} onChange={changed} />
-                        {territories.length && !ownerRow ? (
-                          <fieldset className="permission-area user-territories">
-                            <legend>Works in</legend>
-                            <label className="permission-item">
-                              <input type="radio" checked={!(user.territoryIds || []).length} onChange={() => update(user, { territoryIds: [] })} />
-                              <span>The whole company</span>
-                            </label>
-                            {territories.map((territory) => {
-                              const mine = user.territoryIds || [];
-                              return (
-                                <label key={territory._id} className="permission-item">
-                                  <input type="checkbox" checked={mine.includes(territory._id)} onChange={() => update(user, { territoryIds: mine.includes(territory._id) ? mine.filter((id) => id !== territory._id) : [...mine, territory._id] })} />
-                                  <span>{territory.name}</span>
-                                </label>
-                              );
-                            })}
-                            <span className="admin-muted">Someone in a territory sees and sets prices only for its stores.</span>
-                          </fieldset>
+                        {places.length > 1 || assignments.length > 1 ? (
+                          <AssignmentEditor key={JSON.stringify(assignments)} user={user} places={places} roles={roles} canMakeOwner={isOwner} onSave={(next) => update(user, { assignments: next })} />
                         ) : null}
                         {ownerRow ? (
                           <p className="admin-muted">Owners have every permission.</p>
                         ) : (
                           <>
                             <p className="admin-muted">
-                              Ticked and greyed out: what their role ({role?.name || 'none'}) gives. Tick more to give {user.name.split(' ')[0]} extras just for them.
+                              Ticked and greyed out: what their role{single ? ` (${role?.name || 'none'})` : 's'} give{single ? 's' : ''}. Tick more to give {user.name.split(' ')[0]} extras just for them.
                             </p>
                             <PermissionList
                               permissions={permissions}
-                              inherited={role?.permissions || []}
+                              inherited={[...new Set(assignments.flatMap((entry) => (roles.find((item) => item._id === entry.role)?.permissions || []).filter((key) => entry.place === 'company' || !permissions.find((item) => item.key === key)?.companyOnly)))]}
                               chosen={extras}
                               onToggle={(key) => update(user, { extraPermissions: extras.includes(key) ? extras.filter((entry) => entry !== key) : [...extras, key] })}
                             />

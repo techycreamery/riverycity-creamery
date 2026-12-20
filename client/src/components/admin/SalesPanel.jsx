@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { currency, readAdminSession } from './adminApi';
+import { currency, readAdminPlace, readAdminSession } from './adminApi';
 
 // Reports → Sales: what sold, when, and how it compares with the period before.
 // Every order that wasn't cancelled counts, on the day it was placed; sales are
@@ -168,16 +168,16 @@ function SalesPanel({ request }) {
   const [error, setError] = useState('');
   const [productSort, setProductSort] = useState('sales');
 
-  useEffect(() => {
-    request('/stores').then((payload) => setStores(payload.stores || [])).catch(() => setStores([]));
-  }, [request]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const query = new URLSearchParams({ from: range[0], to: range[1], ...(storeId ? { storeId } : {}) });
-      setData(await request(`/reports/sales?${query}`));
+      const payload = await request(`/reports/sales?${query}`);
+      setData(payload);
+      // The stores in the place being looked at (the switcher at the top).
+      setStores((payload.storeOptions || []).map((entry) => ({ _id: entry.id, name: entry.name })));
     } catch (loadError) {
       setError(loadError.message);
     } finally {
@@ -196,7 +196,8 @@ function SalesPanel({ request }) {
   const download = async () => {
     const session = readAdminSession();
     const query = new URLSearchParams({ from: range[0], to: range[1], ...(storeId ? { storeId } : {}) });
-    const response = await fetch(`/api/admin/reports/sales.csv?${query}`, { headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {} });
+    const place = readAdminPlace();
+    const response = await fetch(`/api/admin/reports/sales.csv?${query}`, { headers: { ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}), ...(place ? { 'X-Place': place } : {}) } });
     if (!response.ok) {
       setError('Could not make the spreadsheet.');
       return;
@@ -284,6 +285,12 @@ function SalesPanel({ request }) {
               <BarList rows={data.fulfillment} value={(row) => row.sales} format={currency} extra={(row) => `${row.orders} orders`} />
               <h3>Where they ordered</h3>
               <BarList rows={data.channels} value={(row) => row.sales} format={currency} extra={(row) => `${row.orders} orders`} />
+              {!storeId && (data.rollup || []).length > 1 && data.rollup.some((row) => row.kind === 'group') ? (
+                <>
+                  <h3>Roll-up</h3>
+                  <BarList rows={data.rollup} value={(row) => row.sales} format={currency} extra={(row) => `${row.kind === 'group' ? `${row.level || 'Group'} · ` : ''}${row.orders} orders`} />
+                </>
+              ) : null}
               {data.stores.length > 1 ? (
                 <>
                   <h3>Stores</h3>

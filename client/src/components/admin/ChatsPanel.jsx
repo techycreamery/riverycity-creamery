@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { shortDate } from './adminApi';
 
 // Conversations from the "Find an order" help widget on the website.
-function ChatsPanel({ request, onCompose, onOpenOrder, onRefreshOverview }) {
+// stores: the stores this person can see ({ key, id, name }); with more than one,
+// each chat says which store it's for and can be handed to another.
+function ChatsPanel({ request, onCompose, onOpenOrder, onRefreshOverview, stores = [] }) {
   const [chats, setChats] = useState([]);
   const [showResolved, setShowResolved] = useState(false);
   const [selectedId, setSelectedId] = useState('');
@@ -21,13 +23,17 @@ function ChatsPanel({ request, onCompose, onOpenOrder, onRefreshOverview }) {
     load();
   }, [load]);
 
+  const storeName = (id) => stores.find((store) => store.id === id)?.name || '';
   const visible = chats.filter((chat) => showResolved || chat.status !== 'Resolved');
   const selected = chats.find((chat) => chat._id === selectedId);
 
   const update = async (changes) => {
     try {
       const { chat } = await request(`/chats/${selected._id}`, { method: 'PATCH', body: changes });
-      setChats((current) => current.map((entry) => (entry._id === chat._id ? chat : entry)));
+      if (changes.storeId) {
+        // Moved: it may now belong to a store outside the one being looked at.
+        await load();
+      } else setChats((current) => current.map((entry) => (entry._id === chat._id ? { ...entry, ...chat } : entry)));
       onRefreshOverview && onRefreshOverview();
     } catch (updateError) {
       setError(updateError.message);
@@ -53,6 +59,7 @@ function ChatsPanel({ request, onCompose, onOpenOrder, onRefreshOverview }) {
               <span className="admin-row-main">
                 <strong>{chat.email || chat.phone || (chat.reference ? `Order #${chat.reference}` : 'Visitor')}</strong>
                 <span>{chat.lastCustomerMessage || 'No message'}</span>
+                {stores.length > 1 && storeName(chat.storeId) ? <span className="admin-store-tag">{storeName(chat.storeId)}</span> : null}
               </span>
               <span className="admin-row-side">
                 <span className={`admin-pill admin-pill-${chat.status === 'Resolved' ? 'completed' : 'pending'}`}>{chat.status || 'Open'}</span>
@@ -73,6 +80,16 @@ function ChatsPanel({ request, onCompose, onOpenOrder, onRefreshOverview }) {
                   {selected.reference ? ` · Order #${selected.reference}` : ''}
                 </p>
               </div>
+              {stores.length > 1 ? (
+                <label className="admin-assignment-row">
+                  <span className="admin-muted">Store</span>
+                  <select value={selected.storeId || ''} onChange={(event) => update({ storeId: event.target.value })} aria-label="Store this chat is for">
+                    {stores.map((store) => (
+                      <option key={store.id} value={store.id}>{store.name}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
             </div>
             <div className="admin-transcript">
               {(selected.messages || []).map((message, index) => (

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import textLogo from '../assets/steel-barrel-lockup.svg';
 import AdminSmsPanel from './AdminSmsPanel';
 import AdminDiscountsPanel from './AdminDiscountsPanel';
-import { currency, logoutAdmin, useAdminApi } from './admin/adminApi';
+import { currency, logoutAdmin, readAdminPlace, saveAdminPlace, useAdminApi } from './admin/adminApi';
 import { confirmLeave } from './admin/UnsavedChanges';
 import ComposeDialog from './admin/ComposeDialog';
 import OrdersPanel, { ORDER_FILTERS } from './admin/OrdersPanel';
@@ -85,6 +85,9 @@ function AdminDashboardPage() {
   const role = session?.admin?.role || 'owner';
   // Who's signed in, with their permissions and photo (from /me).
   const [profile, setProfile] = useState(null);
+  // The place being looked at and the places this person can switch to (from /me).
+  const [place, setPlace] = useState(null);
+  const [placeList, setPlaceList] = useState([]);
   const permissions = profile?.permissions || [];
   const has = (key) => permissions.includes(key);
   const [activeTab, setActiveTab] = useState(readTab);
@@ -106,7 +109,9 @@ function AdminDashboardPage() {
   const [focusThread, setFocusThread] = useState('');
   const [focusEmail, setFocusEmail] = useState('');
 
-  const tabs = profile ? TABS.filter((tab) => !tab.needs || has(tab.needs)) : [];
+  // Website-wide screens only make sense for the whole company.
+  const COMPANY_TABS = ['Traffic', 'A/B tests'];
+  const tabs = profile ? TABS.filter((tab) => (!tab.needs || has(tab.needs)) && (!place || place.all || !COMPANY_TABS.includes(tab.id))) : [];
   const badge = { Orders: overview?.openOrders, Chats: overview?.openChats, Tasks: overview?.myOpenTasks || overview?.openTasks, 'Team Chat': chatUnread };
 
   const loadOverview = useCallback(async () => {
@@ -149,7 +154,13 @@ function AdminDashboardPage() {
       return;
     }
     request('/me')
-      .then((payload) => setProfile(payload.admin))
+      .then((payload) => {
+        setProfile(payload.admin);
+        setPlace(payload.place || null);
+        setPlaceList(payload.places || []);
+        // The server answers for the place asked for only if this person may see it.
+        if (payload.place?.key && payload.place.key !== readAdminPlace()) saveAdminPlace(payload.place.key);
+      })
       .catch(() => setProfile({ permissions: [] }));
     loadOverview();
     loadUsers();
@@ -160,6 +171,14 @@ function AdminDashboardPage() {
     }, 30000);
     return () => clearInterval(timer);
   }, [session, loadOverview, loadUsers, loadChatUnread]);
+
+  // Switching place reloads the back office, so every screen starts fresh there.
+  const switchPlace = async (key) => {
+    if (!key || key === place?.key) return;
+    if (!(await confirmLeave())) return;
+    saveAdminPlace(key);
+    window.location.reload();
+  };
 
   const openTab = async (id) => {
     if (id !== activeTab && !(await confirmLeave())) return;
@@ -208,6 +227,21 @@ function AdminDashboardPage() {
       <div className="section admin-section">
         <div className="admin-topbar">
           <img className="brand-wordmark brand-lockup" src={textLogo} alt="Steel Barrel Creamery" />
+          {placeList.length > 1 ? (
+            <label className="admin-place-switcher">
+              <span className="admin-place-label">Looking at</span>
+              <select value={place?.key || ''} onChange={(event) => switchPlace(event.target.value)} aria-label="Store or group to look at">
+                {placeList.map((entry) => (
+                  <option key={entry.key} value={entry.key} disabled={entry.kind === 'store' && entry.active === false && entry.key !== place?.key}>
+                    {'\u2003'.repeat(Math.max(0, entry.depth - (placeList[0]?.depth || 0)))}
+                    {entry.name}
+                    {entry.kind === 'group' ? ` (${entry.level}, ${entry.storeCount} store${entry.storeCount === 1 ? '' : 's'})` : ''}
+                    {entry.kind === 'company' ? ` (${entry.storeCount} stores)` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <div className="admin-topbar-actions">
             <NotificationBell request={request} onOpen={follow} team={team} />
             <span>
@@ -292,7 +326,7 @@ function AdminDashboardPage() {
               </div>
             ) : null}
           {shownTab === 'Orders' ? <OrdersPanel {...shared} onAddTask={addTask} focusOrderId={focusOrderId} filter={orderFilter} onFilterChange={setOrderFilter} onCounts={setOrderCounts} team={team} groups={groups} me={me} canRefund={has('orders.refund')} /> : null}
-          {shownTab === 'Chats' ? <ChatsPanel {...shared} onOpenOrder={openOrder} /> : null}
+          {shownTab === 'Chats' ? <ChatsPanel {...shared} onOpenOrder={openOrder} stores={placeList.filter((entry) => entry.kind === 'store')} /> : null}
           {shownTab === 'Tasks' ? <TasksPanel {...shared} team={team} groups={groups} me={me} canEditRules={has('tasks.rules')} prefill={taskPrefill} focusTaskId={focusTaskId} onOpenOrder={openOrder} /> : null}
           {shownTab === 'Team Chat' ? <TeamChatPanel request={request} team={team} groups={groups} me={me} focusThread={focusThread} onOpenOrder={openOrder} onOpenCustomer={openCustomer} onUnread={setChatUnread} /> : null}
           {shownTab === 'Messages' ? <MessagesPanel request={request} onOpenOrder={openOrder} refreshKey={messagesKey} /> : null}
@@ -319,7 +353,7 @@ function AdminDashboardPage() {
           {shownTab === 'Production' ? <ProductionPanel request={request} onOpenOrder={openOrder} canEdit={has('production.link')} /> : null}
           {shownTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
           {shownTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
-          {shownTab === 'Users' ? <UsersPanel request={request} authHeaders={authHeaders} users={users} groups={groups} currentUser={{ ...session.admin, role: profile?.role || role }} onChanged={loadUsers} onCompose={setDraft} /> : null}
+          {shownTab === 'Users' ? <UsersPanel request={request} authHeaders={authHeaders} users={users} groups={groups} currentUser={{ ...session.admin, role: profile?.role || role }} onChanged={loadUsers} onCompose={setDraft} rolesEditable={!place || place.all} /> : null}
           {shownTab === 'Stores' ? <StoresPanel request={request} canEdit={has('website.manage')} /> : null}
           {shownTab === 'Groups' ? <GroupsPanel request={request} team={team} groups={groups} onChanged={loadUsers} /> : null}
           </div>

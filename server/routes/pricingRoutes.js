@@ -19,14 +19,9 @@ const fail = (message, status = 400) => Object.assign(new Error(message), { stat
 // After a price is approved, the website and checkout pick it up.
 const pricesChanged = () => require('../lib/flavorPrices').reload();
 
-// The signed-in person's user record (territories they work in). The server
-// login owner has none: the whole company.
-async function whoFor(req) {
-  const user = await staffUsers.users.get(req.admin.id);
-  return { role: req.admin.role, territoryIds: user?.territoryIds || [] };
-}
+// Prices can be set for the stores in the place being looked at (the switcher).
 async function storesAllowed(req) {
-  return pricing.storesFor(await whoFor(req));
+  return req.scope.storeIds;
 }
 async function checkPlace(req, place) {
   const allowed = await storesAllowed(req);

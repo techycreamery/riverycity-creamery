@@ -47,7 +47,16 @@ const PERMISSION_LIST = [
   ['site.setup', 'Settings', 'Site setup', 'owner']
 ];
 
-const PERMISSIONS = PERMISSION_LIST.map(([key, area, label, defaultFor]) => ({ key, area, label, defaultFor }));
+// Abilities that change things for every store (the website, recipes, company
+// pricing, settings). A role gives them only when it is held for the whole
+// company, never at a group or store (see lib/access.js).
+const COMPANY_ONLY = new Set([
+  'tasks.rules', 'team.groups', 'notifications.team', 'production.link', 'catalog.edit', 'suppliers.edit', 'suppliers.passwords',
+  'pricing.formulas', 'territories.manage', 'experiments.manage', 'customers.manage', 'marketing.manage', 'website.manage',
+  'connections.manage', 'site.setup'
+]);
+
+const PERMISSIONS = PERMISSION_LIST.map(([key, area, label, defaultFor]) => ({ key, area, label, defaultFor, companyOnly: COMPANY_ONLY.has(key) }));
 const KEYS = new Set(PERMISSIONS.map((permission) => permission.key));
 const ALL = PERMISSIONS.map((permission) => permission.key);
 const defaultsFor = (level) => PERMISSIONS.filter((permission) => level === 'manager' ? permission.defaultFor !== 'owner' : permission.defaultFor === 'staff').map((permission) => permission.key);
@@ -121,15 +130,27 @@ async function remove(id) {
   await roles.remove(id);
 }
 
-// A person's permissions: their role's plus any extras. Owners have them all.
-// A role that was deleted gives nothing (their extras still apply).
+// What one role gives: the Owner role has everything; a role that was deleted gives nothing.
+function forRole(roleId, roleList) {
+  if (roleId === OWNER) return [...ALL];
+  return roleList.find((entry) => entry._id === roleId)?.permissions || [];
+}
+
+// Everything a person can do somewhere (any of their places), plus extras.
+// For what they can do at one place, see lib/access.js permissionsAt.
 function forUser(user, roleList) {
   if (!user) return [];
-  if (user.role === OWNER) return [...ALL];
-  const role = roleList.find((entry) => entry._id === user.role);
-  return [...new Set([...(role?.permissions || []), ...cleanPermissions(user.extraPermissions)])];
+  const { assignmentsOf } = require('./access');
+  const list = assignmentsOf(user);
+  const company = list.some((assignment) => assignment.place === 'company');
+  const granted = new Set();
+  for (const assignment of list) {
+    for (const key of forRole(assignment.role, roleList)) if (assignment.place === 'company' || !COMPANY_ONLY.has(key)) granted.add(key);
+  }
+  for (const key of cleanPermissions(user.extraPermissions)) if (company || !COMPANY_ONLY.has(key)) granted.add(key);
+  return [...granted];
 }
 
 const roleName = (user, roleList) => roleList.find((entry) => entry._id === user?.role)?.name || 'No role';
 
-module.exports = { PERMISSIONS, KEYS, ALL, OWNER, BUILT_IN, list, create, update, remove, forUser, roleName, cleanPermissions };
+module.exports = { PERMISSIONS, KEYS, ALL, OWNER, BUILT_IN, COMPANY_ONLY, list, create, update, remove, forRole, forUser, roleName, cleanPermissions };

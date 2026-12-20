@@ -490,7 +490,15 @@ function FormulasView({ data, request, reload }) {
 }
 
 function TerritoryForm({ territory, data, request, onSaved, onCancel }) {
-  const [form, setForm] = useState({ name: territory.name || '', adjustmentPct: territory.adjustmentPct ?? 0, bandPct: territory.bandPct ?? '', storeIds: territory.storeIds || [] });
+  const [form, setForm] = useState({ name: territory.name || '', level: territory.level || 'Territory', parentId: territory.parentId || '', adjustmentPct: territory.adjustmentPct ?? 0, bandPct: territory.bandPct ?? '', storeIds: territory.storeIds || [] });
+  // Groups it can sit inside: any other group except ones inside this one.
+  const insideOf = (id, target) => {
+    for (let at = data.territories.find((entry) => entry._id === id), guard = 0; at && guard < 20; at = data.territories.find((entry) => entry._id === at.parentId), guard += 1) {
+      if (at._id === target) return true;
+    }
+    return false;
+  };
+  const parents = data.territories.filter((entry) => !territory._id || (entry._id !== territory._id && !insideOf(entry._id, territory._id)));
   const [error, setError] = useState('');
   const full = data.can.territories;
   const elsewhere = (storeId) => data.territories.find((entry) => entry._id !== territory._id && (entry.storeIds || []).includes(storeId));
@@ -510,6 +518,25 @@ function TerritoryForm({ territory, data, request, onSaved, onCancel }) {
         <label>
           Name
           <input value={form.name} disabled={!full} maxLength={60} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Western Montana" />
+        </label>
+        <label>
+          Kind of group
+          <input value={form.level} disabled={!full} maxLength={30} list="place-levels" onChange={(event) => setForm({ ...form, level: event.target.value })} placeholder="Territory" />
+          <datalist id="place-levels">
+            <option value="Territory" />
+            <option value="Region" />
+            <option value="District" />
+            <option value="Franchise" />
+          </datalist>
+        </label>
+        <label>
+          Inside
+          <select value={form.parentId} disabled={!full} onChange={(event) => setForm({ ...form, parentId: event.target.value })}>
+            <option value="">All of Steel Barrel</option>
+            {parents.map((entry) => (
+              <option key={entry._id} value={entry._id}>{entry.name}{entry.level ? ` (${entry.level})` : ''}</option>
+            ))}
+          </select>
         </label>
         <label>
           Cost-of-living adjustment (%)
@@ -574,14 +601,14 @@ function TerritoriesView({ data, request, reload }) {
     <div className="pricing-territories">
       <div className="admin-card">
         <div className="pricing-toolbar">
-          <h2>Territories</h2>
+          <h2>Territories &amp; groups</h2>
           {data.can.territories && !editing ? (
             <button type="button" className="button button-primary" onClick={() => setEditing({})}>
               Add Territory
             </button>
           ) : null}
         </div>
-        <p className="admin-muted">A territory groups stores, usually run by one owner. Its adjustment goes on every price in its stores; its band is how far its owners can move a price on their own.</p>
+        <p className="admin-muted">A territory groups stores, usually run by one owner. Its adjustment goes on every price in its stores; its band is how far its owners can move a price on their own. Groups can sit inside other groups (a region of territories); sales roll up through them, and people given a role at a group work at every store inside it.</p>
         {message ? <p className="admin-note">{message}</p> : null}
         {error ? <p className="account-error">{error}</p> : null}
         {data.can.territories ? (
@@ -603,7 +630,11 @@ function TerritoriesView({ data, request, reload }) {
             ) : (
               <article key={territory._id} className="admin-row admin-row-static">
                 <span className="admin-row-main">
-                  <strong>{territory.name}</strong>
+                  <strong>
+                    {territory.name}
+                    {territory.level && territory.level !== 'Territory' ? <span className="admin-muted"> · {territory.level}</span> : null}
+                  </strong>
+                  {territory.parentId ? <span className="admin-muted">Inside {data.territories.find((entry) => entry._id === territory.parentId)?.name || 'another group'}</span> : null}
                   <span>
                     Adjustment {pctText(territory.adjustmentPct)} · band ±{territory.bandPct ?? data.company.bandPct}%{territory.bandPct == null ? ' (company)' : ''}
                   </span>

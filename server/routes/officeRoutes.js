@@ -8,7 +8,9 @@ const staffUsers = require('../lib/staffUsers');
 const communications = require('../lib/communications');
 const communicationStore = require('../lib/communicationStore');
 const { withFooter, unsubscribeUrl } = require('../lib/emailFooter');
-const { can, allows, actorName, rolesChanged } = require('../lib/adminAuth');
+const { can, allows, inScope, companyView, actorName, rolesChanged } = require('../lib/adminAuth');
+const places = require('../lib/places');
+const access = require('../lib/access');
 const permissions = require('../lib/permissions');
 const staffPhotos = require('../lib/staffPhotos');
 const payments = require('../lib/orderPayments');
@@ -87,10 +89,37 @@ function withLabels(order) {
   };
 }
 
+// ---- Places (stores and groups) ----
+// The order in the URL must belong to a store in the place being looked at.
+async function orderHere(req, res, next) {
+  try {
+    const order = await orders.get(req.params.id);
+    if (order && !inScope(req, order)) return res.status(404).json({ error: "That order isn't in the store you're looking at. Switch stores at the top." });
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function storeNamesById() {
+  return Object.fromEntries((await stores.list()).map((entry) => [entry._id, entry.name]));
+}
+
+// The store a new record made here belongs to: the one being looked at, or the first store.
+const hereStoreId = (req) => (req.scope.storeIds.length === 1 ? req.scope.storeIds[0] : req.scope.defaultStoreId);
+
 // ---- Who am I ----
 router.get('/me', can(), handle(async (req, res) => {
   const photoUrl = staffPhotos.urlFor(await staffPhotos.photoIdFor(req.admin.id));
-  res.json({ admin: { ...req.admin, photoUrl }, roles: staffUsers.ROLES });
+  // The places this person can switch between (for the switcher at the top).
+  const { nodes } = await places.load();
+  const visible = access.visibleKeys(req.staffUser, nodes);
+  res.json({
+    admin: { ...req.admin, photoUrl },
+    roles: staffUsers.ROLES,
+    place: { key: req.scope.place, name: req.scope.name, all: req.scope.all, storeCount: req.scope.storeIds.length },
+    places: places.flatten(nodes, visible)
+  });
 }));
 
 // ---- My profile photo ----
@@ -106,7 +135,10 @@ router.delete('/me/photo', can(), handle(async (req, res) => {
 // ---- Overview ----
 router.get('/overview', can(), handle(async (req, res) => {
   await syncFromOrders();
-  const [allOrders, allTasks, allChats, list] = await Promise.all([orders.list(), tasks.list(), chats.list(), mailingList.list()]);
+  const [everyOrder, everyTask, everyChat, list] = await Promise.all([orders.list(), tasks.list(), chats.list(), mailingList.list()]);
+  const allOrders = everyOrder.filter((order) => inScope(req, order));
+  const allChats = everyChat.filter((chat) => inScope(req, chat));
+  const allTasks = await tasksHere(req, everyTask);
   const open = allOrders.filter((order) => orders.OPEN_STATUSES.includes(order.status || 'Pending'));
   const due = allOrders.map(withLabels).filter((order) => order.status !== 'Cancelled').reduce((sum, order) => sum + order.amountDue, 0);
   const myGroupIds = (await automation.groupsFor(req.admin.id)).map((group) => group._id);
@@ -125,8 +157,9 @@ router.get('/overview', can(), handle(async (req, res) => {
 
 // ---- Orders and workflow ----
 router.get('/orders', can('orders.view'), handle(async (req, res) => {
-  const list = await orders.list();
-  res.json({ orders: list.map(withLabels), statuses: orders.STATUSES.map((value) => ({ value, label: orders.STATUS_LABELS[value] })) });
+  const list = (await orders.list()).filter((order) => inScope(req, order));
+  const storeNames = await storeNamesById();
+  res.json({ orders: list.map((order) => ({ ...withLabels(order), storeId: places.storeOfRecord(order, req.scope.defaultStoreId), storeLabel: storeNames[places.storeOfRecord(order, req.scope.defaultStoreId)] || order.storeName || '' })), multiStore: req.scope.storeIds.length > 1, statuses: orders.STATUSES.map((value) => ({ value, label: orders.STATUS_LABELS[value] })) });
 }));
 
 const { cleanTags } = require('../lib/tags');
@@ -145,7 +178,7 @@ async function customerKeyForOrder(order) {
 }
 
 // Refund a paid order: back to the card (Stripe), paid back by hand, or as store credit.
-router.post('/orders/:id/refund', can('orders.refund'), handle(async (req, res) => {
+router.post('/orders/:id/refund', can('orders.refund'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const body = req.body || {};
@@ -160,7 +193,7 @@ router.post('/orders/:id/refund', can('orders.refund'), handle(async (req, res) 
 }));
 
 // The customer's store credit balance, shown on the order.
-router.get('/orders/:id/store-credit', can('orders.view'), handle(async (req, res) => {
+router.get('/orders/:id/store-credit', can('orders.view'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const key = await customerKeyForOrder(order);
@@ -168,7 +201,7 @@ router.get('/orders/:id/store-credit', can('orders.view'), handle(async (req, re
 }));
 
 // Pay all or part of an order with the customer's store credit.
-router.post('/orders/:id/store-credit', can('orders.manage'), handle(async (req, res) => {
+router.post('/orders/:id/store-credit', can('orders.manage'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const due = payments.amountDueCents(order);
@@ -193,7 +226,7 @@ router.post('/orders/:id/store-credit', can('orders.manage'), handle(async (req,
   res.json({ order: withLabels(updated) });
 }));
 
-router.patch('/orders/:id', can('orders.manage'), handle(async (req, res) => {
+router.patch('/orders/:id', can('orders.manage'), orderHere, handle(async (req, res) => {
   const { status, adminNotes, tags } = req.body || {};
   let order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
@@ -214,7 +247,7 @@ router.patch('/orders/:id', can('orders.manage'), handle(async (req, res) => {
 // the customer asked, are required; both go in the order's history.
 const orderEdits = require('../lib/orderEdits');
 
-router.post('/orders/:id/edit/quote', can('orders.manage'), handle(async (req, res) => {
+router.post('/orders/:id/edit/quote', can('orders.manage'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   try {
@@ -225,7 +258,7 @@ router.post('/orders/:id/edit/quote', can('orders.manage'), handle(async (req, r
   }
 }));
 
-router.post('/orders/:id/edit', can('orders.manage'), handle(async (req, res) => {
+router.post('/orders/:id/edit', can('orders.manage'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const body = req.body || {};
@@ -374,9 +407,12 @@ router.post('/orders', can('orders.manage'), handle(async (req, res) => {
   // Staff can book any time the store is open (past times too); "outside store hours" is an explicit choice.
   let pickupStore = null;
   if (fulfillmentMethod === 'pickup') {
-    pickupStore = await stores.forPickup(body.storeId);
+    pickupStore = await stores.forPickup(body.storeId || (req.scope.storeIds.length === 1 ? req.scope.storeIds[0] : ''));
+    if (!req.scope.storeIds.includes(pickupStore._id)) throw userError(`${pickupStore.name} isn't one of the stores you're looking at.`, 403);
     if (pickupTime && body.outsideHours !== true) stores.checkPickupTime(pickupStore, pickupTime, { staff: true });
   }
+  // Delivery orders belong to the store being looked at (delivery zones come later).
+  const orderStore = pickupStore || (await stores.get(hereStoreId(req)));
   if (fulfillmentMethod === 'delivery') {
     if (!customer.address) throw userError('Delivery orders need an address.');
     if (!deliveryWindow) throw userError('Pick a delivery window.');
@@ -395,8 +431,8 @@ router.post('/orders', can('orders.manage'), handle(async (req, res) => {
     customer,
     fulfillmentMethod,
     pickupTime: fulfillmentMethod === 'pickup' ? pickupTime : undefined,
-    storeId: pickupStore ? pickupStore._id : undefined,
-    storeName: pickupStore ? pickupStore.name : undefined,
+    storeId: orderStore?._id,
+    storeName: orderStore?.name,
     deliveryWindow: fulfillmentMethod === 'delivery' ? deliveryWindow : undefined,
     deliveryZip: priced.deliveryZip || undefined,
     notes: clean(body.notes, 500),
@@ -428,7 +464,7 @@ router.post('/orders', can('orders.manage'), handle(async (req, res) => {
   res.status(201).json({ order: withLabels(order) });
 }));
 
-router.post('/orders/:id/payment-link', can('orders.manage'), handle(async (req, res) => {
+router.post('/orders/:id/payment-link', can('orders.manage'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   if (order.paymentStatus === 'paid') throw userError('This order is already paid.');
@@ -445,14 +481,14 @@ router.post('/orders/:id/payment-link', can('orders.manage'), handle(async (req,
   });
 }));
 
-router.post('/orders/:id/check-payment', can('orders.manage'), handle(async (req, res) => {
+router.post('/orders/:id/check-payment', can('orders.manage'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const result = await payments.checkPayment(order);
   res.json({ order: withLabels(result.order), paid: result.paid, note: result.note });
 }));
 
-router.post('/orders/:id/mark-paid', can('orders.manage'), handle(async (req, res) => {
+router.post('/orders/:id/mark-paid', can('orders.manage'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const method = String(req.body?.method || 'In person').slice(0, 60);
@@ -460,7 +496,7 @@ router.post('/orders/:id/mark-paid', can('orders.manage'), handle(async (req, re
   res.json({ order: withLabels(updated) });
 }));
 
-router.post('/orders/:id/schedule-link', can('orders.manage'), handle(async (req, res) => {
+router.post('/orders/:id/schedule-link', can('orders.manage'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const updated = await payments.ensureScheduleLink(order, actorName(req));
@@ -708,7 +744,7 @@ function confirmationDraft(order, channel) {
 
 const customerTo = (order) => ({ name: order.customer?.fullName || [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' '), email: order.customer?.email || '', phone: order.customer?.phone || '' });
 
-router.get('/orders/:id/messages', can('orders.view'), handle(async (req, res) => {
+router.get('/orders/:id/messages', can('orders.view'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   res.json({ messages: await messageHistory({ orderId: String(order._id) }), sendingOn: communications.enabled() });
@@ -716,7 +752,7 @@ router.get('/orders/:id/messages', can('orders.view'), handle(async (req, res) =
 
 // Resend the order confirmation. With email/text sending on, it goes out now;
 // otherwise you get it written out to send from your own Mail or Messages app.
-router.post('/orders/:id/confirmation', can('orders.manage'), handle(async (req, res) => {
+router.post('/orders/:id/confirmation', can('orders.manage'), orderHere, handle(async (req, res) => {
   const order = await orders.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
   const channel = req.body?.channel === 'Text' ? 'Text' : 'Email';
@@ -1040,7 +1076,7 @@ router.delete('/mailing-list/:id', can('customers.manage'), handle(async (req, r
 
 // ---- Online chats (order-support widget) ----
 router.get('/chats', can('chats.use'), handle(async (req, res) => {
-  const list = await chats.list();
+  const list = (await chats.list()).filter((chat) => inScope(req, chat)).map((chat) => ({ ...chat, storeId: places.storeOfRecord(chat, req.scope.defaultStoreId) }));
   list.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   res.json({ chats: list });
 }));
@@ -1052,6 +1088,15 @@ router.patch('/chats/:id', can('chats.use'), handle(async (req, res) => {
     patch.status = req.body.status;
   }
   if (req.body.adminNotes !== undefined) patch.adminNotes = String(req.body.adminNotes).slice(0, 2000);
+  const current = await chats.get(req.params.id);
+  if (!current || !inScope(req, current)) throw userError('Chat not found.', 404);
+  // Hand the chat to another store (one this person can see).
+  if (req.body.storeId !== undefined) {
+    const { nodes } = await places.load();
+    const target = String(req.body.storeId);
+    if (!nodes.has(places.storeKey(target)) || !access.visibleKeys(req.staffUser, nodes).has(places.storeKey(target))) throw userError("You can't move chats to that store.", 403);
+    patch.storeId = target;
+  }
   const chat = await chats.update(req.params.id, patch);
   if (!chat) throw userError('Chat not found.', 404);
   res.json({ chat });
@@ -1061,8 +1106,32 @@ router.patch('/chats/:id', can('chats.use'), handle(async (req, res) => {
 const withTaskStatus = (task) => ({ ...task, status: automation.normalizeTaskStatus(task.status) });
 const TASK_ORDER = { Open: 0, 'In Progress': 1, Complete: 2 };
 
+// Tasks belong to a place (`place`: a store, a group or the company). Older tasks,
+// and tasks about an order, belong to the order's store or the first store.
+// You see tasks for the place you're looking at and everything inside it, and
+// any task given to you.
+async function taskPlace(task) {
+  if (task.place) return task.place;
+  if (task.storeId) return places.storeKey(task.storeId);
+  if (task.orderId) {
+    const order = await orders.get(task.orderId);
+    if (order) return places.storeKey(places.storeOfRecord(order, await places.defaultStoreId()));
+  }
+  return places.storeKey(await places.defaultStoreId());
+}
+async function tasksHere(req, list) {
+  const { nodes } = await places.load();
+  const mine = new Set([req.admin.id]);
+  const out = [];
+  for (const task of list) {
+    const place = await taskPlace(task);
+    if (mine.has(task.assigneeId) || places.coversIn(nodes, req.scope.place, place) || (!nodes.has(place) && req.scope.all)) out.push({ ...task, place, placeName: nodes.get(place)?.name || '' });
+  }
+  return out;
+}
+
 router.get('/tasks', can('tasks.use'), handle(async (req, res) => {
-  const list = (await tasks.list()).map(withTaskStatus);
+  const list = (await tasksHere(req, await tasks.list())).map(withTaskStatus);
   list.sort((a, b) => TASK_ORDER[a.status] - TASK_ORDER[b.status] || String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')) || byNewest(a, b));
   res.json({ tasks: list, statuses: automation.TASK_STATUSES });
 }));
@@ -1119,14 +1188,28 @@ async function tellAssignee(req, task, previous = {}) {
 router.post('/tasks', can('tasks.use'), handle(async (req, res) => {
   const fields = await taskFields(req.body || {});
   if (!fields.title) throw userError('Give the task a title.');
-  const task = await tasks.insert({ status: 'Open', ...fields, createdBy: actorName(req), createdById: req.admin.id });
+  // A task about an order belongs to its store; otherwise to the place being looked at.
+  let place = req.scope.place;
+  if (fields.orderId) {
+    const order = await orders.get(fields.orderId);
+    if (order) {
+      if (!inScope(req, order)) throw userError("That order isn't in the store you're looking at.", 403);
+      place = places.storeKey(places.storeOfRecord(order, req.scope.defaultStoreId));
+    }
+  }
+  const task = await tasks.insert({ status: 'Open', ...fields, place, createdBy: actorName(req), createdById: req.admin.id });
   await tellAssignee(req, task);
   res.status(201).json({ task: withTaskStatus(task) });
 }));
 
+async function taskHere(req, id) {
+  const current = await tasks.get(id);
+  if (!current || !(await tasksHere(req, [current])).length) throw userError('Task not found.', 404);
+  return current;
+}
+
 router.patch('/tasks/:id', can('tasks.use'), handle(async (req, res) => {
-  const current = await tasks.get(req.params.id);
-  if (!current) throw userError('Task not found.', 404);
+  const current = await taskHere(req, req.params.id);
   const fields = await taskFields(req.body || {});
   if (fields.status === 'Complete' && automation.normalizeTaskStatus(current.status) !== 'Complete') {
     fields.completedBy = actorName(req);
@@ -1150,6 +1233,7 @@ router.patch('/tasks/:id', can('tasks.use'), handle(async (req, res) => {
 }));
 
 router.delete('/tasks/:id', can('tasks.use'), handle(async (req, res) => {
+  await taskHere(req, req.params.id);
   await tasks.remove(req.params.id);
   res.json({ ok: true });
 }));
@@ -1500,8 +1584,7 @@ const flavorPrices = require('../lib/flavorPrices');
 async function approveTyped(req, productId) {
   if (!allows(req, 'pricing.approve')) return;
   const pricingEngine = require('../lib/pricingEngine');
-  const user = await staffUsers.users.get(req.admin.id);
-  await pricingEngine.approve({ productId, actor: actorName(req), reason: 'Saved on the product', allowedStores: await pricingEngine.storesFor({ role: req.admin.role, territoryIds: user?.territoryIds || [] }) });
+  await pricingEngine.approve({ productId, actor: actorName(req), reason: 'Saved on the product', allowedStores: req.scope.storeIds });
 }
 
 router.post('/catalog', can('catalog.edit'), handle(async (req, res) => {
@@ -1664,26 +1747,32 @@ router.post(
 // ---- Users (owner only; everyone can see the list to assign tasks) ----
 router.get('/users', can(), handle(async (req, res) => {
   const roles = await permissions.list();
-  const users = (await staffUsers.list()).map((user) => ({ ...user, roleName: permissions.roleName(user, roles), permissions: permissions.forUser(user, roles) }));
-  const territories = (await require('../lib/pricingEngine').listTerritories()).map(({ _id, name }) => ({ _id, name }));
-  res.json({ users, roles, permissions: permissions.PERMISSIONS, territories });
+  const { nodes } = await places.load();
+  const users = (await staffUsers.list())
+    // People who work at the place being looked at or inside it (not the company's
+    // own staff above it), and yourself.
+    .filter((user) => req.scope.all || user._id === req.admin.id || access.liveAssignments(user, nodes).some((entry) => places.coversIn(nodes, req.scope.place, entry.place)))
+    .map((user) => ({ ...user, assignments: access.assignmentsOf(user), roleName: permissions.roleName(user, roles), permissions: permissions.forUser(user, roles), companyOwner: access.isCompanyOwner(user) }));
+  // Places this person can give access to.
+  const placeList = places.flatten(nodes, access.visibleKeys(req.staffUser, nodes));
+  res.json({ users, roles, permissions: permissions.PERMISSIONS, places: placeList, canMakeOwner: access.isCompanyOwner(req.staffUser) });
 }));
 
 // ---- Roles: named sets of permissions (users.manage) ----
-router.post('/roles', can('users.manage'), handle(async (req, res) => {
+router.post('/roles', can('users.manage'), companyView, handle(async (req, res) => {
   const role = await permissions.create(req.body || {});
   rolesChanged();
   res.status(201).json({ role, roles: await permissions.list() });
 }));
 
-router.patch('/roles/:id', can('users.manage'), handle(async (req, res) => {
+router.patch('/roles/:id', can('users.manage'), companyView, handle(async (req, res) => {
   const role = await permissions.update(req.params.id, req.body || {});
   rolesChanged();
   res.json({ role, roles: await permissions.list() });
 }));
 
-router.delete('/roles/:id', can('users.manage'), handle(async (req, res) => {
-  const inUse = (await staffUsers.list()).filter((user) => user.role === req.params.id && user.active !== false);
+router.delete('/roles/:id', can('users.manage'), companyView, handle(async (req, res) => {
+  const inUse = (await staffUsers.list()).filter((user) => user.active !== false && access.assignmentsOf(user).some((entry) => entry.role === req.params.id));
   if (inUse.length) throw userError(`Move ${inUse.map((user) => user.name).join(', ')} to another role first.`);
   await permissions.remove(req.params.id);
   rolesChanged();
@@ -1713,7 +1802,7 @@ function setupMessage(req, user, token) {
 
 router.post('/users', can('users.manage'), handle(async (req, res) => {
   try {
-    const { user, token } = await staffUsers.invite(req.body || {}, { _id: req.admin.id, role: req.admin.role });
+    const { user, token } = await staffUsers.invite(req.body || {}, req.staffUser);
     res.status(201).json({ user, ...setupMessage(req, user, token) });
   } catch (error) {
     throw userError(error.message);
@@ -1727,9 +1816,9 @@ router.post('/users/:id/setup-link', can('users.manage'), handle(async (req, res
 
 router.patch('/users/:id', can('users.manage'), handle(async (req, res) => {
   try {
-    res.json({ user: await staffUsers.updateUser(req.params.id, req.body || {}, { _id: req.admin.id, role: req.admin.role }) });
+    res.json({ user: await staffUsers.updateUser(req.params.id, req.body || {}, req.staffUser) });
   } catch (error) {
-    throw userError(error.message);
+    throw userError(error.message, error.status || 400);
   }
 }));
 
@@ -1892,10 +1981,10 @@ router.post('/message-builder/test', can('marketing.manage'), handle(async (req,
 // ---- Reports → Sales ----
 const salesReport = require('../lib/salesReport');
 router.get('/reports/sales', can('reports.view'), handle(async (req, res) => {
-  res.json(await salesReport.report({ from: req.query.from, to: req.query.to, storeId: req.query.storeId || '' }));
+  res.json(await salesReport.report({ from: req.query.from, to: req.query.to, storeId: req.query.storeId || '', storeIds: req.scope.storeIds, place: req.scope.place }));
 }));
 router.get('/reports/sales.csv', can('reports.view'), handle(async (req, res) => {
-  const body = await salesReport.csv({ from: req.query.from, to: req.query.to, storeId: req.query.storeId || '' });
+  const body = await salesReport.csv({ from: req.query.from, to: req.query.to, storeId: req.query.storeId || '', storeIds: req.scope.storeIds });
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   const day = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? value : 'all');
   res.setHeader('Content-Disposition', `attachment; filename="sales-${day(req.query.from)}-to-${day(req.query.to)}.csv"`);

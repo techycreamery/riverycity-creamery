@@ -184,6 +184,8 @@ async function saveChat(chatId, messages, reply, lookupState, matchedOrder) {
       phone: lookupState.phone || '',
       reference: lookupState.reference || (matchedOrder ? String(matchedOrder._id).slice(-6).toUpperCase() : ''),
       orderId: matchedOrder ? String(matchedOrder._id) : '',
+      // A chat about an order belongs to that order's store.
+      ...(matchedOrder?.storeId ? { storeId: String(matchedOrder.storeId) } : {}),
       lastCustomerMessage: [...transcript].reverse().find((message) => message.sender === 'customer')?.text || ''
     };
     const existing = await chatStore.get(id);

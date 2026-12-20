@@ -223,8 +223,11 @@ async function normalizeOrderPayload(body = {}, { paid = false } = {}) {
       customer: normalizedCustomer,
       fulfillmentMethod,
       pickupTime,
-      storeId: pickupStore ? pickupStore._id : undefined,
-      storeName: pickupStore ? pickupStore.name : undefined,
+      // Delivery orders belong to the first store until delivery zones choose one.
+      ...(await (async () => {
+        const chosen = pickupStore || (await stores.list())[0];
+        return { storeId: chosen?._id, storeName: chosen?.name };
+      })()),
       deliveryWindow,
       deliveryZip: priced.deliveryZip || undefined,
       notes,

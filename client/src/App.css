@@ -7666,3 +7666,18 @@ body.size-sheet-open .cart-total-bar {
   .admin-recipe-line:not(.equipment-line) { grid-template-columns: 80px minmax(0, 1fr) auto auto; }
   .admin-recipe-line:not(.equipment-line) > .item-picker { grid-column: 1 / -1; }
 }
+
+/* Back office: the store / group switcher in the top bar */
+.admin-place-switcher { display: flex; align-items: center; gap: 8px; margin-left: 18px; flex-wrap: wrap; }
+.admin-place-label { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(7, 58, 80, 0.7); }
+.admin-place-switcher select { font: inherit; padding: 7px 12px; border: 1px solid rgba(7, 58, 80, 0.3); border-radius: 999px; background: #fff; color: #073a50; font-weight: 600; max-width: 340px; }
+@media (max-width: 720px) {
+  .admin-place-switcher { order: 3; margin-left: 0; width: 100%; }
+  .admin-place-switcher select { flex: 1; max-width: none; }
+}
+.admin-store-tag { display: inline-block; align-self: flex-start; justify-self: start; width: fit-content; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(7, 58, 80, 0.08); color: #073a50; }
+.admin-place-tree { display: grid; gap: 6px; }
+.admin-place-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(7, 58, 80, 0.04); }
+.admin-place-row .admin-muted { font-size: 0.85rem; }
+.admin-assignment-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.admin-assignment-row select { font: inherit; padding: 6px 10px; }

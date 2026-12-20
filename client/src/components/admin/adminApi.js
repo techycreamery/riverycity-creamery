@@ -10,6 +10,7 @@ export function readAdminSession() {
 
 export function logoutAdmin() {
   localStorage.removeItem('riverCityAdminSession');
+  localStorage.removeItem(PLACE_KEY);
   window.location.assign('/admin/login');
 }
 
@@ -57,10 +58,34 @@ export async function copyText(text) {
   }
 }
 
+// The place the back office is looking at (a store, a group of stores, or the
+// whole company), chosen with the switcher at the top. Sent with every request;
+// the server only answers for places the person may see.
+const PLACE_KEY = 'sb_admin_place';
+export function readAdminPlace() {
+  try {
+    return localStorage.getItem(PLACE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+export function saveAdminPlace(key) {
+  try {
+    if (key) localStorage.setItem(PLACE_KEY, key);
+    else localStorage.removeItem(PLACE_KEY);
+  } catch {
+    // private mode: the server's default place is used
+  }
+}
+
 // Fetch helper for /api/admin with the login token. A 401 sends you back to login.
 export function useAdminApi() {
   const [session] = useState(readAdminSession);
-  const headers = useMemo(() => (session?.token ? { Authorization: `Bearer ${session.token}` } : {}), [session]);
+  const [place] = useState(readAdminPlace);
+  const headers = useMemo(() => ({
+    ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+    ...(place ? { 'X-Place': place } : {})
+  }), [session, place]);
 
   const request = useCallback(
     async (path, { method = 'GET', body } = {}) => {

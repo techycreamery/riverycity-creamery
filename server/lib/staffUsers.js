@@ -5,12 +5,26 @@ const store = require('./store');
 // or one an owner added) and can have extra permissions on top of it.
 const ROLES = ['owner', 'manager', 'staff']; // the built-in roles
 const permissions = () => require('./permissions');
+const access = () => require('./access');
+const places = () => require('./places');
 
-// A role must exist; only an owner can make someone an owner.
-async function checkRole(role, actingUser) {
+// A person's places and roles ([{ place, role }], see lib/access.js). `role` is
+// kept as their main role for older code and lists.
+async function checkAssignments(input, actingUser) {
   const roles = await permissions().list();
-  if (!roles.some((entry) => entry._id === role)) throw new Error('Choose a role.');
-  if (role === 'owner' && actingUser && actingUser.role !== 'owner') throw new Error('Only an owner can make someone an owner.');
+  const assignments = await access().cleanAssignments(input, actingUser, roles);
+  return { assignments, role: access().mainRole(assignments), territoryIds: [] };
+}
+
+// Someone giving access can only manage people who work entirely inside the
+// places they can see (an owner of the whole company can manage anyone).
+async function checkManages(actingUser, user) {
+  if (!actingUser || access().isCompanyOwner(actingUser)) return;
+  if (access().isCompanyOwner(user)) throw Object.assign(new Error('Only an owner of the whole company can change an owner of the whole company.'), { status: 403 });
+  const { nodes } = await places().load();
+  const visible = access().visibleKeys(actingUser, nodes);
+  const outside = access().liveAssignments(user, nodes).find((entry) => !visible.has(entry.place));
+  if (outside) throw Object.assign(new Error(`${user.name || user.email} also works at ${nodes.get(outside.place).name}, which you don't manage.`), { status: 403 });
 }
 const users = store.collection('staff_users');
 
@@ -26,6 +40,7 @@ function envOwner() {
     email: auth.normalizeEmail(process.env.ADMIN_EMAIL || 'admin@rivercitycreamery.local'),
     name: 'Owner (server login)',
     role: 'owner',
+    assignments: [{ place: 'company', role: 'owner' }],
     active: true
   };
 }
@@ -85,17 +100,18 @@ async function list() {
   return all.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map((user) => ({ ...publicUser(user), photoUrl: photos[user._id] || '' }));
 }
 
-async function invite({ email, name, role }, actingUser) {
+async function invite({ email, name, role, place, assignments }, actingUser) {
   const normalized = auth.normalizeEmail(email);
   if (!auth.looksLikeEmail(normalized)) throw new Error('Enter a valid email address.');
-  await checkRole(role, actingUser);
+  // A list of places and roles, or one role at one place (the whole company by default).
+  const access = await checkAssignments(Array.isArray(assignments) ? assignments : [{ place: place || 'company', role }], actingUser);
   if (normalized === envOwner().email) throw new Error('That email is the server login. Use a different email.');
   if (await users.findOne({ email: normalized })) throw new Error('There is already a user with that email.');
   const token = auth.newToken();
   const user = await users.insert({
     email: normalized,
     name: String(name || '').trim() || normalized,
-    role,
+    ...access,
     active: true,
     inviteTokenHash: auth.sha256(token),
     inviteExpiresAt: new Date(Date.now() + INVITE_DAYS * 86400000).toISOString()
@@ -133,32 +149,48 @@ async function finishSetup(token, password) {
   return sessionFor(updated);
 }
 
+// Owners of the whole company.
 async function owners() {
-  return (await users.list({ role: 'owner' })).filter((user) => user.active);
+  return (await users.list()).filter((user) => user.active && access().isCompanyOwner(user));
 }
 
 async function updateUser(id, changes, actingUser) {
   const user = await users.get(id);
   if (!user) throw new Error('User not found.');
-  // Owners are changed only by owners (someone given "manage users" can't remove them).
-  if (user.role === 'owner' && actingUser && actingUser.role !== 'owner') throw new Error('Only an owner can change an owner.');
+  // People are changed only by someone who manages every place they work at;
+  // owners of the whole company only by such owners.
+  await checkManages(actingUser, user);
   const patch = {};
   if (changes.name !== undefined) patch.name = String(changes.name).trim() || user.name;
-  if (changes.role !== undefined && changes.role !== user.role) {
-    await checkRole(changes.role, actingUser);
-    patch.role = changes.role;
+  // Places and roles. A plain role (older screens) means that role at their current places.
+  if (changes.assignments !== undefined) Object.assign(patch, await checkAssignments(changes.assignments, actingUser));
+  else if (changes.role !== undefined && changes.role !== user.role) {
+    Object.assign(patch, await checkAssignments(access().assignmentsOf(user).map((entry) => ({ ...entry, role: changes.role })), actingUser));
   }
-  if (changes.extraPermissions !== undefined) patch.extraPermissions = permissions().cleanPermissions(changes.extraPermissions);
-  // Where they work: territory ids, or none for the whole company. Limits which
-  // stores they can set prices for (lib/pricingEngine.js storesFor).
-  if (changes.territoryIds !== undefined) {
-    const known = (await require('./pricingEngine').listTerritories()).map((entry) => entry._id);
-    patch.territoryIds = [...new Set((Array.isArray(changes.territoryIds) ? changes.territoryIds : []).map(String))].filter((id) => known.includes(id));
+  if (changes.extraPermissions !== undefined) {
+    const extras = permissions().cleanPermissions(changes.extraPermissions);
+    if (actingUser && !access().isCompanyOwner(actingUser) && extras.some((key) => permissions().COMPANY_ONLY.has(key) && !(user.extraPermissions || []).includes(key))) {
+      throw Object.assign(new Error('Only an owner of the whole company can give company-wide permissions.'), { status: 403 });
+    }
+    patch.extraPermissions = extras;
   }
   if (changes.active !== undefined) patch.active = Boolean(changes.active);
-  const losingOwner = user.role === 'owner' && user.active && (patch.active === false || (patch.role && patch.role !== 'owner'));
+  const wasOwner = access().isCompanyOwner(user);
+  const stillOwner = patch.assignments ? access().isCompanyOwner({ assignments: patch.assignments }) : wasOwner;
+  const losingOwner = wasOwner && user.active && (patch.active === false || !stillOwner);
   if (losingOwner && actingUser && actingUser._id === user._id) throw new Error("You can't remove your own owner access.");
   return publicUser(await users.update(id, patch));
 }
 
-module.exports = { ROLES, login, googleLogin, fromToken, list, invite, newSetupLink, findByInvite, finishSetup, updateUser, owners, publicUser, ENV_OWNER_ID, users };
+// When a store or group is deleted, people who worked there keep their role one level up.
+async function movePlace(fromKey, toKey) {
+  for (const user of await users.list()) {
+    const list = access().assignmentsOf(user);
+    if (!list.some((entry) => entry.place === fromKey)) continue;
+    const seen = new Set();
+    const next = list.map((entry) => (entry.place === fromKey ? { ...entry, place: toKey } : entry)).filter((entry) => !seen.has(entry.place) && seen.add(entry.place));
+    await users.update(user._id, { assignments: next, role: access().mainRole(next), territoryIds: [] });
+  }
+}
+
+module.exports = { ROLES, login, googleLogin, fromToken, list, invite, newSetupLink, findByInvite, finishSetup, updateUser, owners, publicUser, movePlace, ENV_OWNER_ID, users };

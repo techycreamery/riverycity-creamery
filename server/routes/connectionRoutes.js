@@ -104,6 +104,8 @@ admin.patch('/connections/quickbooks', can('connections.manage'), handle(async (
   res.json({ quickbooks: await quickbooks.settings(req.body || {}) });
 }));
 admin.post('/orders/:id/quickbooks', can('orders.refund'), handle(async (req, res) => {
+  const found = await require('../lib/orders').get(req.params.id);
+  if (found && !require('../lib/adminAuth').inScope(req, found)) throw Object.assign(new Error("That order isn't in the store you're looking at."), { status: 404 });
   const order = await orders.get(req.params.id);
   if (!order) throw connections.userError('Order not found.', 404);
   if (!connections.isPaid(order)) throw connections.userError('Only paid orders go to QuickBooks.');

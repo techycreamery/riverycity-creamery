@@ -5,6 +5,8 @@ const express = require('express');
 const store = require('../lib/store');
 const automation = require('../lib/automation');
 const { can, allows, actorName } = require('../lib/adminAuth');
+const places = require('../lib/places');
+const access = require('../lib/access');
 
 const router = express.Router();
 const messages = store.collection('team_messages');
@@ -20,8 +22,16 @@ const handle = (fn) => async (req, res) => {
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
 // ---- People ----
+// The people who work at, above or inside the place being looked at.
+async function teamHere(req) {
+  const people = await automation.team();
+  if (req.scope.all) return people;
+  const { nodes } = await places.load();
+  return people.filter((person) => person._id === req.admin.id || (person.places || []).some((place) => places.coversIn(nodes, place, req.scope.place) || places.coversIn(nodes, req.scope.place, place)));
+}
+
 router.get('/team', can(), handle(async (req, res) => {
-  res.json({ team: await automation.team(), groups: await automation.listGroups(), me: req.admin.id });
+  res.json({ team: await teamHere(req), groups: await automation.listGroups(), me: req.admin.id });
 }));
 
 // ---- Groups ----
@@ -200,15 +210,23 @@ router.post('/notification-settings/test', can(), handle(async (req, res) => {
 }));
 
 // ---- Team chat ----
-// Threads: "team" (everyone), "dm:<idA>:<idB>" (two people, ids sorted),
+// Threads: "team" (everyone), "place:store:<id>" / "place:group:<id>" (a room for
+// a store or a group of stores), "dm:<idA>:<idB>" (two people, ids sorted),
 // "order:<orderId>" and "customer:<email>" (discussion on that record).
 function dmThread(a, b) {
   return `dm:${[a, b].sort().join(':')}`;
 }
 
 // myGroups: ids of the groups you're in. Group rooms are for members only.
-function checkThread(thread, me, myGroups = []) {
+// where: { user, nodes } — a store or group room is for people who work there,
+// above it or inside it.
+function checkThread(thread, me, myGroups = [], where = null) {
   if (thread === 'team') return { kind: 'team' };
+  const room = /^place:((?:store|group):[\w-]{1,64})$/.exec(thread);
+  if (room) {
+    if (!where || !where.nodes.has(room[1]) || !access.worksNear(where.user, where.nodes, room[1])) throw fail("That room isn't for your store.", 403);
+    return { kind: 'place', place: room[1] };
+  }
   const group = /^group:([\w-]{1,64})$/.exec(thread);
   if (group) {
     if (!myGroups.includes(group[1])) throw fail("You're not in that group.", 403);
@@ -227,6 +245,10 @@ function checkThread(thread, me, myGroups = []) {
   throw fail('Unknown conversation.');
 }
 
+async function whereFor(req) {
+  return { user: req.staffUser, nodes: (await places.load()).nodes };
+}
+
 async function lastRead(userId) {
   const mine = (await reads.list()).filter((entry) => entry.userId === userId);
   return Object.fromEntries(mine.map((entry) => [entry.thread, entry]));
@@ -234,6 +256,7 @@ async function lastRead(userId) {
 
 async function threadTitle(thread, info, people) {
   if (info.kind === 'team') return 'Team';
+  if (info.kind === 'place') return (await places.name(info.place)) || 'Store';
   if (info.kind === 'group') return (await automation.getGroup(info.groupId))?.name || 'Group';
   if (info.kind === 'dm') return people.find((person) => person._id === info.other)?.name || 'Direct message';
   if (info.kind === 'order') {
@@ -248,18 +271,24 @@ async function threadTitle(thread, info, people) {
 // The conversations you can see, with unread counts.
 router.get('/team/threads', can(), handle(async (req, res) => {
   const me = req.admin.id;
-  const [all, people, readMap, mine] = await Promise.all([messages.list(), automation.team(), lastRead(me), automation.groupsFor(me)]);
+  const [all, people, readMap, mine, loaded] = await Promise.all([messages.list(), teamHere(req), lastRead(me), automation.groupsFor(me), places.load()]);
   const myGroups = mine.map((group) => group._id);
+  const where = { user: req.staffUser, nodes: loaded.nodes };
+  // Rooms for the place being looked at, the places inside it and the groups above it.
+  const rooms = [...places.subtreeIn(loaded.nodes, req.scope.place), ...places.ancestorsIn(loaded.nodes, req.scope.place)]
+    .filter((key) => key !== places.COMPANY && access.worksNear(req.staffUser, loaded.nodes, key));
+  const showRoom = new Set(rooms.map((key) => `place:${key}`));
   const byThread = new Map();
   for (const message of all) {
     let info;
     try {
-      info = checkThread(message.thread, me, myGroups);
+      info = checkThread(message.thread, me, myGroups, where);
     } catch {
       continue;
     }
+    if (info.kind === 'place' && !showRoom.has(message.thread)) continue;
     // Record threads only show up for you once you've posted or been mentioned.
-    const involved = info.kind === 'team' || info.kind === 'group' || info.kind === 'dm' || message.authorId === me || (message.mentions || []).includes(me);
+    const involved = info.kind === 'team' || info.kind === 'place' || info.kind === 'group' || info.kind === 'dm' || message.authorId === me || (message.mentions || []).includes(me);
     const entry = byThread.get(message.thread) || { thread: message.thread, kind: info.kind, info, last: null, unread: 0, involved: false };
     entry.involved = entry.involved || involved;
     if (!entry.last || String(message.createdAt) > String(entry.last.createdAt)) entry.last = message;
@@ -269,6 +298,13 @@ router.get('/team/threads', can(), handle(async (req, res) => {
   }
   // Team, your groups and a DM with each person always appear, even before anyone writes.
   if (!byThread.has('team')) byThread.set('team', { thread: 'team', kind: 'team', info: { kind: 'team' }, last: null, unread: 0, involved: true });
+  // Store and group rooms only once there's more than one store.
+  if (loaded.storeList.length > 1) {
+    for (const key of rooms) {
+      const thread = `place:${key}`;
+      if (!byThread.has(thread)) byThread.set(thread, { thread, kind: 'place', info: { kind: 'place', place: key }, last: null, unread: 0, involved: true });
+    }
+  }
   for (const group of mine) {
     const thread = `group:${group._id}`;
     if (!byThread.has(thread)) byThread.set(thread, { thread, kind: 'group', info: { kind: 'group', groupId: group._id }, last: null, unread: 0, involved: true });
@@ -286,19 +322,20 @@ router.get('/team/threads', can(), handle(async (req, res) => {
       title: await threadTitle(entry.thread, entry.info, people),
       orderId: entry.info.orderId || '',
       groupId: entry.info.groupId || '',
+      place: entry.info.place || '',
       customerEmail: entry.info.email || '',
       unread: entry.unread,
       last: entry.last ? { text: entry.last.text, authorName: entry.last.authorName, createdAt: entry.last.createdAt } : null
     });
   }
-  const rank = { team: 0, group: 1, dm: 2, order: 3, customer: 3 };
+  const rank = { team: 0, place: 1, group: 2, dm: 3, order: 4, customer: 4 };
   threads.sort((a, b) => rank[a.kind] - rank[b.kind] || String(b.last?.createdAt || '').localeCompare(String(a.last?.createdAt || '')) || a.title.localeCompare(b.title));
   res.json({ threads, unread: threads.reduce((sum, thread) => sum + thread.unread, 0) });
 }));
 
 router.get('/team/messages', can(), handle(async (req, res) => {
   const thread = String(req.query.thread || '');
-  checkThread(thread, req.admin.id, (await automation.groupsFor(req.admin.id)).map((group) => group._id));
+  checkThread(thread, req.admin.id, (await automation.groupsFor(req.admin.id)).map((group) => group._id), await whereFor(req));
   const list = (await messages.list()).filter((message) => message.thread === thread);
   list.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   res.json({ messages: list.slice(-300) });
@@ -307,7 +344,8 @@ router.get('/team/messages', can(), handle(async (req, res) => {
 router.post('/team/messages', can(), handle(async (req, res) => {
   const me = req.admin.id;
   const thread = String(req.body?.thread || '');
-  const info = checkThread(thread, me, (await automation.groupsFor(me)).map((group) => group._id));
+  const where = await whereFor(req);
+  const info = checkThread(thread, me, (await automation.groupsFor(me)).map((group) => group._id), where);
   const text = String(req.body?.text || '').trim().slice(0, 4000);
   if (!text) throw fail('Write a message first.');
   const [people, allGroups] = await Promise.all([automation.team(), automation.listGroups()]);
@@ -326,6 +364,11 @@ router.post('/team/messages', can(), handle(async (req, res) => {
   if (info.kind === 'dm') {
     mentions.splice(0, mentions.length, ...mentions.filter((id) => id === info.other));
     groupMentions.length = 0;
+  }
+  // In a store or group room, only people who work there (or above/inside it).
+  if (info.kind === 'place') {
+    const near = new Set(people.filter((person) => (person.places || []).some((place) => places.coversIn(where.nodes, place, info.place) || places.coversIn(where.nodes, info.place, place))).map((person) => person._id));
+    mentions.splice(0, mentions.length, ...mentions.filter((id) => near.has(id)));
   }
   if (info.kind === 'group') {
     const members = allGroups.find((group) => group._id === info.groupId)?.memberIds || [];
@@ -368,7 +411,7 @@ async function markThreadRead(userId, thread) {
 
 router.post('/team/read', can(), handle(async (req, res) => {
   const thread = String(req.body?.thread || '');
-  checkThread(thread, req.admin.id, (await automation.groupsFor(req.admin.id)).map((group) => group._id));
+  checkThread(thread, req.admin.id, (await automation.groupsFor(req.admin.id)).map((group) => group._id), await whereFor(req));
   await markThreadRead(req.admin.id, thread);
   res.json({ ok: true });
 }));

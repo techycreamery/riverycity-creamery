@@ -52,6 +52,8 @@ const statusClass = (status) => `admin-pill admin-pill-${String(status || 'Pendi
 function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOverview, filter = 'open', onFilterChange, onCounts, team = [], groups = [], me = '', canRefund = false }) {
   const [orders, setOrders] = useState([]);
   const [statuses, setStatuses] = useState([]);
+  // Showing more than one store: each order says which.
+  const [multiStore, setMultiStore] = useState(false);
   const [view, setView] = useState({});
   const [selectedId, setSelectedId] = useState(focusOrderId || '');
   const [notes, setNotes] = useState('');
@@ -68,6 +70,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
       const payload = await request('/orders');
       setOrders(payload.orders || []);
       setStatuses(payload.statuses || []);
+      setMultiStore(Boolean(payload.multiStore));
       setError('');
     } catch (loadError) {
       setError(loadError.message);
@@ -358,6 +361,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
                   {whenLabel(order)}
                   {order.source === 'phone' ? ' · Phone' : order.source === 'in-person' ? ' · In person' : ''}
                 </span>
+                {multiStore && order.storeLabel ? <span className="admin-store-tag">{order.storeLabel}</span> : null}
                 {(view.from || view.through || view.sort === 'oldest') && <span>Placed {shortDate(order.createdAt)}</span>}
                 <TagChips tags={order.tags} />
               </span>

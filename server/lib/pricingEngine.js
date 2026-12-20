@@ -124,21 +124,34 @@ async function cleanTerritory(input, selfId) {
     if (clash) throw fail(`${storeList.find((entry) => entry._id === clash)?.name || 'A store'} is already in ${other.name}. A store can be in one territory.`);
   }
   const bandPct = input.bandPct === '' || input.bandPct == null ? null : pct(input.bandPct, 'The band', { min: 0, max: 50 });
-  return { name, storeIds, adjustmentPct: pct(input.adjustmentPct, 'The adjustment'), bandPct };
+  // Where it sits in the tree of places (lib/places.js): inside another group, or under the company.
+  const parentId = await require('./places').checkParent(selfId, String(input.parentId || ''));
+  const level = clean(input.level, 30) || 'Territory';
+  return { name, storeIds, adjustmentPct: pct(input.adjustmentPct, 'The adjustment'), bandPct, parentId, level };
 }
 
 async function createTerritory(input = {}) {
-  return territories.insert(await cleanTerritory(input));
+  const saved = await territories.insert(await cleanTerritory(input));
+  require('./places').changed();
+  return saved;
 }
 
 async function updateTerritory(id, input = {}) {
   const current = await territories.get(id);
   if (!current) throw fail('That territory no longer exists.', 404);
-  return territories.update(id, await cleanTerritory({ ...current, ...input }, id));
+  const saved = await territories.update(id, await cleanTerritory({ ...current, ...input }, id));
+  require('./places').changed();
+  return saved;
 }
 
 async function removeTerritory(id) {
+  // Groups inside it move up to its parent.
+  const current = await territories.get(id);
+  for (const child of (await territories.list()).filter((entry) => entry.parentId === id)) await territories.update(child._id, { parentId: current?.parentId || '' });
+  const parentKey = current?.parentId ? `group:${current.parentId}` : 'company';
   await territories.remove(id);
+  require('./places').changed();
+  await require('./staffUsers').movePlace(`group:${id}`, parentKey);
   for (const entry of (await localPrices.list()).filter((price) => price.place === `territory:${id}`)) await localPrices.remove(entry._id);
 }
 
@@ -417,13 +430,13 @@ async function chargedAt(storeId) {
   return map;
 }
 
-// Stores a person may set prices for: all of them, or those in their territories.
+// Stores a person may set prices for: every store inside the places they work at.
 async function storesFor(user) {
-  const storeList = await require('./stores').list();
-  const ids = user?.territoryIds || [];
-  if (!ids.length || user?.role === 'owner') return storeList.map((entry) => entry._id);
-  const terrs = (await listTerritories()).filter((entry) => ids.includes(entry._id));
-  return terrs.flatMap((entry) => entry.storeIds || []);
+  const places = require('./places');
+  const { nodes } = await places.load();
+  const ids = new Set();
+  for (const entry of require('./access').liveAssignments(user, nodes)) for (const id of places.storesUnderIn(nodes, entry.place)) ids.add(id);
+  return [...ids];
 }
 
 module.exports = {

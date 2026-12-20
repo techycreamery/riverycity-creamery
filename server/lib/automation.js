@@ -65,7 +65,9 @@ async function team() {
     role: user.role,
     roleName: permissions.roleName(user, roles),
     photoUrl: photos[user._id] || '',
-    permissions: permissions.forUser(user, roles)
+    permissions: permissions.forUser(user, roles),
+    // The places they work at (lib/access.js), for who shows up where.
+    places: require('./access').assignmentsOf(user).map((entry) => entry.place)
   }));
 }
 
