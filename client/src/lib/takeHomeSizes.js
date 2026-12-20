@@ -43,6 +43,8 @@ const validSizes = (list) =>
 
 // Flavors whose product has its own sizes: { flavor: [{ name, price, short, icon }] }.
 let byFlavor = {};
+// Flavors with a product: { flavor: { online, available, reason, photos, photoStyle } }.
+let statusByFlavor = {};
 const flavorKey = (name) => String(name || '').trim().toLowerCase();
 
 export const fallbackTakeHomeSizes = withIcons(takeHomeSizes);
@@ -63,6 +65,11 @@ export function loadTakeHomeSizes() {
             .map(([flavor, sizes]) => [flavorKey(flavor), withIcons(validSizes(sizes))])
             .filter(([, sizes]) => sizes.length)
         );
+        statusByFlavor = Object.fromEntries(
+          Object.entries(data?.status || {})
+            .filter(([, status]) => status && typeof status === 'object')
+            .map(([flavor, status]) => [flavorKey(flavor), status])
+        );
         loaded = withIcons(list);
         return loaded;
       })
@@ -72,6 +79,12 @@ export function loadTakeHomeSizes() {
       });
   }
   return request;
+}
+
+// A flavor's product settings (for sale online, available and why not, its
+// pictures), or null when it has no product or they haven't loaded yet.
+export function flavorStatus(flavor) {
+  return statusByFlavor[flavorKey(flavor)] || null;
 }
 
 // A flavor's own sizes when its product has them, otherwise the usual list.

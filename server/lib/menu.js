@@ -6,7 +6,7 @@
 // two ever disagree, so change both together. Prices come from pricing.js.
 
 const pricing = require('./pricing');
-const { OUT_OF_STOCK_FLAVORS } = require('./stock');
+const { isOutOfStockFlavor, unavailableReason } = require('./stock');
 
 // In menu order. vegan / glutenFree: a vegan or gluten-free version can be ordered.
 const FLAVORS = [
@@ -162,7 +162,7 @@ const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^
 
 // Every product on the order page, in menu order (as the website lists them).
 function orderProducts() {
-  const flavors = FLAVORS.filter((flavor) => !HIDDEN_FLAVORS.has(flavor.name)).map((flavor) => {
+  const flavors = FLAVORS.filter((flavor) => !hiddenFlavor(flavor.name)).map((flavor) => {
     const tags = [];
     if (HOLIDAY_FLAVORS.includes(flavor.name)) tags.push('Holiday');
     if (SEASONAL_FLAVORS.includes(flavor.name)) tags.push('Seasonal');
@@ -223,13 +223,21 @@ function quickFilters(saved, now = new Date()) {
   };
 }
 
+// Hidden from customers: not for sale online on its product, or (with no product) on the list above.
+function hiddenFlavor(name) {
+  const status = require('./flavorPrices').statusFor(name);
+  return status ? !status.online : HIDDEN_FLAVORS.has(name);
+}
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
 function catalog(savedLayout, now = new Date()) {
   return {
-    flavors: FLAVORS.filter((flavor) => !HIDDEN_FLAVORS.has(flavor.name)).map((flavor) => ({
+    flavors: FLAVORS.filter((flavor) => !hiddenFlavor(flavor.name)).map((flavor) => ({
       ...flavor,
       vegan: Boolean(flavor.vegan),
       glutenFree: Boolean(flavor.glutenFree),
-      outOfStock: OUT_OF_STOCK_FLAVORS.has(flavor.name),
+      outOfStock: isOutOfStockFlavor(flavor.name),
+      ...(isOutOfStockFlavor(flavor.name) ? { unavailableReason: capitalize(unavailableReason(flavor.name)) } : {}),
       key: `take-home:${flavor.name}`,
       // Its own sizes and prices, when its product has purchase lines.
       ...(require('./flavorPrices').sizesFor(flavor.name) ? { sizes: require('./flavorPrices').sizesFor(flavor.name).map(({ cents, ...size }) => ({ ...size, price: cents / 100 })) } : {})

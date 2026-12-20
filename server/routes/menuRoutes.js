@@ -16,7 +16,9 @@ router.get('/sizes', async (req, res) => {
       price: size.cents / 100,
       ...(size.short ? { short: size.short } : {})
     })),
-    byFlavor: flavorPrices.allFlavorSizes()
+    byFlavor: flavorPrices.allFlavorSizes(),
+    // Flavors with a product: { online, available, reason, photos, photoStyle }.
+    status: flavorPrices.allFlavorStatus()
   });
 });
 

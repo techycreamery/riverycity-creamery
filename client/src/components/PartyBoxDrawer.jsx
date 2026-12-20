@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { takeHomeFlavorNames } from './flavorCatalog';
+import { orderableFlavorNames } from './flavorCatalog';
 
 const partyBoxSizes = [
   { name: 'Small', gallons: 1, includedSauces: 1, includedToppings: 2, price: 45 },
@@ -13,7 +13,8 @@ const partyBoxSizes = [
 const extraSaucePrice = 8;
 const extraToppingPrice = 7;
 
-const flavorOptions = takeHomeFlavorNames;
+// Flavors for sale online and available now (their products in the back office).
+const flavorOptions = () => orderableFlavorNames();
 
 const sauceOptions = ['Fudge', 'Salted Caramel', 'Peanut Butter Sauce', 'Mango Lime Couli', 'Strawberry Compote', 'Blackberry Compote', 'Peach Compote', 'Huckleberry Compote'];
 const toppingOptions = ['Rainbow Sprinkles', 'Chocolate Sprinkles', 'Cookie Crumble', 'Crushed Oreos', 'Peanuts', 'Marshmallows', 'Brownie Bits', 'Honeycomb Dust', 'Brownie Dust', 'Cookie Dust', 'Nut Dust', 'Graham Cracker Dust', 'Peanut Butter Dust', 'Cone Dust'];
@@ -37,7 +38,7 @@ function currency(value) {
 }
 
 function buildFlavorList(count, savedFlavors = []) {
-  return Array.from({ length: count }, (_, index) => savedFlavors[index] || flavorOptions[index] || flavorOptions[0]);
+  return Array.from({ length: count }, (_, index) => savedFlavors[index] || flavorOptions()[index] || flavorOptions()[0]);
 }
 
 function defaultConfig() {
@@ -179,7 +180,7 @@ function PartyBoxDrawer({ open, withCart, onClose, onAddPartyBox, initialPartyBo
                   })
                 }
               >
-                {flavorOptions.map((option) => (
+                {flavorOptions().map((option) => (
                   <option key={option} value={option}>
                     {option}
                   </option>

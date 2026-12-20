@@ -2,6 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { getCartItemImage } from './cartImages';
 import { endOrderEdit, readOrderEdit } from './orderEdit';
 import { sizesForFlavor, useTakeHomeSizes } from '../lib/takeHomeSizes';
+import { flavorUnavailableReason, isOutOfStockFlavor } from './hiddenProducts';
+
+// A pint (quart...) of a flavor that can't be ordered now: its product is
+// unavailable or no longer for sale online. Checkout waits until it's removed.
+function unavailableIn(item) {
+  return item.id === 'take-home' && item.flavor && isOutOfStockFlavor(item.flavor) ? flavorUnavailableReason(item.flavor) : '';
+}
 
 function currency(value) {
   return new Intl.NumberFormat('en-US', {
@@ -47,6 +54,7 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
     };
   }, []);
 
+  const blocked = cart.filter((item) => unavailableIn(item)).length;
   const subtotal = useMemo(
     () => cart.reduce((sum, item) => sum + item.price * item.quantity, 0),
     [cart]
@@ -135,12 +143,13 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
           ) : null}
           {cart.length ? (
             cart.map((item) => (
-              <article className="cart-drawer-item" key={item.cartId}>
+              <article className={`cart-drawer-item${unavailableIn(item) ? ' is-unavailable' : ''}`} key={item.cartId}>
                 <img loading="lazy" decoding="async" className="cart-item-image" src={getCartItemImage(item)} alt={item.name} />
                 <div className="cart-drawer-item-main">
                   <div className="cart-item-top-row">
                     <div className="cart-item-top-main">
                       <strong>{isSizedPint(item, cartSizes) ? item.flavor : item.name}</strong>
+                      {unavailableIn(item) ? <span className="cart-item-unavailable">{unavailableIn(item)}</span> : null}
                       <div className="cart-drawer-meta">
                         {item.size && !isSizedPint(item, cartSizes) ? <span>Size: {item.size}</span> : null}
                         {item.flavor && !isSizedPint(item, cartSizes) ? <span>Flavor: {item.flavor}</span> : null}
@@ -253,7 +262,16 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
               Clear Cart
             </button>
           ) : null}
-          {editing ? (
+          {blocked ? (
+            <>
+              <p className="cart-unavailable-note" role="status">
+                {blocked === 1 ? 'One item' : `${blocked} items`} can&rsquo;t be ordered right now. Remove {blocked === 1 ? 'it' : 'them'} to check out.
+              </p>
+              <button type="button" className="button button-primary" disabled>
+                {editing ? 'Review Changes' : 'Checkout'}
+              </button>
+            </>
+          ) : editing ? (
             <a className="button button-primary" href="/account/edit" onClick={onClose}>
               Review Changes
             </a>

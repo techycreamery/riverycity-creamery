@@ -7222,3 +7222,23 @@ body.size-sheet-open .cart-total-bar {
 .admin-allergen-summary p { margin: 0; }
 .admin-allergen-notes { margin-top: 6px !important; list-style: none; padding-left: 0 !important; font-size: 0.9rem; }
 .recipe-card-allergens { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: #fff1d6; color: #6b4300; }
+
+/* ---- Products: selling settings and website pictures ---- */
+.selling-settings, .site-photos { border: 1px solid rgba(7, 58, 80, 0.15); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; margin: 0; }
+.selling-settings legend, .site-photos legend { font-weight: 700; color: #073a50; padding: 0 6px; }
+.selling-settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.selling-settings-card { display: grid; gap: 4px; max-width: 360px; }
+.selling-settings-reason select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(7, 58, 80, 0.25); }
+.selling-settings-warning { color: #8a3b12; font-weight: 600; }
+.selling-settings-badge { display: inline-block; padding: 1px 8px; border-radius: 4px; background: #073a50; color: #fff; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.selling-settings p, .site-photos p { margin: 0; }
+.recipe-stage-unavailable { background: #073a50; color: #fff; }
+.site-photos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.site-photo { border: 1px solid rgba(7, 58, 80, 0.15); border-radius: 10px; overflow: hidden; background: #fff; display: grid; }
+.site-photo.is-chosen { border-color: #073a50; box-shadow: 0 0 0 2px rgba(7, 58, 80, 0.25); }
+.site-photo label { display: grid; cursor: pointer; }
+.site-photo img { width: 100%; aspect-ratio: 1; object-fit: cover; background: #f6f1ea; }
+.site-photo-pick { display: flex; align-items: center; gap: 6px; padding: 6px 8px 0; font-size: 0.85rem; font-weight: 600; color: #073a50; }
+.site-photo-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 8px 6px; font-size: 0.78rem; color: #5b7480; }
+.site-photos-style { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.site-photos-style input:disabled + * { opacity: 0.5; }

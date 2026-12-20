@@ -1,7 +1,31 @@
 import React, { useRef, useState } from 'react';
 
+// Photos are shrunk in the browser before upload (at most 2000 px on the long
+// side), since they're kept in the database and shown on the website.
+const MAX_SIDE = 2000;
+async function shrinkPhoto(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || typeof createImageBitmap !== 'function') return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size < 1.5 * 1024 * 1024) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    // PNGs may be cutouts with see-through edges: WebP keeps that; photos go to JPEG.
+    const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.86));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[a-z0-9]+$/i, type === 'image/jpeg' ? '.jpg' : '.webp'), { type });
+  } catch {
+    return file;
+  }
+}
+
 // Uploads one file to the back office and returns its media entry.
-export async function uploadFile(file, authHeaders) {
+export async function uploadFile(original, authHeaders) {
+  const file = await shrinkPhoto(original);
   const response = await fetch('/api/admin/media', {
     method: 'POST',
     headers: { ...authHeaders, 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },

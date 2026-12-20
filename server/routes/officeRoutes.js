@@ -1214,6 +1214,7 @@ router.get('/catalog', anyone, handle(async (req, res) => {
   res.json({
     items: described,
     categories: await require('../lib/productCategories').list(),
+    unavailableReasons: await require('../lib/unavailableReasons').list(),
     units: catalog.UNITS,
     dimensions: catalog.DIMENSION_LABELS,
     allergens: catalog.ALLERGENS,
@@ -1256,6 +1257,10 @@ async function withCategory(body = {}, { required = true } = {}) {
 async function saveCatalogItem(req, id) {
   const items = await catalogItems.list();
   const body = await withCategory(req.body || {});
+  if (body.type === 'sellable' && body.available === false && body.unavailableReasonId) {
+    const reasons = await require('../lib/unavailableReasons').list();
+    if (!reasons.some((reason) => reason._id === body.unavailableReasonId)) throw userError("Choose why it's unavailable from the list.");
+  }
   let clean;
   try {
     clean = catalog.cleanItem(body, items, id || '');
@@ -1424,6 +1429,35 @@ router.delete('/product-categories/:id', managers, handle(async (req, res) => {
   res.json({ categories: await productCategories.list() });
 }));
 
+// Why a product is unavailable (Out of stock, Seasonal...): owners and managers
+// keep the list; a product picks one, and the website shows it.
+router.post('/unavailable-reasons', managers, handle(async (req, res) => {
+  const reasons = require('../lib/unavailableReasons');
+  const reason = await reasons.create(req.body || {});
+  res.status(201).json({ reason, unavailableReasons: await reasons.list() });
+}));
+
+router.put('/unavailable-reasons/order', managers, handle(async (req, res) => {
+  const reasons = require('../lib/unavailableReasons');
+  res.json({ unavailableReasons: await reasons.reorder(Array.isArray(req.body?.ids) ? req.body.ids.map(String) : []) });
+}));
+
+router.patch('/unavailable-reasons/:id', managers, handle(async (req, res) => {
+  const reasons = require('../lib/unavailableReasons');
+  await reasons.rename(req.params.id, req.body?.name);
+  await flavorPrices.reload();
+  res.json({ unavailableReasons: await reasons.list() });
+}));
+
+router.delete('/unavailable-reasons/:id', managers, handle(async (req, res) => {
+  const reasons = require('../lib/unavailableReasons');
+  const items = await catalogItems.list();
+  const using = items.filter((item) => item.type === 'sellable' && item.available === false && item.unavailableReasonId === req.params.id);
+  if (using.length) throw userError(`${using.length} unavailable product${using.length === 1 ? ' uses' : 's use'} this reason. Give ${using.length === 1 ? 'it' : 'them'} another first.`);
+  await reasons.remove(req.params.id);
+  res.json({ unavailableReasons: await reasons.list() });
+}));
+
 // Copies one product's purchase lines (names, prices, amounts, icons) to every
 // other ice cream product, so a price change is made once.
 router.post('/catalog/:id/apply-lines', managers, handle(async (req, res) => {
@@ -1470,7 +1504,7 @@ router.post(
   express.raw({ type: ['image/*', 'video/*'], limit: `${media.MAX_BYTES.video}b` }),
   handle(async (req, res) => {
     try {
-      const saved = media.save(req.body, req.headers['content-type'], decodeURIComponent(String(req.headers['x-file-name'] || '')));
+      const saved = await media.store(req.body, req.headers['content-type'], decodeURIComponent(String(req.headers['x-file-name'] || '')));
       res.status(201).json({ media: saved });
     } catch (error) {
       if (error instanceof media.MediaError) throw userError(error.message);

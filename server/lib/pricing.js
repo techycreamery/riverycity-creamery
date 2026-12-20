@@ -91,7 +91,7 @@ const FIXED_PRICES = {
 
 const MAX_QUANTITY = 100;
 
-const { isOutOfStockFlavor } = require('./stock');
+const { isOutOfStockFlavor, unavailableReason } = require('./stock');
 
 class PricingError extends Error {
   constructor(message) {
@@ -184,8 +184,8 @@ function unitPriceCents(item) {
   switch (item.productId) {
     case 'take-home':
     case 'prepackaged': // kiosk
-      if (isOutOfStockFlavor(item.flavor)) {
-        throw new PricingError(`${item.flavor} is out of stock. Please remove it from your cart.`);
+      if (isOutOfStockFlavor(item.flavor, { inStore: item.productId === 'prepackaged' })) {
+        throw new PricingError(`${item.flavor} is ${unavailableReason(item.flavor, { inStore: item.productId === 'prepackaged' })}. Please remove it from your cart.`);
       }
       return takeHomeCents(item);
     case 'ice-cream-cake':

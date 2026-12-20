@@ -38,7 +38,19 @@ app.use('/api', storeRoutes.publicRoutes);
 app.use('/api/admin', socialRoutes.admin);
 app.use('/api', socialRoutes.publicRoutes);
 // Uploaded photos and videos. Random file names; long cache since a file never changes.
-app.use('/api/media', express.static(require('./lib/media').MEDIA_DIR, { maxAge: '30d', immutable: true, fallthrough: false, index: false }));
+// Photos live in the database (lib/media.js); older uploads and videos on disk.
+app.use('/api/media', express.static(require('./lib/media').MEDIA_DIR, { maxAge: '30d', immutable: true, index: false }));
+app.get('/api/media/:file', async (req, res) => {
+  try {
+    const found = await require('./lib/media').read(req.params.file);
+    if (!found) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=2592000, immutable');
+    res.type(found.mime).send(found.buffer);
+  } catch (error) {
+    console.error('Media error:', error.message);
+    res.status(500).end();
+  }
+});
 app.use('/api', require('./routes/customerLinkRoutes'));
 app.use('/api/staff', staffRoutes);
 

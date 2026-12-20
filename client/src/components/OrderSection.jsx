@@ -5,71 +5,20 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ccImage from '../assets/containers/vanilla_sweet_cream.png';
 import cookiesCreamImage from '../assets/cookes_cream_top.jpg';
 import chocolateTopImage from '../assets/chocolate_top.jpg';
-import strawberryHeartsImage from '../assets/strawberry_hearts.jpg';
-import toastedMarshmallowImage from '../assets/toasted_marshmallow.jpg';
-import rockyRoadImage from '../assets/rocky_road.jpg';
-import candyCaneImage from '../assets/candy_cane.jpg';
 import hollySprig from '../assets/illustrations/holly_sprig.svg';
-import strawberryRhubarbImage from '../assets/strawberry_rhubarb.jpg';
 import lemonTopImage from '../assets/lemon_top_1.jpg';
-import coconutTopImage from '../assets/coconut_top.jpg';
-import cottonCandyTopImage from '../assets/cotton_candy_top.jpg';
-import mintChocolateHoverImage from '../assets/mint_chocolate_top.jpg';
 import bubblegumImage from '../assets/bubblegum.jpg';
-import applePieImage from '../assets/apple_pie.jpg';
-import bananaCreamPieImage from '../assets/banana_cream_pie.jpg';
-import butterscotchCremeBruleeImage from '../assets/butterscotch_creme_brulee.jpg';
-import butterPecanImage from '../assets/butter_pecan.jpg';
-import cardamomImage from '../assets/cardamom.jpg';
-import carrotCakeImage from '../assets/carrot_cake.jpg';
-import cherryImage from '../assets/cherry.jpg';
-import cheeseCakeImage from '../assets/cheesecake.jpg';
-import chocolateChocolatePotatoChipImage from '../assets/chocolate_chocolate_potato_chip.jpg';
-import chocolateChipImage from '../assets/chocolate_chip.jpg';
-import chocolateChipCookieDoughImage from '../assets/chocolate_chip_cookie_dough.jpg';
-import chocolateGrahamCrackerPretzelImage from '../assets/chocolate_graham_cracker_pretzel.jpg';
-import chocolateRaspberryImage from '../assets/chocolate_raspberry.jpg';
 import coffeeImage from '../assets/coffee.jpg';
-import creamsicleImage from '../assets/creamsicle.jpg';
-import donutImage from '../assets/donut.jpg';
-import dulceDeLecheImage from '../assets/dulce_de_leche.jpg';
-import frenchVanillaImage from '../assets/french_vanilla.jpg';
-import funfettiCakeImage from '../assets/funfetti_cake.jpg';
-import fruitPunchImage from '../assets/fruit_punch.jpg';
-import hazelnutImage from '../assets/hazelnut.jpg';
-import honeycombImage from '../assets/honeycomb.jpg';
-import keyLimePieImage from '../assets/key_lime_pie.jpg';
-import mangoLimeImage from '../assets/mango_lime.jpg';
-import mapleCandiedBaconImage from '../assets/maple_candied_bacon.jpg';
-import matchaImage from '../assets/matcha.jpg';
-import mixedBerryImage from '../assets/mixed_berry.jpg';
-import mooseTracksImage from '../assets/moose_tracks.jpg';
-import oatmealRaisinImage from '../assets/oatmeal_raisin.jpg';
-import peachesCreamImage from '../assets/peaches_cream.jpg';
-import peanutButterCupImage from '../assets/peanut_butter_cup.jpg';
-import peanutButterCookieImage from '../assets/peanut_butter_cookie.jpg';
-import pistachioImage from '../assets/pistachio.jpg';
-import pumpkinSpiceImage from '../assets/pumpkin_spice.jpg';
-import rootbeerImage from '../assets/rootbeer.jpg';
-import ricottaFigImage from '../assets/ricotta_fig.jpg';
-import saltedCaramelImage from '../assets/salted_caramel.jpg';
-import seaSaltImage from '../assets/sea_salt_top.jpg';
-import shortbreadImage from '../assets/shortbread.jpg';
-import snickerdoodleImage from '../assets/snickerdoodle.jpg';
 import sweetCreamVanillaImage from '../assets/sweet_cream_vanilla.png';
-import sweetCornImage from '../assets/sweet_corn.jpg';
-import tresLechesImage from '../assets/tres_leches.jpg';
-import turtleImage from '../assets/turtle.jpg';
-import whiteChocolateMacadamiaImage from '../assets/white_chocolate_macadamia.jpg';
-import { takeHomeFlavors } from './flavorCatalog';
-import { fallbackTakeHomeSizes, sizesForFlavor, useTakeHomeSizes } from '../lib/takeHomeSizes';
-import pupTraxIllustration from '../assets/illustrations/pup_trax.svg';
-import kitTraxIllustration from '../assets/illustrations/kit_trax.svg';
+import { allTakeHomeFlavors as takeHomeFlavors } from './flavorCatalog';
+import { fallbackTakeHomeSizes, flavorStatus, sizesForFlavor, useTakeHomeSizes } from '../lib/takeHomeSizes';
+import { flavorCardPhotos } from './flavorPhotos';
+import PhotoCarousel from './PhotoCarousel';
 import { getContainerImage, getScoopImage } from './containerImages';
 import { flavorAllergens, flavorDescription } from './flavorDescriptions';
 import cakeIllustration from '../assets/illustrations/ice_cream_cake.svg';
 import partyBoxIllustration from '../assets/illustrations/party_in_a_box.svg';
-import { isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
+import { flavorUnavailableReason, isHiddenFlavor, isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
 import { useOrderLayout, visibleFilters } from './orderLayout';
 
 // The order page's "Sort by". Most popular and top rated come from the server
@@ -230,184 +179,7 @@ const menu = [
   }
 ];
 
-const petFlavorImages = {
-  'Pup Trax': pupTraxIllustration,
-  'Kit Trax': kitTraxIllustration
-};
 
-const flavorImageMap = {
-  'Candy Cane': {
-    hoverImage: candyCaneImage
-  },
-  'Toasted Marshmallow': {
-    hoverImage: toastedMarshmallowImage
-  },
-  'Rocky Road': {
-    hoverImage: rockyRoadImage
-  },
-  Chocolate: {
-    hoverImage: chocolateTopImage
-  },
-  Strawberry: {
-    hoverImage: strawberryHeartsImage
-  },
-  'Strawberry Rhubarb': {
-    hoverImage: strawberryRhubarbImage
-  },
-  Lemon: {
-    hoverImage: lemonTopImage
-  },
-  Coconut: {
-    hoverImage: coconutTopImage
-  },
-  Creamsicle: {
-    hoverImage: creamsicleImage
-  },
-  'Cotton Candy': {
-    hoverImage: cottonCandyTopImage
-  },
-  'Cookies and Cream': {
-    hoverImage: cookiesCreamImage
-  },
-  'Funfetti Cake': {
-    hoverImage: funfettiCakeImage
-  },
-  'Fruit Punch': {
-    hoverImage: fruitPunchImage
-  },
-  'Apple Pie': {
-    hoverImage: applePieImage
-  },
-  'Mint Chocolate Chip': {
-    hoverImage: mintChocolateHoverImage
-  },
-  Bubblegum: {
-    hoverImage: bubblegumImage
-  },
-  Cardamom: {
-    hoverImage: cardamomImage
-  },
-  'Cookie Dough': {
-    hoverImage: chocolateChipCookieDoughImage
-  },
-  Coffee: {
-    hoverImage: coffeeImage
-  },
-  'Peanut Butter Cup': {
-    hoverImage: peanutButterCupImage
-  },
-  'Peanut Butter Cookie': {
-    hoverImage: peanutButterCookieImage
-  },
-  'Peaches and Cream': {
-    hoverImage: peachesCreamImage
-  },
-  Cherry: {
-    hoverImage: cherryImage
-  },
-  Cheesecake: {
-    hoverImage: cheeseCakeImage
-  },
-  'Chocolate Chocolate Potato Chip': {
-    hoverImage: chocolateChocolatePotatoChipImage
-  },
-  'Chocolate Chip': {
-    hoverImage: chocolateChipImage
-  },
-  'Chocolate Graham Cracker Pretzel': {
-    hoverImage: chocolateGrahamCrackerPretzelImage
-  },
-  'Chocolate Raspberry': {
-    hoverImage: chocolateRaspberryImage
-  },
-  'Oatmeal Raisin': {
-    hoverImage: oatmealRaisinImage
-  },
-  'Mixed Berry': {
-    hoverImage: mixedBerryImage
-  },
-  'Sea Salt': {
-    hoverImage: seaSaltImage
-  },
-  Shortbread: {
-    hoverImage: shortbreadImage
-  },
-  Snickerdoodle: {
-    hoverImage: snickerdoodleImage
-  },
-  'Vanilla Sweet Cream': {
-    hoverImage: sweetCreamVanillaImage
-  },
-  'Sweet Corn': {
-    hoverImage: sweetCornImage
-  },
-  'French Vanilla': {
-    hoverImage: frenchVanillaImage
-  },
-  'Carrot Cake': {
-    hoverImage: carrotCakeImage
-  },
-  'Banana Cream Pie': {
-    hoverImage: bananaCreamPieImage
-  },
-  'Butterscotch Creme Brulee': {
-    hoverImage: butterscotchCremeBruleeImage
-  },
-  'Butter Pecan': {
-    hoverImage: butterPecanImage
-  },
-  Donut: {
-    hoverImage: donutImage
-  },
-  'Dulce de Leche': {
-    hoverImage: dulceDeLecheImage
-  },
-  Hazelnut: {
-    hoverImage: hazelnutImage
-  },
-  'Maple Candied Bacon': {
-    hoverImage: mapleCandiedBaconImage
-  },
-  'Mango Lime': {
-    hoverImage: mangoLimeImage
-  },
-  Matcha: {
-    hoverImage: matchaImage
-  },
-  'Key Lime Pie': {
-    hoverImage: keyLimePieImage
-  },
-  'Moose Tracks': {
-    hoverImage: mooseTracksImage
-  },
-  Rootbeer: {
-    hoverImage: rootbeerImage
-  },
-  'Ricotta Fig': {
-    hoverImage: ricottaFigImage
-  },
-  'Salted Caramel': {
-    hoverImage: saltedCaramelImage
-  },
-  'Tres Leches': {
-    hoverImage: tresLechesImage
-  },
-  Turtle: {
-    hoverImage: turtleImage
-  },
-  Pistachio: {
-    hoverImage: pistachioImage
-  },
-  'Pumpkin Spice': {
-    hoverImage: pumpkinSpiceImage
-  },
-  Honeycomb: {
-    hoverImage: honeycombImage
-  },
-  'White Chocolate-Macadamia': {
-    hoverImage: whiteChocolateMacadamiaImage
-  }
-};
 
 function getFlavorDescription(flavor) {
   if (flavor.badge === 'Classic') {
@@ -496,25 +268,9 @@ function getSearchTags(product) {
 }
 
 function getProductImages(product) {
-  if (product.kind === 'take-home' && petFlavorImages[product.name]) {
-    // Pet flavors have no container photo: show the drawing only.
-    return { defaultImage: petFlavorImages[product.name], hoverImage: null };
-  }
-
   if (product.kind === 'take-home') {
-    const photo = flavorImageMap[product.name]?.hoverImage;
-    const container = getContainerImage(product.name);
-    // Phones show the scoop cutout (or the tub when there's no scoop picture).
-    const phoneImage = getScoopImage(product.name) || container || null;
-    if (!photo) {
-      // No flavor photo yet: the container (or the stand-in tub) is the card picture, with no hover swap.
-      return { defaultImage: container || ccImage, hoverImage: null, phoneImage };
-    }
-    return {
-      defaultImage: photo || ccImage,
-      hoverImage: container || ccImage,
-      phoneImage
-    };
+    // The flavor's own pictures, or the ones chosen on its product (back office).
+    return flavorCardPhotos(product.name, flavorStatus(product.name));
   }
 
   if (product.id === 'ice-cream-sandwiches') {
@@ -672,13 +428,14 @@ function OrderSection({
     const keys = currentFilter === 'All'
       ? orderLayout.all
       : orderLayout.filters.find((filter) => filter.name === currentFilter)?.products || [];
-    const ordered = sortProducts(keys.map((key) => byKey.get(key)).filter(Boolean), sortBy, rankings);
+    // Flavors not for sale online (their product in the back office) are left out.
+    const ordered = sortProducts(keys.map((key) => byKey.get(key)).filter((product) => product && !(product.kind === 'take-home' && isHiddenFlavor(product.name))), sortBy, rankings);
     if (!filterText) return ordered;
     const text = filterText.toLowerCase();
     return ordered.filter((product) =>
       `${product.title} ${product.badge || ''} ${product.description || ''} ${getSearchTags(product).join(' ')} ${product.filterTags.join(' ')}`.toLowerCase().includes(text)
     );
-  }, [currentFilter, filterText, orderLayout, sortBy, rankings]);
+  }, [currentFilter, filterText, orderLayout, sortBy, rankings, takeHomeSizes]);
 
   // The cart as last read from storage. A cart that came from storage is never written
   // back: another tab may already have changed it again (for example, emptied it at checkout).
@@ -976,17 +733,21 @@ function OrderSection({
                       tabIndex={isDrawerBuilderProduct(product) ? 0 : undefined}
                       aria-label={isDrawerBuilderProduct(product) ? `Build ${product.title}` : undefined}
                     >
-                      <img
-                        loading="lazy"
-                        decoding="async"
-                        className={`flavor-showcase-image flavor-showcase-image-default${productImages.hoverImage ? '' : ' flavor-showcase-image-solo'}`}
-                        src={productImages.defaultImage}
-                        alt={product.title}
-                      />
+                      {productImages.carousel ? (
+                        <PhotoCarousel photos={productImages.carousel} alt={product.title} />
+                      ) : (
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          className={`flavor-showcase-image flavor-showcase-image-default${productImages.hoverImage ? '' : ' flavor-showcase-image-solo'}`}
+                          src={productImages.defaultImage}
+                          alt={product.title}
+                        />
+                      )}
                       {productImages.hoverImage ? (
                         <img className="flavor-showcase-image flavor-showcase-image-hover" src={productImages.hoverImage} alt="" aria-hidden="true" loading="lazy" decoding="async" />
                       ) : null}
-                      {productImages.phoneImage ? (
+                      {productImages.phoneImage && !productImages.carousel ? (
                         <img className="flavor-showcase-image flavor-showcase-image-phone" src={productImages.phoneImage} alt="" aria-hidden="true" loading="lazy" decoding="async" />
                       ) : null}
                       {(product.id === 'ice-cream-sandwiches' || product.id === 'homemade-waffle-cones') && !soldOut ? (
@@ -1008,7 +769,7 @@ function OrderSection({
                           <span className="holiday-frame-tag">Holiday Flavor</span>
                         </div>
                       ) : null}
-                      {soldOut ? <span className="out-of-stock-badge">Out of Stock</span> : null}
+                      {soldOut ? <span className="out-of-stock-badge">{flavorUnavailableReason(product.name)}</span> : null}
                       {soldOut || product.kind === 'take-home' || product.id === 'ice-cream-sandwiches' || product.id === 'homemade-waffle-cones' ? null : product.id === 'ice-cream-cake' || product.id === 'take-home-scoops' || product.id === 'party-box' || product.id === 'affogato' || product.id === 'drinks-floats' ? (
                         <button type="button" className="flavor-image-add-button" onClick={(event) => { event.stopPropagation(); addShowcaseProduct(product); }}>
                           Build

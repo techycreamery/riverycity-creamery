@@ -21,7 +21,7 @@ import cottonCandyScoop from '../assets/scoops/cotton_candy_scoop.png';
 import pistachioScoop from '../assets/scoops/pistachio_scoop.png';
 import mooseTracksScoop from '../assets/scoops/moose_tracks_scoop.png';
 import { getContainerImage } from './containerImages';
-import { isOutOfStockFlavor } from './hiddenProducts';
+import { flavorUnavailableReason, isOutOfStockFlavor } from './hiddenProducts';
 
 const prepackagedHref = '/order?filter=Prepackaged';
 
@@ -81,7 +81,7 @@ function FlavorTile({ flavor, className, openCart, price }) {
   const href = `/order?filter=Prepackaged`;
   return (
     <article className={`jh-product ${className}`} role="listitem">
-      <a className={`jh-product-tile ${flavor.tileClass || ''}`} href={href} onClick={add} aria-label={soldOut ? `${flavor.name} (out of stock)` : `Add a pint of ${flavor.name} to your cart`}>
+      <a className={`jh-product-tile ${flavor.tileClass || ''}`} href={href} onClick={add} aria-label={soldOut ? `${flavor.name} (${flavorUnavailableReason(flavor.name).toLowerCase()})` : `Add a pint of ${flavor.name} to your cart`}>
         <img loading="lazy" decoding="async" src={flavor.image} alt="" />
         <span className="jh-plus" aria-hidden="true">+</span>
       </a>

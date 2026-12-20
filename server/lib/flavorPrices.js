@@ -15,13 +15,41 @@ const RELOAD_MS = 60 * 1000;
 const norm = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
 
 let byFlavor = new Map(); // norm(flavor) -> { flavor, sizes: [{ name, short, cents, icon }] }
+// norm(flavor) -> { flavor, online, inStore, available, reason, photos, photoStyle }, for every
+// flavor that has a product: whether the website sells it, whether it can be
+// bought now (and why not), and the pictures it shows.
+let statusByFlavor = new Map();
 let loadedAt = 0;
 let loading = null;
+
+const onlineOf = (item) => (item.onlineSale === undefined ? item.active !== false : Boolean(item.onlineSale));
+const photoUrl = (ref) => (String(ref).startsWith('asset:') ? ref : `/api/media/${ref}`);
+
+function statusFrom(items, reasons = []) {
+  const reasonName = new Map(reasons.map((reason) => [reason._id, reason.name]));
+  const next = new Map();
+  for (const item of items) {
+    if (item.type !== 'sellable' || !item.siteFlavor) continue;
+    const key = norm(item.siteFlavor);
+    if (next.has(key) && !onlineOf(item)) continue; // an online product wins over a duplicate that isn't
+    const available = item.available !== false;
+    next.set(key, {
+      flavor: item.siteFlavor,
+      online: onlineOf(item),
+      inStore: item.inStoreSale === undefined ? item.active !== false : Boolean(item.inStoreSale),
+      available,
+      reason: available ? '' : reasonName.get(item.unavailableReasonId) || 'Unavailable',
+      photos: (item.sitePhotos || []).map(photoUrl),
+      photoStyle: item.photoStyle === 'carousel' || (item.sitePhotos || []).length > 2 ? 'carousel' : 'hover'
+    });
+  }
+  return next;
+}
 
 function fromItems(items) {
   const next = new Map();
   for (const item of items) {
-    if (item.type !== 'sellable' || item.active === false || !item.siteFlavor || !item.sizes?.length) continue;
+    if (item.type !== 'sellable' || !onlineOf(item) || !item.siteFlavor || !item.sizes?.length) continue;
     const key = norm(item.siteFlavor);
     if (next.has(key)) continue;
     next.set(key, {
@@ -34,10 +62,10 @@ function fromItems(items) {
 
 async function reload() {
   if (!loading) {
-    loading = catalogItems
-      .list({ type: 'sellable' })
-      .then((items) => {
+    loading = Promise.all([catalogItems.list({ type: 'sellable' }), require('./unavailableReasons').list()])
+      .then(([items, reasons]) => {
         byFlavor = fromItems(items);
+        statusByFlavor = statusFrom(items, reasons);
         loadedAt = Date.now();
       })
       .catch((error) => console.error('Flavor prices could not load:', error.message))
@@ -70,10 +98,23 @@ function allFlavorSizes() {
   return Object.fromEntries([...byFlavor.values()].map(({ flavor, sizes }) => [flavor, sizes.map(({ cents, ...size }) => ({ ...size, price: cents / 100 }))]));
 }
 
-// For tests: use these products instead of the database.
-function setForTest(items) {
+// A flavor's status from its product, or null when it has none (the website's own lists then decide).
+function statusFor(flavor) {
+  fresh();
+  return statusByFlavor.get(norm(flavor)) || null;
+}
+
+// { flavor name: { online, available, reason, photos, photoStyle } } for the website and app.
+function allFlavorStatus() {
+  fresh();
+  return Object.fromEntries([...statusByFlavor.values()].map(({ flavor, inStore, ...status }) => [flavor, status]));
+}
+
+// For tests: use these products (and reasons) instead of the database.
+function setForTest(items, reasons = []) {
   byFlavor = fromItems(items);
+  statusByFlavor = statusFrom(items, reasons);
   loadedAt = Date.now() + 365 * 24 * 60 * 60 * 1000;
 }
 
-module.exports = { ready, reload, sizesFor, allFlavorSizes, setForTest, norm };
+module.exports = { ready, reload, sizesFor, allFlavorSizes, statusFor, allFlavorStatus, setForTest, norm };

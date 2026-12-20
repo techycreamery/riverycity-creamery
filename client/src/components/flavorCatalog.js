@@ -1,6 +1,6 @@
-import { isHiddenFlavor } from './hiddenProducts';
+import { isHiddenFlavor, isOutOfStockFlavor } from './hiddenProducts';
 
-const allTakeHomeFlavors = [
+export const allTakeHomeFlavors = [
   { name: 'Vanilla Sweet Cream', badge: 'Classic', imageClass: 'flavor-image-sweet-cream', veganOption: true },
   { name: 'French Vanilla', badge: 'Classic', imageClass: 'flavor-image-french-vanilla' },
   { name: 'Chocolate', badge: 'Classic', imageClass: 'flavor-image-chocolate', veganOption: true },
@@ -80,3 +80,9 @@ const allTakeHomeFlavors = [
 export const takeHomeFlavors = allTakeHomeFlavors.filter((flavor) => !isHiddenFlavor(flavor.name));
 
 export const takeHomeFlavorNames = takeHomeFlavors.map((flavor) => flavor.name);
+
+// Flavors a customer can choose right now: for sale online and available (their
+// product in the back office, once it has loaded). For the builders' flavor lists.
+export function orderableFlavorNames() {
+  return allTakeHomeFlavors.map((flavor) => flavor.name).filter((name) => !isHiddenFlavor(name) && !isOutOfStockFlavor(name));
+}

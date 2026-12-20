@@ -61,4 +61,28 @@ function cleanList(list, { training = false } = {}) {
     }));
 }
 
-module.exports = { MEDIA_DIR, MAX_BYTES, FILE_PATTERN, MediaError, save, cleanList };
+// Photos are kept in the database: the server's disk is wiped on every redeploy,
+// and product photos show on the website. The back office shrinks a photo before
+// sending it. Videos are too big for the database and stay on disk.
+const MAX_DB_IMAGE_BYTES = 4 * 1024 * 1024;
+let files = null;
+const mediaFiles = () => (files ||= require('./store').collection('media_files'));
+
+async function store(buffer, mimeType, originalName = '') {
+  const type = TYPES[String(mimeType || '').split(';')[0].trim().toLowerCase()];
+  if (type?.kind !== 'image') return save(buffer, mimeType, originalName);
+  if (!buffer || !buffer.length) throw new MediaError('That file is empty.');
+  if (buffer.length > MAX_DB_IMAGE_BYTES) throw new MediaError('That photo is too big. The limit is 4 MB.');
+  const file = `${crypto.randomBytes(16).toString('hex')}.${type.ext}`;
+  await mediaFiles().insert({ _id: file, mime: String(mimeType).split(';')[0].trim().toLowerCase(), data: buffer.toString('base64'), bytes: buffer.length, createdAt: new Date().toISOString() });
+  return { file, url: `/api/media/${file}`, type: 'image', name: String(originalName || '').replace(/[^\w .()-]/g, '').slice(0, 120), size: buffer.length };
+}
+
+// A photo kept in the database, or null.
+async function read(file) {
+  if (!FILE_PATTERN.test(String(file || ''))) return null;
+  const entry = await mediaFiles().get(file);
+  return entry ? { mime: entry.mime, buffer: Buffer.from(entry.data, 'base64') } : null;
+}
+
+module.exports = { MEDIA_DIR, MAX_BYTES, MAX_DB_IMAGE_BYTES, FILE_PATTERN, MediaError, save, store, read, cleanList };

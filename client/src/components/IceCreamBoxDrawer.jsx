@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { takeHomeFlavorNames } from './flavorCatalog';
+import { orderableFlavorNames } from './flavorCatalog';
 
 const boxOptions = [
   { name: 'Classic Box', servings: '4 - 6 guests', price: 24.95 },
@@ -7,7 +7,8 @@ const boxOptions = [
   { name: 'Celebration Box', servings: '12 - 16 guests', price: 58.0 }
 ];
 
-const boxFlavorOptions = takeHomeFlavorNames;
+// Flavors for sale online and available now (their products in the back office).
+const boxFlavorOptions = () => orderableFlavorNames();
 
 const toppingOptions = ['Hot Fudge', 'Caramel', 'Peanut Butter Sauce', 'Rainbow Sprinkles', 'Chocolate Sprinkles', 'Crushed Oreos', 'Cookie Crumble'];
 
@@ -21,7 +22,7 @@ function currency(value) {
 function defaultConfig() {
   return {
     boxType: boxOptions[0].name,
-    flavor: boxFlavorOptions[0],
+    flavor: boxFlavorOptions()[0],
     topping: toppingOptions[0],
     note: ''
   };
@@ -36,7 +37,7 @@ function configFromCartItem(cartItem) {
 
   return {
     boxType: saved.boxType || boxOptions[0].name,
-    flavor: saved.flavor || boxFlavorOptions[0],
+    flavor: saved.flavor || boxFlavorOptions()[0],
     topping: saved.topping || toppingOptions[0],
     note: saved.note || ''
   };
@@ -116,7 +117,7 @@ function IceCreamBoxDrawer({ open, withCart, onClose, onAddBox, initialBox }) {
               value={config.flavor}
               onChange={(event) => setConfig((current) => ({ ...current, flavor: event.target.value }))}
             >
-              {boxFlavorOptions.map((option) => (
+              {boxFlavorOptions().map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>

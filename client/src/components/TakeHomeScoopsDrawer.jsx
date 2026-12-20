@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { takeHomeFlavorNames } from './flavorCatalog';
+import { orderableFlavorNames } from './flavorCatalog';
 
 const scoopSizeOptions = [
   { name: 'Kids', count: 1, price: 5.0 },
@@ -10,7 +10,8 @@ const scoopSizeOptions = [
 
 const vesselOptions = ['Cup', 'Cone'];
 
-const scoopFlavorOptions = takeHomeFlavorNames;
+// Flavors for sale online and available now (their products in the back office).
+const scoopFlavorOptions = () => orderableFlavorNames();
 
 const sauceOptions = ['Fudge', 'Salted Caramel', 'Peanut Butter Sauce', 'Mango Lime Couli', 'Strawberry Compote', 'Blackberry Compote', 'Peach Compote', 'Huckleberry Compote'];
 const toppingOptions = ['Rainbow Sprinkles', 'Chocolate Sprinkles', 'Cookie Crumble', 'Crushed Oreos', 'Peanuts', 'Marshmallows', 'Brownie Bits'];
@@ -29,7 +30,7 @@ function currency(value) {
 }
 
 function buildFlavorList(count, savedFlavors = []) {
-  return Array.from({ length: count }, (_, index) => savedFlavors[index] || scoopFlavorOptions[index] || scoopFlavorOptions[0]);
+  return Array.from({ length: count }, (_, index) => savedFlavors[index] || scoopFlavorOptions()[index] || scoopFlavorOptions()[0]);
 }
 
 function defaultConfig() {
@@ -104,7 +105,7 @@ function TakeHomeScoopsDrawer({ open, withCart, onClose, onAddScoops, initialSco
       ...current,
       scoopSize: selected.name,
       flavors: current.allSameFlavor
-        ? Array.from({ length: selected.count }, () => current.flavors[0] || scoopFlavorOptions[0])
+        ? Array.from({ length: selected.count }, () => current.flavors[0] || scoopFlavorOptions()[0])
         : buildFlavorList(selected.count, current.flavors)
     }));
   };
@@ -197,7 +198,7 @@ function TakeHomeScoopsDrawer({ open, withCart, onClose, onAddScoops, initialSco
                       ...current,
                       allSameFlavor: event.target.checked,
                       flavors: event.target.checked
-                        ? Array.from({ length: selectedSize.count }, () => current.flavors[0] || scoopFlavorOptions[0])
+                        ? Array.from({ length: selectedSize.count }, () => current.flavors[0] || scoopFlavorOptions()[0])
                         : buildFlavorList(selectedSize.count, current.flavors)
                     }))
                   }
@@ -219,7 +220,7 @@ function TakeHomeScoopsDrawer({ open, withCart, onClose, onAddScoops, initialSco
                   }))
                 }
               >
-                {scoopFlavorOptions.map((option) => (
+                {scoopFlavorOptions().map((option) => (
                   <option key={option} value={option}>
                     {option}
                   </option>
@@ -241,7 +242,7 @@ function TakeHomeScoopsDrawer({ open, withCart, onClose, onAddScoops, initialSco
                     })
                   }
                 >
-                  {scoopFlavorOptions.map((option) => (
+                  {scoopFlavorOptions().map((option) => (
                     <option key={option} value={option}>
                       {option}
                     </option>

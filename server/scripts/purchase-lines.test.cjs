@@ -63,7 +63,7 @@ test('a flavor with its own sizes is priced from them at checkout; others use th
   assert.equal(pricing.unitPriceCents({ productId: 'take-home', flavor: 'Chocolate', size: 'Pint' }), 850);
   assert.equal(pricing.unitPriceCents({ productId: 'take-home', flavor: 'chocolate', size: 'Pie Tin' }), 2000);
   assert.throws(() => pricing.unitPriceCents({ productId: 'take-home', flavor: 'Chocolate', size: 'Quart' }), /doesn't come in Quart/);
-  assert.equal(pricing.unitPriceCents({ productId: 'take-home', flavor: 'Lemon', size: 'Pint' }), 795, 'not selling: the usual price');
+  assert.throws(() => pricing.unitPriceCents({ productId: 'take-home', flavor: 'Lemon', size: 'Pint' }), /Lemon is not sold online/, 'not for sale online: refused');
   assert.equal(pricing.unitPriceCents({ productId: 'take-home', flavor: 'Mango Lime', size: 'Quart' }), 1195);
   assert.deepEqual(flavorPrices.allFlavorSizes(), { Chocolate: [{ name: 'Pint', short: '', icon: '', price: 8.5 }, { name: 'Pie Tin', short: '', icon: '', price: 20 }] });
   flavorPrices.setForTest([]);

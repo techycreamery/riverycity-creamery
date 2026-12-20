@@ -217,6 +217,30 @@ function cleanOnHand(value) {
 }
 
 // Cleans what the form sends. Throws CatalogError with a message for the user.
+// Where a product sells and whether it can be bought now, and the pictures the
+// website uses for it.
+//   onlineSale / inStoreSale  sold on the website / at the counter ("active" is
+//                             either; older products only had that).
+//   available                 false with unavailableReasonId (lib/unavailableReasons.js)
+//                             while it can't be bought: the website shows the reason.
+//   sitePhotos                pictures the website shows, in order: "asset:<path>" (a
+//                             picture built into the website) or an uploaded file.
+//   photoStyle                'hover' (the second shows on hover; at most two) or 'carousel'.
+const SITE_ASSET = /^asset:[a-z0-9_\-/]+\.(png|jpe?g|svg|webp)$/i;
+function cleanSaleSettings(input) {
+  const both = input.active !== false;
+  const onlineSale = input.onlineSale === undefined ? both : Boolean(input.onlineSale);
+  const inStoreSale = input.inStoreSale === undefined ? both : Boolean(input.inStoreSale);
+  const available = input.available !== false;
+  const unavailableReasonId = available ? '' : String(input.unavailableReasonId || '').slice(0, 64);
+  if (!available && !unavailableReasonId) throw new CatalogError("Choose why it's unavailable.");
+  const sitePhotos = [...new Set((Array.isArray(input.sitePhotos) ? input.sitePhotos : []).map(String))]
+    .filter((ref) => SITE_ASSET.test(ref) || media.FILE_PATTERN.test(ref))
+    .slice(0, 12);
+  const photoStyle = sitePhotos.length > 2 || input.photoStyle === 'carousel' ? 'carousel' : 'hover';
+  return { onlineSale, inStoreSale, active: onlineSale || inStoreSale, available, unavailableReasonId, sitePhotos, photoStyle };
+}
+
 function cleanItem(input, existingItems = [], selfId = '') {
   const type = ['product', 'equipment', 'sellable'].includes(input.type) ? input.type : 'ingredient';
   const name = String(input.name || '').trim().slice(0, 120);
@@ -328,6 +352,7 @@ function cleanItem(input, existingItems = [], selfId = '') {
     }
     item.sizes = cleanPurchaseLines(input.sizes, item.recipeId ? byId.get(item.recipeId) : null);
     if (item.sizes.length) item.price = item.sizes[0].price;
+    Object.assign(item, cleanSaleSettings(input));
     item.yieldQuantity = 1;
     item.yieldUnit = 'each';
     item.priceUnit = 'each';

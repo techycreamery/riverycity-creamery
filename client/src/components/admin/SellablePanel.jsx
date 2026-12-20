@@ -3,6 +3,8 @@ import { useUnsavedChanges } from './UnsavedChanges';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { amountForSave, formatAmount } from './amounts';
 import MediaManager from './MediaManager';
+import SellingSettings from './SellingSettings';
+import SitePhotosPicker from './SitePhotosPicker';
 import { AllergenSummary } from './Allergens';
 import { UnitSelect } from './CatalogPanel';
 import PurchaseLines, { defaultPurchaseLines, linesForForm, linesForSave } from './PurchaseLines';
@@ -40,7 +42,12 @@ const blank = (category) => ({
   components: [],
   notes: '',
   media: [],
-  active: true,
+  onlineSale: true,
+  inStoreSale: true,
+  available: true,
+  unavailableReasonId: '',
+  sitePhotos: [],
+  photoStyle: 'hover',
   siteFlavor: '',
   recipeId: '',
   lines: kindFor(category) === 'ice-cream' ? defaultPurchaseLines() : []
@@ -48,10 +55,27 @@ const blank = (category) => ({
 // The flavors on the website, for "Sells on the website as".
 const SITE_FLAVORS = showcaseProducts.filter((product) => product.kind === 'take-home').map((product) => product.title);
 
+// A product's row: where it sells, and whether it can be bought now.
+function saleBadges(item, reasons) {
+  const online = item.onlineSale === undefined ? item.active !== false : item.onlineSale;
+  const inStore = item.inStoreSale === undefined ? item.active !== false : item.inStoreSale;
+  const badges = [];
+  if (!online && !inStore) badges.push(['Not selling', 'recipe-stage-archived']);
+  else if (!online) badges.push(['In store only', 'recipe-stage-testing']);
+  else if (!inStore) badges.push(['Online only', 'recipe-stage-testing']);
+  if (item.available === false) badges.push([reasons.find((reason) => reason._id === item.unavailableReasonId)?.name || 'Unavailable', 'recipe-stage-unavailable']);
+  return badges.map(([text, tone]) => (
+    <span key={text} className={`recipe-stage ${tone}`}>
+      {text}
+    </span>
+  ));
+}
+
 function SellablePanel({ request, canEdit, authHeaders }) {
   const sizeNames = useTakeHomeSizeNames();
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [reasons, setReasons] = useState([]);
   const [units, setUnits] = useState([]);
   const [dimensions, setDimensions] = useState({});
   const [suppliers, setSuppliers] = useState([]);
@@ -78,6 +102,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
       const payload = await request('/catalog');
       setItems(payload.items || []);
       setCategories(payload.categories || []);
+      setReasons(payload.unavailableReasons || []);
       setOrphans(payload.orderedWithoutProduct || []);
       setUnits(payload.units || []);
       setDimensions(payload.dimensions || {});
@@ -237,7 +262,12 @@ function SellablePanel({ request, canEdit, authHeaders }) {
       components: (item.components || []).map((line) => ({ ...line, quantity: formatAmount(line.quantity, line.unit) })),
       notes: item.notes || '',
       media: item.media || [],
-      active: item.active !== false,
+      onlineSale: item.onlineSale === undefined ? item.active !== false : item.onlineSale,
+      inStoreSale: item.inStoreSale === undefined ? item.active !== false : item.inStoreSale,
+      available: item.available !== false,
+      unavailableReasonId: item.unavailableReasonId || '',
+      sitePhotos: item.sitePhotos || [],
+      photoStyle: item.photoStyle || 'hover',
       siteFlavor: item.siteFlavor || '',
       recipeId: item.recipeId || '',
       lines: linesForForm(item.sizes)
@@ -258,7 +288,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
     previewTimer.current = setTimeout(async () => {
       try {
         const { media: _media, ...draft } = forSave(form);
-        const payload = await request('/catalog/preview', { method: 'POST', body: { ...draft, name: draft.name || 'Draft', id: selectedId || '__draft__' } });
+        const payload = await request('/catalog/preview', { method: 'POST', body: { ...draft, available: true, name: draft.name || 'Draft', id: selectedId || '__draft__' } });
         setPreview(payload.item ? payload.item : { previewError: payload.error });
       } catch {
         setPreview(null);
@@ -548,7 +578,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
                 <span className="admin-row-main">
                   <strong>
                     {item.name}
-                    {item.active === false ? <span className="recipe-stage recipe-stage-archived">Not selling</span> : null}
+                    {saleBadges(item, reasons)}
                   </strong>
                   <span>
                     {categoryOf(item)?.name || 'No category'}
@@ -685,22 +715,6 @@ function SellablePanel({ request, canEdit, authHeaders }) {
                           {item.name}
                         </option>
                       ))}
-                    </select>
-                  </label>
-                  <label>
-                    Sells on the website as
-                    <select value={form.siteFlavor} onChange={(event) => set('siteFlavor', event.target.value)} disabled={!canEdit}>
-                      <option value="">Not on the website</option>
-                      {form.siteFlavor && !SITE_FLAVORS.includes(form.siteFlavor) ? <option value={form.siteFlavor}>{form.siteFlavor} (not on the site now)</option> : null}
-                      {SITE_FLAVORS.map((flavor) => {
-                        const taken = siteFlavorOwner(flavor);
-                        return (
-                          <option key={flavor} value={flavor} disabled={Boolean(taken)}>
-                            {flavor}
-                            {taken ? ` (${taken})` : ''}
-                          </option>
-                        );
-                      })}
                     </select>
                   </label>
                 </div>
@@ -849,12 +863,33 @@ function SellablePanel({ request, canEdit, authHeaders }) {
               />
             ) : null}
 
-            <label className="admin-inline-check">
-              <input type="checkbox" checked={form.active} onChange={(event) => set('active', event.target.checked)} disabled={!canEdit} />
-              Currently selling
-            </label>
+            <SellingSettings
+              form={form}
+              set={set}
+              canEdit={canEdit}
+              canManageReasons={canEdit}
+              siteFlavors={SITE_FLAVORS}
+              siteFlavorOwner={siteFlavorOwner}
+              isFlavor={form.kind === 'ice-cream'}
+              categoryName={categoryById[form.categoryId]?.name}
+              reasons={reasons}
+              onReasons={setReasons}
+              request={request}
+              setError={setError}
+            />
 
             <MediaManager media={form.media || []} onChange={(next) => set('media', next)} authHeaders={authHeaders} canEdit={canEdit} />
+
+            {form.kind === 'ice-cream' && form.siteFlavor ? (
+              <SitePhotosPicker
+                flavor={form.siteFlavor}
+                media={form.media || []}
+                sitePhotos={form.sitePhotos}
+                photoStyle={form.photoStyle}
+                onChange={(sitePhotos, photoStyle) => setForm((current) => ({ ...current, sitePhotos, photoStyle }))}
+                canEdit={canEdit}
+              />
+            ) : null}
 
             <label>
               Notes
