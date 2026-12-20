@@ -7497,3 +7497,4 @@ body.size-sheet-open .cart-total-bar {
 .notify-item .notify-avatar { flex: none; margin-top: 2px; }
 .order-note-by { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 0.85rem; color: #5b7480; }
 .order-history-by { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
+.admin-split.is-single > .admin-split-detail { display: none; }

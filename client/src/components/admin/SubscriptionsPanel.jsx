@@ -274,7 +274,7 @@ export default function SubscriptionsPanel({ request, onCompose, onOpenOrder }) 
           )}
         </div>
       ) : (
-        <div className="admin-split">
+        <div className={`admin-split${!selected ? ' is-single' : ''}`}>
           <div className="admin-card admin-split-list">
             <div className="admin-panel-head">
               <h2>Subscribers</h2>
@@ -376,9 +376,7 @@ export default function SubscriptionsPanel({ request, onCompose, onOpenOrder }) 
             </div>
           </div>
           <div className="admin-card admin-split-detail">
-            {!selected ? (
-              <p className="admin-muted">Choose a subscriber to see and manage their subscription.</p>
-            ) : (
+            {!selected ? null : (
               <>
                 <div className="admin-panel-head">
                   <div>

@@ -35,7 +35,7 @@ function ChatsPanel({ request, onCompose, onOpenOrder, onRefreshOverview }) {
   };
 
   return (
-    <div className="admin-split">
+    <div className={`admin-split${!selected && !error ? ' is-single' : ''}`}>
       <div className="admin-card admin-split-list">
         <div className="admin-panel-head">
           <h2>Online chats</h2>
@@ -63,9 +63,7 @@ function ChatsPanel({ request, onCompose, onOpenOrder, onRefreshOverview }) {
         </div>
       </div>
       <div className="admin-card admin-split-detail">
-        {!selected ? (
-          <p className="admin-muted">Choose a chat to read it.</p>
-        ) : (
+        {!selected ? null : (
           <>
             <div className="admin-panel-head">
               <div>

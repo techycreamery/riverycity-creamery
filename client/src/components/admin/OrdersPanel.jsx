@@ -301,7 +301,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
     });
 
   return (
-    <div className="admin-split admin-records">
+    <div className={`admin-split admin-records${(!selected || !visible.includes(selected)) && !error ? ' is-single' : ''}`}>
       <div className="admin-card admin-split-list">
         <div className="admin-panel-head">
           <h2>{ORDER_FILTERS.find((entry) => entry.id === filter)?.label || 'Orders'} orders</h2>
@@ -373,9 +373,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
       </div>
 
       <div className="admin-card admin-split-detail">
-        {!selected || !visible.includes(selected) ? (
-          <p className="admin-muted">Choose an order to see details, change its status, or contact the customer.</p>
-        ) : (
+        {!selected || !visible.includes(selected) ? null : (
           <>
             <div className="admin-panel-head">
               <div>

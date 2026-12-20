@@ -187,7 +187,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
   };
 
   return (
-    <div className="admin-split admin-records">
+    <div className={`admin-split admin-records${(!selected || !visible.includes(selected)) && !error ? ' is-single' : ''}`}>
       <div className="admin-card admin-split-list">
         <div className="admin-panel-head">
           <h2>Customers</h2>
@@ -256,9 +256,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
         </div>
       </div>
       <div className="admin-card admin-split-detail">
-        {!selected || !visible.includes(selected) ? (
-          <p className="admin-muted">Choose a customer to see and edit their details.</p>
-        ) : (
+        {!selected || !visible.includes(selected) ? null : (
           <>
             <div className="admin-panel-head">
               <div>
