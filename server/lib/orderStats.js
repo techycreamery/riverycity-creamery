@@ -11,7 +11,9 @@ const CACHE_MS = 5 * 60 * 1000;
 function orderedCounts(orders, now = new Date()) {
   const counts = Object.fromEntries(WINDOWS.map((days) => [String(days), {}]));
   for (const order of orders) {
-    if (order.status === 'Cancelled' || order.paymentTestMode) continue;
+    // Every order that wasn't cancelled counts, including ones paid while
+    // checkout ran on Stripe's test mode (party night): real customers ordered them.
+    if (order.status === 'Cancelled') continue;
     const age = now - new Date(order.createdAt || 0);
     for (const item of order.items || []) {
       const key = ratings.productKeyOf(item);
