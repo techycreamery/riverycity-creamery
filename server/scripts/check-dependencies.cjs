@@ -48,13 +48,30 @@ const json = (text, fallback) => {
 };
 const major = (version) => Number(String(version || '').replace(/^[^\d]*/, '').split('.')[0]);
 const minor = (version) => Number(String(version || '').replace(/^[^\d]*/, '').split('.')[1]);
+const parts = (version) => String(version || '').replace(/^[^\d]*/, '').split(/[.-]/).slice(0, 3).map(Number);
+// Negative when a is older than b.
+function compare(a, b) {
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i += 1) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  return 0;
+}
 function kindOf(current, latest) {
-  if (!current || !latest || current === latest) return 'current';
+  // npm sometimes reports an older "latest" (e.g. Expo's previous SDK); never call a downgrade an update.
+  if (!current || !latest || compare(latest, current) <= 0) return 'current';
   if (major(latest) > major(current)) return 'major';
   // Before 1.0, a minor bump (0.81 → 0.86) can break things like a major one.
   if (major(current) === 0 && minor(latest) > minor(current)) return 'major';
   if (minor(latest) > minor(current)) return 'minor';
   return 'patch';
+}
+
+// npm audit sometimes "fixes" by going back to an old version (e.g. Expo 52); that isn't a fix.
+function fixText(fix, installedVersions) {
+  if (fix === true) return 'npm audit fix';
+  if (!fix || typeof fix !== 'object') return 'No fix yet';
+  const have = installedVersions[fix.name]?.version;
+  if (have && compare(fix.version, have) < 0) return 'No fix yet (npm only suggests going back to an older version)';
+  return `${fix.name} ${fix.version}${fix.isSemVerMajor ? ' (major upgrade)' : ''}`;
 }
 
 function checkApp(app) {
@@ -83,9 +100,11 @@ function checkApp(app) {
   const installedVersions = json(run('npm', ['ls', '--depth=0', '--json'], cwd), {}).dependencies || {};
   const outdated = json(run('npm', ['outdated', '--json'], cwd), {});
   for (const [name, range] of Object.entries(direct)) {
-    const info = outdated[name] || {};
+    // npm lists one entry per dependent when several packages depend on it; use this app's own.
+    const entries = [].concat(outdated[name] || []);
+    const info = entries.find((entry) => !entry.dependent || entry.dependent === path.basename(cwd) || entry.dependent === pkg.name) || entries[0] || {};
     const current = info.current || installedVersions[name]?.version || '';
-    const latest = info.latest || current;
+    const latest = info.latest && compare(info.latest, current) > 0 ? info.latest : current;
     result.packages.push({
       name, range, dev: Boolean(pkg.devDependencies?.[name]), current, wanted: info.wanted || current, latest,
       update: kindOf(current, latest)
@@ -100,7 +119,7 @@ function checkApp(app) {
     severity: entry.severity,
     direct: Boolean(entry.isDirect),
     title: (entry.via || []).map((via) => (typeof via === 'object' ? via.title : '')).filter(Boolean)[0] || `Through ${(entry.via || []).filter((via) => typeof via === 'string').join(', ')}`,
-    fix: entry.fixAvailable === true ? 'npm audit fix' : entry.fixAvailable && typeof entry.fixAvailable === 'object' ? `${entry.fixAvailable.name} ${entry.fixAvailable.version}${entry.fixAvailable.isSemVerMajor ? ' (major upgrade)' : ''}` : 'No fix yet'
+    fix: fixText(entry.fixAvailable, installedVersions)
   })).sort((a, b) => ['critical', 'high', 'moderate', 'low', 'info'].indexOf(a.severity) - ['critical', 'high', 'moderate', 'low', 'info'].indexOf(b.severity));
   result.engines = pkg.engines || null;
   return result;

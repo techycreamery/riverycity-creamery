@@ -63,7 +63,8 @@
         {
           "color": "#073a50"
         }
-      ]
+      ],
+      "expo-status-bar"
     ]
   }
 }

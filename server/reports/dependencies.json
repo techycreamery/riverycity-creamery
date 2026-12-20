@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-20T14:22:55.136Z",
+  "checkedAt": "2026-12-20T14:35:37.404Z",
   "checkedWith": {
     "node": "v25.8.1",
     "npm": "11.11.1"
@@ -196,15 +196,6 @@
       "applied": [],
       "packages": [
         {
-          "name": "@expo/metro-runtime",
-          "range": "~6.1.2",
-          "dev": false,
-          "current": "6.1.2",
-          "wanted": "6.1.2",
-          "latest": "58.0.19",
-          "update": "major"
-        },
-        {
           "name": "@react-native-async-storage/async-storage",
           "range": "2.2.0",
           "dev": false,
@@ -214,120 +205,21 @@
           "update": "major"
         },
         {
-          "name": "expo",
-          "range": "^54.0.0",
+          "name": "@stripe/stripe-react-native",
+          "range": "0.81.0",
           "dev": false,
-          "current": "54.0.33",
-          "wanted": "54.0.38",
-          "latest": "57.0.34",
+          "current": "0.81.0",
+          "wanted": "0.81.0",
+          "latest": "0.88.0",
           "update": "major"
         },
         {
-          "name": "expo-constants",
-          "range": "~18.0.14",
+          "name": "react-native-web",
+          "range": "^0.21.0",
           "dev": false,
-          "current": "18.0.14",
-          "wanted": "18.0.14",
-          "latest": "58.0.16",
-          "update": "major"
-        },
-        {
-          "name": "expo-device",
-          "range": "~8.0.10",
-          "dev": false,
-          "current": "8.0.10",
-          "wanted": "8.0.10",
-          "latest": "58.0.5",
-          "update": "major"
-        },
-        {
-          "name": "expo-font",
-          "range": "~14.0.12",
-          "dev": false,
-          "current": "14.0.12",
-          "wanted": "14.0.12",
-          "latest": "58.0.12",
-          "update": "major"
-        },
-        {
-          "name": "expo-image-manipulator",
-          "range": "~14.0.8",
-          "dev": false,
-          "current": "14.0.8",
-          "wanted": "14.0.8",
-          "latest": "58.0.16",
-          "update": "major"
-        },
-        {
-          "name": "expo-image-picker",
-          "range": "~17.0.11",
-          "dev": false,
-          "current": "17.0.11",
-          "wanted": "17.0.11",
-          "latest": "58.0.10",
-          "update": "major"
-        },
-        {
-          "name": "expo-linear-gradient",
-          "range": "~15.0.8",
-          "dev": false,
-          "current": "15.0.8",
-          "wanted": "15.0.8",
-          "latest": "58.0.4",
-          "update": "major"
-        },
-        {
-          "name": "expo-notifications",
-          "range": "~0.32.17",
-          "dev": false,
-          "current": "0.32.17",
-          "wanted": "0.32.17",
-          "latest": "58.1.12",
-          "update": "major"
-        },
-        {
-          "name": "expo-secure-store",
-          "range": "~15.0.8",
-          "dev": false,
-          "current": "15.0.8",
-          "wanted": "15.0.8",
-          "latest": "58.0.4",
-          "update": "major"
-        },
-        {
-          "name": "expo-splash-screen",
-          "range": "~31.0.13",
-          "dev": false,
-          "current": "31.0.13",
-          "wanted": "31.0.13",
-          "latest": "58.0.15",
-          "update": "major"
-        },
-        {
-          "name": "expo-status-bar",
-          "range": "~3.0.9",
-          "dev": false,
-          "current": "3.0.9",
-          "wanted": "3.0.9",
-          "latest": "58.0.6",
-          "update": "major"
-        },
-        {
-          "name": "expo-web-browser",
-          "range": "~15.0.11",
-          "dev": false,
-          "current": "15.0.11",
-          "wanted": "15.0.11",
-          "latest": "58.1.0",
-          "update": "major"
-        },
-        {
-          "name": "react-native-gesture-handler",
-          "range": "~2.28.0",
-          "dev": false,
-          "current": "2.28.0",
-          "wanted": "2.28.0",
-          "latest": "3.5.1",
+          "current": "0.21.4",
+          "wanted": "0.21.4",
+          "latest": "0.22.0",
           "update": "major"
         },
         {
@@ -358,67 +250,31 @@
           "update": "minor"
         },
         {
-          "name": "@stripe/stripe-react-native",
-          "range": "0.50.3",
+          "name": "react-native-gesture-handler",
+          "range": "~3.3.0",
           "dev": false,
-          "current": "0.50.3",
-          "wanted": "0.50.3",
-          "latest": "0.88.0",
+          "current": "3.3.0",
+          "wanted": "3.3.0",
+          "latest": "3.5.1",
           "update": "minor"
         },
         {
           "name": "react",
-          "range": "19.1.0",
+          "range": "19.3.0",
           "dev": false,
-          "current": "19.1.0",
-          "wanted": "19.1.0",
+          "current": "19.3.0",
+          "wanted": "19.3.0",
           "latest": "19.3.1",
-          "update": "minor"
+          "update": "patch"
         },
         {
           "name": "react-dom",
-          "range": "19.1.0",
+          "range": "19.3.0",
           "dev": false,
-          "current": "19.1.0",
-          "wanted": "19.1.0",
+          "current": "19.3.0",
+          "wanted": "19.3.0",
           "latest": "19.3.1",
-          "update": "minor"
-        },
-        {
-          "name": "react-native",
-          "range": "0.81.5",
-          "dev": false,
-          "current": "0.81.5",
-          "wanted": "0.81.5",
-          "latest": "0.86.3",
-          "update": "minor"
-        },
-        {
-          "name": "react-native-safe-area-context",
-          "range": "~5.6.0",
-          "dev": false,
-          "current": "5.6.2",
-          "wanted": "5.6.2",
-          "latest": "5.11.1",
-          "update": "minor"
-        },
-        {
-          "name": "react-native-screens",
-          "range": "~4.16.0",
-          "dev": false,
-          "current": "4.16.0",
-          "wanted": "4.16.0",
-          "latest": "4.31.0",
-          "update": "minor"
-        },
-        {
-          "name": "react-native-web",
-          "range": "^0.21.0",
-          "dev": false,
-          "current": "0.21.4",
-          "wanted": "0.21.4",
-          "latest": "0.22.0",
-          "update": "minor"
+          "update": "patch"
         },
         {
           "name": "@expo-google-fonts/dm-mono",
@@ -446,303 +302,190 @@
           "wanted": "0.4.3",
           "latest": "0.4.3",
           "update": "current"
+        },
+        {
+          "name": "@expo/metro-runtime",
+          "range": "~58.0.19",
+          "dev": false,
+          "current": "58.0.19",
+          "wanted": "58.0.19",
+          "latest": "58.0.19",
+          "update": "current"
+        },
+        {
+          "name": "@expo/vector-icons",
+          "range": "^15.0.2",
+          "dev": false,
+          "current": "15.1.1",
+          "wanted": "15.1.1",
+          "latest": "15.1.1",
+          "update": "current"
+        },
+        {
+          "name": "expo",
+          "range": "^58.0.0",
+          "dev": false,
+          "current": "58.1.4",
+          "wanted": "58.1.4",
+          "latest": "58.1.4",
+          "update": "current"
+        },
+        {
+          "name": "expo-constants",
+          "range": "~58.0.16",
+          "dev": false,
+          "current": "58.0.16",
+          "wanted": "58.0.16",
+          "latest": "58.0.16",
+          "update": "current"
+        },
+        {
+          "name": "expo-device",
+          "range": "~58.0.5",
+          "dev": false,
+          "current": "58.0.5",
+          "wanted": "58.0.5",
+          "latest": "58.0.5",
+          "update": "current"
+        },
+        {
+          "name": "expo-font",
+          "range": "~58.0.12",
+          "dev": false,
+          "current": "58.0.12",
+          "wanted": "58.0.12",
+          "latest": "58.0.12",
+          "update": "current"
+        },
+        {
+          "name": "expo-image-manipulator",
+          "range": "~58.0.16",
+          "dev": false,
+          "current": "58.0.16",
+          "wanted": "58.0.16",
+          "latest": "58.0.16",
+          "update": "current"
+        },
+        {
+          "name": "expo-image-picker",
+          "range": "~58.0.10",
+          "dev": false,
+          "current": "58.0.10",
+          "wanted": "58.0.10",
+          "latest": "58.0.10",
+          "update": "current"
+        },
+        {
+          "name": "expo-linear-gradient",
+          "range": "~58.0.4",
+          "dev": false,
+          "current": "58.0.4",
+          "wanted": "58.0.4",
+          "latest": "58.0.4",
+          "update": "current"
+        },
+        {
+          "name": "expo-notifications",
+          "range": "~58.1.12",
+          "dev": false,
+          "current": "58.1.12",
+          "wanted": "58.1.12",
+          "latest": "58.1.12",
+          "update": "current"
+        },
+        {
+          "name": "expo-secure-store",
+          "range": "~58.0.4",
+          "dev": false,
+          "current": "58.0.4",
+          "wanted": "58.0.4",
+          "latest": "58.0.4",
+          "update": "current"
+        },
+        {
+          "name": "expo-splash-screen",
+          "range": "~58.0.15",
+          "dev": false,
+          "current": "58.0.15",
+          "wanted": "58.0.15",
+          "latest": "58.0.15",
+          "update": "current"
+        },
+        {
+          "name": "expo-status-bar",
+          "range": "~58.0.6",
+          "dev": false,
+          "current": "58.0.6",
+          "wanted": "58.0.6",
+          "latest": "58.0.6",
+          "update": "current"
+        },
+        {
+          "name": "expo-web-browser",
+          "range": "~58.1.0",
+          "dev": false,
+          "current": "58.1.0",
+          "wanted": "58.1.0",
+          "latest": "58.1.0",
+          "update": "current"
+        },
+        {
+          "name": "react-native",
+          "range": "0.88.2",
+          "dev": false,
+          "current": "0.88.2",
+          "wanted": "0.88.2",
+          "latest": "0.88.2",
+          "update": "current"
+        },
+        {
+          "name": "react-native-safe-area-context",
+          "range": "~5.11.1",
+          "dev": false,
+          "current": "5.11.1",
+          "wanted": "5.11.1",
+          "latest": "5.11.1",
+          "update": "current"
+        },
+        {
+          "name": "react-native-screens",
+          "range": "~4.31.0",
+          "dev": false,
+          "current": "4.31.0",
+          "wanted": "4.31.0",
+          "latest": "4.31.0",
+          "update": "current"
         }
       ],
       "vulnerabilities": {
         "info": 0,
-        "low": 1,
-        "moderate": 22,
-        "high": 15,
-        "critical": 3,
-        "total": 41
+        "low": 0,
+        "moderate": 3,
+        "high": 0,
+        "critical": 0,
+        "total": 3
       },
       "advisories": [
-        {
-          "name": "cross-spawn",
-          "severity": "critical",
-          "direct": false,
-          "title": "cross-spawn: Command injection on Windows when spawning batch files",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "shell-quote",
-          "severity": "critical",
-          "direct": false,
-          "title": "shell-quote quote() does not escape newlines in object .op values",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "tar",
-          "severity": "critical",
-          "direct": false,
-          "title": "node-tar applies PAX size override to intermediary GNU long-name/long-link headers, causing tar parser interpretation differential (file smuggling)",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "@react-navigation/core",
-          "severity": "high",
-          "direct": false,
-          "title": "Through query-string",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "@xmldom/xmldom",
-          "severity": "high",
-          "direct": false,
-          "title": "xmldom: Uncontrolled recursion in XML serialization leads to DoS",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "brace-expansion",
-          "severity": "high",
-          "direct": false,
-          "title": "brace-expansion: Large numeric range defeats documented `max` DoS protection",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "browserslist",
-          "severity": "high",
-          "direct": false,
-          "title": "Browserslist: Unbounded memory growth (no cache eviction) via distinct query results, leading to eventual OOM",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "compression",
-          "severity": "high",
-          "direct": false,
-          "title": "compression vulnerable to Denial of Service via memory leak on premature response close",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "decode-uri-component",
-          "severity": "high",
-          "direct": false,
-          "title": "decode-uri-component: Denial of service via exponential decoding of malformed percent-encoded input",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "image-size",
-          "severity": "high",
-          "direct": false,
-          "title": "image-size: JXL and HEIF parsers allow denial of service through infinite loops",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "js-yaml",
-          "severity": "high",
-          "direct": false,
-          "title": "JS-YAML: Quadratic-complexity DoS in merge key handling via repeated aliases",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "nanoid",
-          "severity": "high",
-          "direct": false,
-          "title": "nanoid: non-secure generators can loop indefinitely with negative size",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "node-forge",
-          "severity": "high",
-          "direct": false,
-          "title": "Forge: ASN.1 OID first arc truncation in asn1.oidToDer",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "postcss",
-          "severity": "high",
-          "direct": false,
-          "title": "PostCSS has XSS via Unescaped </style> in its CSS Stringify Output",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "query-string",
-          "severity": "high",
-          "direct": false,
-          "title": "Through decode-uri-component",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "source-map-js",
-          "severity": "high",
-          "direct": false,
-          "title": "source-map-js allows event-loop denial of service through indexed source-map section offsets",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "undici",
-          "severity": "high",
-          "direct": false,
-          "title": "undici vulnerable to HTTP header injection via Set-Cookie percent-decoding",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "ws",
-          "severity": "high",
-          "direct": false,
-          "title": "ws: Uninitialized memory disclosure",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "@expo/cli",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @react-native/dev-middleware, minimatch",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
         {
           "name": "@expo/fingerprint",
           "severity": "moderate",
           "direct": false,
           "title": "Through minimatch",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "@expo/metro-config",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through minimatch, postcss",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "@jest/transform",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through babel-plugin-istanbul",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "@react-native/babel-plugin-codegen",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @react-native/codegen",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "@react-native/babel-preset",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @react-native/babel-plugin-codegen",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "@react-native/codegen",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through glob",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "@react-native/community-cli-plugin",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @react-native/dev-middleware",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "@react-native/dev-middleware",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through chromium-edge-launcher",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "babel-jest",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @jest/transform, babel-plugin-istanbul",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "babel-plugin-istanbul",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through test-exclude",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "babel-preset-expo",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @react-native/babel-preset",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "baseline-browser-mapping",
-          "severity": "moderate",
-          "direct": false,
-          "title": "baseline-browser-mapping process termination on invalid input causes denial of service",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "chromium-edge-launcher",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through rimraf",
-          "fix": "expo 57.0.34 (major upgrade)"
+          "fix": "No fix yet (npm only suggests going back to an older version)"
         },
         {
           "name": "expo",
           "severity": "moderate",
           "direct": true,
-          "title": "Through @expo/cli, @expo/fingerprint, @expo/metro-config, babel-preset-expo",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "glob",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
-          "fix": "react-native 0.86.3 (major upgrade)"
+          "title": "Through @expo/fingerprint",
+          "fix": "No fix yet (npm only suggests going back to an older version)"
         },
         {
           "name": "minimatch",
           "severity": "moderate",
           "direct": false,
           "title": "minimatch has potential denial of service via globparts amplification",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "react-native",
-          "severity": "moderate",
-          "direct": true,
-          "title": "Through @react-native/codegen, @react-native/community-cli-plugin, babel-jest, glob",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "rimraf",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through glob",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "semver",
-          "severity": "moderate",
-          "direct": false,
-          "title": "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "terser",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Terser: Input sourcemap sourcesContent leaks, revealing input source code",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "test-exclude",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through glob",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "@babel/core",
-          "severity": "low",
-          "direct": false,
-          "title": "@babel/core: Arbitrary File Read via sourceMappingURL Comment",
-          "fix": "npm audit fix"
+          "fix": "No fix yet (npm only suggests going back to an older version)"
         }
       ],
       "engines": null
@@ -756,346 +499,80 @@
       "applied": [],
       "packages": [
         {
-          "name": "expo",
-          "range": "^54.0.0",
+          "name": "react",
+          "range": "19.3.0",
           "dev": false,
-          "current": "54.0.33",
-          "wanted": "54.0.38",
-          "latest": "57.0.34",
-          "update": "major"
+          "current": "19.3.0",
+          "wanted": "19.3.0",
+          "latest": "19.3.1",
+          "update": "patch"
+        },
+        {
+          "name": "expo",
+          "range": "^58.0.0",
+          "dev": false,
+          "current": "58.1.4",
+          "wanted": "58.1.4",
+          "latest": "58.1.4",
+          "update": "current"
         },
         {
           "name": "expo-status-bar",
-          "range": "~3.0.9",
+          "range": "~58.0.6",
           "dev": false,
-          "current": "3.0.9",
-          "wanted": "3.0.9",
+          "current": "58.0.6",
+          "wanted": "58.0.6",
           "latest": "58.0.6",
-          "update": "major"
-        },
-        {
-          "name": "react",
-          "range": "19.1.0",
-          "dev": false,
-          "current": "19.1.0",
-          "wanted": "19.1.0",
-          "latest": "19.3.1",
-          "update": "minor"
+          "update": "current"
         },
         {
           "name": "react-native",
-          "range": "0.81.5",
+          "range": "0.88.2",
           "dev": false,
-          "current": "0.81.5",
-          "wanted": "0.81.5",
-          "latest": "0.86.3",
-          "update": "minor"
+          "current": "0.88.2",
+          "wanted": "0.88.2",
+          "latest": "0.88.2",
+          "update": "current"
         },
         {
           "name": "react-native-safe-area-context",
-          "range": "~5.6.0",
+          "range": "~5.11.1",
           "dev": false,
-          "current": "5.6.2",
-          "wanted": "5.6.2",
+          "current": "5.11.1",
+          "wanted": "5.11.1",
           "latest": "5.11.1",
-          "update": "minor"
+          "update": "current"
         }
       ],
       "vulnerabilities": {
         "info": 0,
-        "low": 1,
-        "moderate": 25,
-        "high": 12,
-        "critical": 3,
-        "total": 41
+        "low": 0,
+        "moderate": 3,
+        "high": 0,
+        "critical": 0,
+        "total": 3
       },
       "advisories": [
-        {
-          "name": "cross-spawn",
-          "severity": "critical",
-          "direct": false,
-          "title": "cross-spawn: Command injection on Windows when spawning batch files",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "shell-quote",
-          "severity": "critical",
-          "direct": false,
-          "title": "shell-quote quote() does not escape newlines in object .op values",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "tar",
-          "severity": "critical",
-          "direct": false,
-          "title": "node-tar applies PAX size override to intermediary GNU long-name/long-link headers, causing tar parser interpretation differential (file smuggling)",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "@xmldom/xmldom",
-          "severity": "high",
-          "direct": false,
-          "title": "xmldom: Uncontrolled recursion in XML serialization leads to DoS",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "brace-expansion",
-          "severity": "high",
-          "direct": false,
-          "title": "brace-expansion: Large numeric range defeats documented `max` DoS protection",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "browserslist",
-          "severity": "high",
-          "direct": false,
-          "title": "Browserslist: Unbounded memory growth (no cache eviction) via distinct query results, leading to eventual OOM",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "compression",
-          "severity": "high",
-          "direct": false,
-          "title": "compression vulnerable to Denial of Service via memory leak on premature response close",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "image-size",
-          "severity": "high",
-          "direct": false,
-          "title": "image-size: JXL and HEIF parsers allow denial of service through infinite loops",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "js-yaml",
-          "severity": "high",
-          "direct": false,
-          "title": "JS-YAML: Quadratic-complexity DoS in merge key handling via repeated aliases",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "nanoid",
-          "severity": "high",
-          "direct": false,
-          "title": "nanoid: non-secure generators can loop indefinitely with negative size",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "node-forge",
-          "severity": "high",
-          "direct": false,
-          "title": "Forge: ASN.1 OID first arc truncation in asn1.oidToDer",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "postcss",
-          "severity": "high",
-          "direct": false,
-          "title": "PostCSS has XSS via Unescaped </style> in its CSS Stringify Output",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "source-map-js",
-          "severity": "high",
-          "direct": false,
-          "title": "source-map-js allows event-loop denial of service through indexed source-map section offsets",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "undici",
-          "severity": "high",
-          "direct": false,
-          "title": "undici vulnerable to HTTP header injection via Set-Cookie percent-decoding",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "ws",
-          "severity": "high",
-          "direct": false,
-          "title": "ws: Uninitialized memory disclosure",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "@expo/cli",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @react-native/dev-middleware, minimatch",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "@expo/config-plugins",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through xcode",
-          "fix": "npm audit fix"
-        },
         {
           "name": "@expo/fingerprint",
           "severity": "moderate",
           "direct": false,
           "title": "Through minimatch",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "@expo/metro-config",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through minimatch, postcss",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "@jest/transform",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through babel-plugin-istanbul",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "@react-native/babel-plugin-codegen",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @react-native/codegen",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "@react-native/babel-preset",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @react-native/babel-plugin-codegen",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "@react-native/codegen",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through glob",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "@react-native/community-cli-plugin",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @react-native/dev-middleware",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "@react-native/dev-middleware",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through chromium-edge-launcher",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "babel-jest",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @jest/transform, babel-plugin-istanbul",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "babel-plugin-istanbul",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through test-exclude",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "babel-preset-expo",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through @react-native/babel-preset",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "baseline-browser-mapping",
-          "severity": "moderate",
-          "direct": false,
-          "title": "baseline-browser-mapping process termination on invalid input causes denial of service",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "chromium-edge-launcher",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through rimraf",
-          "fix": "expo 57.0.34 (major upgrade)"
+          "fix": "No fix yet (npm only suggests going back to an older version)"
         },
         {
           "name": "expo",
           "severity": "moderate",
           "direct": true,
-          "title": "Through @expo/cli, @expo/fingerprint, @expo/metro-config, babel-preset-expo",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "glob",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
-          "fix": "react-native 0.86.3 (major upgrade)"
+          "title": "Through @expo/fingerprint",
+          "fix": "No fix yet (npm only suggests going back to an older version)"
         },
         {
           "name": "minimatch",
           "severity": "moderate",
           "direct": false,
           "title": "minimatch has potential denial of service via globparts amplification",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "react-native",
-          "severity": "moderate",
-          "direct": true,
-          "title": "Through @react-native/codegen, @react-native/community-cli-plugin, babel-jest, glob",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "rimraf",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through glob",
-          "fix": "expo 57.0.34 (major upgrade)"
-        },
-        {
-          "name": "semver",
-          "severity": "moderate",
-          "direct": false,
-          "title": "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "terser",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Terser: Input sourcemap sourcesContent leaks, revealing input source code",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "test-exclude",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through glob",
-          "fix": "react-native 0.86.3 (major upgrade)"
-        },
-        {
-          "name": "uuid",
-          "severity": "moderate",
-          "direct": false,
-          "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "xcode",
-          "severity": "moderate",
-          "direct": false,
-          "title": "Through uuid",
-          "fix": "npm audit fix"
-        },
-        {
-          "name": "@babel/core",
-          "severity": "low",
-          "direct": false,
-          "title": "@babel/core: Arbitrary File Read via sourceMappingURL Comment",
-          "fix": "npm audit fix"
+          "fix": "No fix yet (npm only suggests going back to an older version)"
         }
       ],
       "engines": null
@@ -1116,6 +593,20 @@
     }
   ],
   "history": [
+    {
+      "checkedAt": "2026-12-20T14:35:37.701Z",
+      "updated": false,
+      "applied": 3,
+      "vulnerabilities": 8,
+      "outdated": 20
+    },
+    {
+      "checkedAt": "2026-12-20T14:34:01.727Z",
+      "updated": false,
+      "applied": 3,
+      "vulnerabilities": 23,
+      "outdated": 24
+    },
     {
       "checkedAt": "2026-12-20T14:22:55.391Z",
       "updated": false,
