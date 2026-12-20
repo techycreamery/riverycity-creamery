@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-20T14:35:37.404Z",
+  "checkedAt": "2026-12-20T14:42:19.587Z",
   "checkedWith": {
     "node": "v25.8.1",
     "npm": "11.11.1"
@@ -223,33 +223,6 @@
           "update": "major"
         },
         {
-          "name": "@react-navigation/bottom-tabs",
-          "range": "^7.3.10",
-          "dev": false,
-          "current": "7.15.9",
-          "wanted": "7.23.0",
-          "latest": "7.23.0",
-          "update": "minor"
-        },
-        {
-          "name": "@react-navigation/native",
-          "range": "^7.1.17",
-          "dev": false,
-          "current": "7.2.2",
-          "wanted": "7.5.4",
-          "latest": "7.5.4",
-          "update": "minor"
-        },
-        {
-          "name": "@react-navigation/native-stack",
-          "range": "^7.3.25",
-          "dev": false,
-          "current": "7.14.10",
-          "wanted": "7.21.3",
-          "latest": "7.21.3",
-          "update": "minor"
-        },
-        {
           "name": "react-native-gesture-handler",
           "range": "~3.3.0",
           "dev": false,
@@ -319,6 +292,33 @@
           "current": "15.1.1",
           "wanted": "15.1.1",
           "latest": "15.1.1",
+          "update": "current"
+        },
+        {
+          "name": "@react-navigation/bottom-tabs",
+          "range": "^7.23.0",
+          "dev": false,
+          "current": "7.23.0",
+          "wanted": "7.23.0",
+          "latest": "7.23.0",
+          "update": "current"
+        },
+        {
+          "name": "@react-navigation/native",
+          "range": "^7.5.4",
+          "dev": false,
+          "current": "7.5.4",
+          "wanted": "7.5.4",
+          "latest": "7.5.4",
+          "update": "current"
+        },
+        {
+          "name": "@react-navigation/native-stack",
+          "range": "^7.21.3",
+          "dev": false,
+          "current": "7.21.3",
+          "wanted": "7.21.3",
+          "latest": "7.21.3",
           "update": "current"
         },
         {
@@ -593,6 +593,13 @@
     }
   ],
   "history": [
+    {
+      "checkedAt": "2026-12-20T14:42:19.810Z",
+      "updated": false,
+      "applied": 3,
+      "vulnerabilities": 8,
+      "outdated": 17
+    },
     {
       "checkedAt": "2026-12-20T14:35:37.701Z",
       "updated": false,
