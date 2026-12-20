@@ -61,6 +61,9 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   const [dimensions, setDimensions] = useState({});
   const [suppliers, setSuppliers] = useState([]);
   const [kindFilter, setKindFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [managingCategories, setManagingCategories] = useState(false);
+  const [categoryEdits, setCategoryEdits] = useState({});
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [form, setForm] = useState(null);
@@ -94,10 +97,47 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
   const recipes = items.filter((item) => item.type === 'product');
   const ingredients = items.filter((item) => item.type === 'ingredient');
 
+  const inKind = (item) => item.type === 'sellable' && (merchMode ? item.kind === 'merchandise' : kindFilter === 'all' || item.kind === kindFilter);
+  const categoryKey = (name) => String(name || '').trim().toLowerCase();
+  // Every category in use (any case counts as the same one), with how many products
+  // are in it, overall and in the kind shown now.
+  const categories = useMemo(() => {
+    const byKey = new Map();
+    for (const item of items) {
+      if (item.type !== 'sellable' || !String(item.category || '').trim()) continue;
+      const key = categoryKey(item.category);
+      if (!byKey.has(key)) byKey.set(key, { key, name: item.category.trim(), count: 0, shown: 0 });
+      const entry = byKey.get(key);
+      entry.count += 1;
+      if (inKind(item)) entry.shown += 1;
+    }
+    return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [items, kindFilter, merchMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownCategories = categories.filter((entry) => entry.shown);
+  const activeCategory = shownCategories.some((entry) => entry.key === categoryFilter) ? categoryFilter : '';
+
+  const renameCategory = async (entry, to) => {
+    const next = String(to || '').replace(/\s+/g, ' ').trim();
+    if (next === entry.name) return;
+    if (!next && !window.confirm(`Remove the "${entry.name}" category? Its ${entry.count} product${entry.count === 1 ? '' : 's'} stay, with no category.`)) return;
+    const merging = next && categories.find((other) => other.key === categoryKey(next) && other.key !== entry.key);
+    if (merging && !window.confirm(`"${merging.name}" already exists. Move ${entry.count} product${entry.count === 1 ? '' : 's'} from "${entry.name}" into it?`)) return;
+    setError('');
+    try {
+      const { updated } = await request('/catalog/categories/rename', { method: 'POST', body: { from: entry.name, to: next } });
+      setCategoryEdits((current) => ({ ...current, [entry.key]: undefined }));
+      if (categoryFilter === entry.key) setCategoryFilter(next ? categoryKey(next) : '');
+      if (form && categoryKey(form.category) === entry.key) setForm((current) => ({ ...current, category: next }));
+      await load();
+      setNote(next ? `Renamed on ${updated} product${updated === 1 ? '' : 's'}.` : `Removed from ${updated} product${updated === 1 ? '' : 's'}.`);
+    } catch (renameError) {
+      setError(renameError.message);
+    }
+  };
+
   const visible = items.filter((item) => {
-    if (item.type !== 'sellable') return false;
-    if (merchMode && item.kind !== 'merchandise') return false;
-    if (!merchMode && kindFilter !== 'all' && item.kind !== kindFilter) return false;
+    if (!inKind(item)) return false;
+    if (activeCategory && categoryKey(item.category) !== activeCategory) return false;
     const query = search.trim().toLowerCase();
     return !query || [item.name, item.category, item.sku, item.supplier].join(' ').toLowerCase().includes(query);
   });
@@ -280,6 +320,58 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
             ))}
           </div>
         )}
+        {shownCategories.length ? (
+          <div className="sellable-categories">
+            <div className="sellable-category-chips" role="group" aria-label="Category">
+              <span className="admin-muted">Category</span>
+              <button type="button" className={!activeCategory ? 'is-active' : ''} onClick={() => setCategoryFilter('')}>
+                All
+              </button>
+              {shownCategories.map((entry) => (
+                <button key={entry.key} type="button" className={activeCategory === entry.key ? 'is-active' : ''} onClick={() => setCategoryFilter(entry.key)}>
+                  {entry.name} <small>{entry.shown}</small>
+                </button>
+              ))}
+              {canEdit ? (
+                <button type="button" className="admin-link-button" onClick={() => setManagingCategories((open) => !open)} aria-expanded={managingCategories}>
+                  {managingCategories ? 'Done' : 'Edit categories'}
+                </button>
+              ) : null}
+            </div>
+            {managingCategories && canEdit ? (
+              <div className="sellable-category-manager">
+                <p className="admin-muted">
+                  Rename a category to change it on every product in it, or remove it. To add one, type a new name in a product&rsquo;s Category box.
+                </p>
+                <ul>
+                  {categories.map((entry) => {
+                    const value = categoryEdits[entry.key] ?? entry.name;
+                    return (
+                      <li key={entry.key}>
+                        <input
+                          value={value}
+                          maxLength={60}
+                          onChange={(event) => setCategoryEdits((current) => ({ ...current, [entry.key]: event.target.value }))}
+                          onKeyDown={(event) => event.key === 'Enter' && value.trim() && renameCategory(entry, value)}
+                          aria-label={`Rename ${entry.name}`}
+                        />
+                        <span className="admin-muted">
+                          {entry.count} product{entry.count === 1 ? '' : 's'}
+                        </span>
+                        <button type="button" className="admin-button" disabled={!value.trim() || value.trim() === entry.name} onClick={() => renameCategory(entry, value)}>
+                          Rename
+                        </button>
+                        <button type="button" className="admin-link-button" onClick={() => renameCategory(entry, '')}>
+                          Remove
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         <div className="sellable-search-row">
           <input className="admin-search" type="search" placeholder="Search name, category, SKU or supplier" value={search} onChange={(event) => setSearch(event.target.value)} />
           <select value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort products">
@@ -394,7 +486,15 @@ function SellablePanel({ request, canEdit, authHeaders, mode = 'products' }) {
             <div className="admin-field-row">
               <label>
                 Category
-                <input value={form.category} onChange={(event) => set('category', event.target.value)} disabled={!canEdit} placeholder={PLACEHOLDER[form.kind][1]} />
+                <input value={form.category} onChange={(event) => set('category', event.target.value)} disabled={!canEdit} placeholder={PLACEHOLDER[form.kind][1]} list="sellable-category-list" maxLength={60} />
+                <datalist id="sellable-category-list">
+                  {categories.map((entry) => (
+                    <option key={entry.key} value={entry.name} />
+                  ))}
+                </datalist>
+                {form.category.trim() && !categories.some((entry) => entry.key === categoryKey(form.category)) ? (
+                  <small className="admin-muted">New category: saves with this product.</small>
+                ) : null}
               </label>
               <label>
                 SKU (optional)

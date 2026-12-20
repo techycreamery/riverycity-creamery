@@ -1345,6 +1345,21 @@ router.patch('/catalog/:id', managers, handle(async (req, res) => {
   res.json({ item: catalog.describe(items).find((item) => item._id === saved._id) });
 }));
 
+// Renames a product category on every product in it (case doesn't matter), or
+// clears it when the new name is empty. Renaming to a category that already
+// exists merges the two.
+router.post('/catalog/categories/rename', managers, handle(async (req, res) => {
+  const from = String(req.body?.from || '').replace(/\s+/g, ' ').trim();
+  const to = String(req.body?.to || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!from) return res.status(400).json({ error: 'Choose a category to rename.' });
+  const by = req.admin?.name || req.admin?.email || 'Staff';
+  const items = await catalogItems.list();
+  const matches = items.filter((item) => item.type === 'sellable' && String(item.category || '').trim().toLowerCase() === from.toLowerCase());
+  if (!matches.length) return res.status(404).json({ error: `No products are in "${from}".` });
+  for (const item of matches) await catalogItems.update(item._id, { category: to, updatedBy: by });
+  res.json({ updated: matches.length });
+}));
+
 // Copies one product's purchase lines (names, prices, amounts, icons) to every
 // other ice cream product, so a price change is made once.
 router.post('/catalog/:id/apply-lines', managers, handle(async (req, res) => {

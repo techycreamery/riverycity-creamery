@@ -6467,6 +6467,21 @@ body.size-sheet-open .order-support-launcher {
 .sellable-search-row { display: flex; gap: 8px; align-items: center; }
 .sellable-search-row .admin-search { flex: 1; min-width: 0; }
 .sellable-search-row select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; color: #073a50; }
+/* Products: categories to filter by, and renaming or removing them */
+.sellable-categories { display: grid; gap: 8px; }
+.sellable-category-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sellable-category-chips > .admin-muted { font-size: 0.85rem; margin-right: 2px; }
+.sellable-category-chips > button:not(.admin-link-button) { font: inherit; font-size: 0.88rem; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(7, 58, 80, 0.22); background: #fff; color: #073a50; cursor: pointer; }
+.sellable-category-chips > button:not(.admin-link-button) small { color: #5b7480; margin-left: 2px; }
+.sellable-category-chips > button.is-active { background: #073a50; border-color: #073a50; color: #fff; }
+.sellable-category-chips > button.is-active small { color: rgba(255, 255, 255, 0.75); }
+.sellable-category-chips > .admin-link-button { margin-left: auto; font-size: 0.88rem; }
+.sellable-category-manager { padding: 10px 12px; border: 1px solid rgba(7, 58, 80, 0.14); border-radius: 12px; background: #fafcfd; display: grid; gap: 8px; }
+.sellable-category-manager p { margin: 0; font-size: 0.88rem; }
+.sellable-category-manager ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sellable-category-manager li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
+.sellable-category-manager li input { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(7, 58, 80, 0.25); min-width: 0; }
+.sellable-category-manager li .admin-muted { font-size: 0.85rem; white-space: nowrap; }
 .sellable-ordered { font-weight: 700; color: #073a50; }
 .sellable-ordered.is-zero { font-weight: 500; color: #7a8f9b; }
 .sellable-ordered-summary { margin: -4px 0 4px; }
