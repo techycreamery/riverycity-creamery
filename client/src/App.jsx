@@ -104,6 +104,43 @@ function partyBoxCartId(partyBoxProduct) {
   return `${partyBoxProduct.id}:${config.size}:${(config.flavors || []).join('|')}:${(config.sauces || []).join('|')}:${(config.toppings || []).join('|')}:${config.note || ''}`;
 }
 
+// Each page's browser-tab title (also what Google Analytics reports pages by).
+const SITE_NAME = 'Steel Barrel Creamery';
+const PAGE_TITLES = {
+  '/order': 'Order',
+  '/checkout': 'Checkout',
+  '/communication-preferences': 'Email & text preferences',
+  '/live-orders': 'Live orders',
+  '/party-orders': 'Party orders',
+  '/scoop-shops': 'Scoop shops',
+  '/privacy': 'Privacy policy',
+  '/privacy-policy': 'Privacy policy',
+  '/terms': 'Terms & conditions',
+  '/terms-and-conditions': 'Terms & conditions',
+  '/about': 'About us',
+  '/login': 'Sign in',
+  '/rate': 'Rate your order',
+  '/reset-password': 'Reset password',
+  '/signup': 'Sign up',
+  '/account': 'My account',
+  '/account/edit': 'Edit my account',
+  '/account/link': 'Link my account',
+  '/account/signin': 'Sign in',
+  '/admin/login': 'Back office sign in',
+  '/admin': 'Back office',
+  '/admin/setup': 'Back office setup',
+};
+// null: the page sets its own title (order complete).
+function pageTitle(pathname) {
+  if (pathname === '/order-complete') return null;
+  const name = PAGE_TITLES[pathname]
+    || (pathname.startsWith('/pay/') && 'Pay for your order')
+    || (pathname.startsWith('/subscribe/') && 'Subscribe')
+    || (pathname.startsWith('/schedule/') && 'Your delivery schedule')
+    || '';
+  return name ? `${name} · ${SITE_NAME}` : SITE_NAME;
+}
+
 function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname.replace(/\/+$/, '') || '/');
   const [completedOrder, setCompletedOrder] = useState(null);
@@ -131,6 +168,8 @@ function App() {
 
   // Traffic (Reports → Traffic): a page view on each page, and checkout started.
   useEffect(() => {
+    const title = pageTitle(pathname);
+    if (title) document.title = title;
     trackPageView();
     if (pathname === '/checkout' && !readOrderEdit()) {
       const cart = readCart();
