@@ -199,7 +199,7 @@ function AdminDashboardPage() {
         <div className="admin-topbar">
           <img className="brand-wordmark brand-lockup" src={textLogo} alt="Steel Barrel Creamery" />
           <div className="admin-topbar-actions">
-            <NotificationBell request={request} onOpen={follow} />
+            <NotificationBell request={request} onOpen={follow} team={team} />
             <span>
               <MyPhoto request={request} authHeaders={authHeaders} profile={profile} onChange={(photoUrl) => { setProfile((current) => ({ ...current, photoUrl })); loadUsers(); }} />
               {session.admin?.name || session.admin?.email} · {profile?.roleName || role[0].toUpperCase() + role.slice(1)}

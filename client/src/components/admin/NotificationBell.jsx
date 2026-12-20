@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Avatar } from './StaffPhoto';
 
 const ago = (value) => {
   const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60000);
@@ -12,7 +13,9 @@ const ICONS = { task: '✓', mention: '@', message: '✉', trigger: '⚡', rule:
 
 // The bell in the back office's top bar: your notifications, newest first.
 // Checks for new ones every 20 seconds; can also show a desktop notification.
-function NotificationBell({ request, onOpen }) {
+function NotificationBell({ request, onOpen, team = [] }) {
+  // The person a notification is from (a message, a mention, a task they gave you), for their photo.
+  const fromPerson = (entry) => (entry.fromId ? team.find((person) => person._id === entry.fromId) : null);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [unread, setUnread] = useState(0);
@@ -28,7 +31,8 @@ function NotificationBell({ request, onOpen }) {
       // Desktop alerts for new ones, if the browser allows them.
       if (seen.current && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         list.filter((entry) => !entry.read && !seen.current.has(entry._id) && entry.popup !== false && !entry.silenced).slice(0, 3).forEach((entry) => {
-          const alert = new Notification(entry.title, { body: entry.body || '', tag: entry._id });
+          const photo = fromPerson(entry)?.photoUrl;
+          const alert = new Notification(entry.title, { body: entry.body || '', tag: entry._id, ...(photo ? { icon: new URL(photo, window.location.origin).href } : {}) });
           alert.onclick = () => {
             window.focus();
             onOpen(entry.link);
@@ -39,6 +43,7 @@ function NotificationBell({ request, onOpen }) {
     } catch {
       // keep the last list
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request, onOpen]);
 
   useEffect(() => {
@@ -100,9 +105,13 @@ function NotificationBell({ request, onOpen }) {
             {items.map((entry) => (
               <li key={entry._id}>
                 <button type="button" className={`notify-item${entry.read ? '' : ' is-unread'}`} onClick={() => choose(entry)}>
-                  <span className="notify-icon" aria-hidden="true">
-                    {ICONS[entry.type] || '•'}
-                  </span>
+                  {fromPerson(entry) ? (
+                    <Avatar className="notify-avatar" name={fromPerson(entry).name} photoUrl={fromPerson(entry).photoUrl} size={30} />
+                  ) : (
+                    <span className="notify-icon" aria-hidden="true">
+                      {ICONS[entry.type] || '•'}
+                    </span>
+                  )}
                   <span className="notify-text">
                     <strong>{entry.title}</strong>
                     {entry.body ? <span>{entry.body}</span> : null}

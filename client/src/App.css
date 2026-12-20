@@ -7494,3 +7494,4 @@ body.size-sheet-open .cart-total-bar {
 .team-thread-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .team-main-title { display: inline-flex; align-items: center; gap: 10px; }
 .task-assignee { display: inline-flex; flex: none; }
+.notify-item .notify-avatar { flex: none; margin-top: 2px; }
