@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { shortDate } from './adminApi';
 import TaskRulesPanel from './TaskRulesPanel';
+import { Avatar } from './StaffPhoto';
 
 const STATUSES = ['Open', 'In Progress', 'Complete'];
 const blankTask = { title: '', dueDate: '', assigneeId: '', notes: '', orderId: '', orderRef: '' };
@@ -196,6 +197,11 @@ function TasksPanel({ request, team, groups = [], me, canEditRules = false, pref
                 <li key={task._id} id={`task-${task._id}`} className={`${task.status === 'Complete' ? 'is-done' : ''}${task._id === focusTaskId ? ' is-focused' : ''}`}>
                   <div className="task-body">
                     <div className="task-title-row">
+                      {task.assigneeId ? (
+                        <span className="task-assignee" title={`Assigned to ${task.assigneeName || team.find((person) => person._id === task.assigneeId)?.name || 'someone'}`}>
+                          <Avatar name={task.assigneeName || team.find((person) => person._id === task.assigneeId)?.name} photoUrl={team.find((person) => person._id === task.assigneeId)?.photoUrl} size={28} />
+                        </span>
+                      ) : null}
                       <strong>{task.title}</strong>
                       <span className={statusClass(task.status)}>{task.status}</span>
                       {task.groupName ? <span className="task-group">{task.groupName}</span> : null}

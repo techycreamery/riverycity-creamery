@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Avatar } from './StaffPhoto';
 
 const when = (value) => {
   if (!value) return '';
@@ -247,6 +248,7 @@ function TeamThread({ request, thread, team, groups = [], me, placeholder = 'Wri
         {!messages.length ? <p className="admin-muted">No messages yet.</p> : null}
         {messages.map((message) => (
           <div key={message._id} className={`team-message${message.authorId === me ? ' is-mine' : ''}`}>
+            <Avatar className="team-message-avatar" name={message.authorName} photoUrl={team.find((person) => person._id === message.authorId)?.photoUrl} size={30} />
             <div className="team-message-meta">
               <strong>{message.authorId === me ? 'You' : message.authorName}</strong>
               <span>{when(message.createdAt)}</span>

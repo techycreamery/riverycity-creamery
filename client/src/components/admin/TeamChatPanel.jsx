@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import TeamThread from './TeamThread';
+import { Avatar } from './StaffPhoto';
 
 // Team chat: one room for everyone, a direct message with each person, and the
 // order/customer discussions you're part of.
@@ -61,6 +62,9 @@ function TeamChatPanel({ request, team, groups = [], me, focusThread, onOpenOrde
                   }}
                 >
                   <span className="team-thread-name">
+                    {thread.kind === 'dm' ? (
+                      <Avatar name={thread.title} photoUrl={team.find((person) => person._id !== me && thread.thread.split(':').includes(person._id))?.photoUrl} size={22} />
+                    ) : null}
                     {thread.kind === 'team' || thread.kind === 'group' ? '# ' : ''}
                     {thread.title}
                   </span>
@@ -77,7 +81,10 @@ function TeamChatPanel({ request, team, groups = [], me, focusThread, onOpenOrde
       </div>
       <div className="admin-card team-main">
         <div className="admin-panel-head">
-          <h2>{current.kind === 'team' ? '# Team' : current.kind === 'group' ? `# ${current.title}` : current.title}</h2>
+          <h2 className="team-main-title">
+            {current.kind === 'dm' ? <Avatar name={current.title} photoUrl={team.find((person) => person._id !== me && String(current.thread).split(':').includes(person._id))?.photoUrl} size={32} /> : null}
+            {current.kind === 'team' ? '# Team' : current.kind === 'group' ? `# ${current.title}` : current.title}
+          </h2>
           {current.kind === 'group' ? (
             <span className="admin-muted">
               {(groups.find((group) => group._id === current.groupId)?.memberIds || []).map((id) => team.find((person) => person._id === id)?.name).filter(Boolean).join(', ')}

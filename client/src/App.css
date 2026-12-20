@@ -7483,3 +7483,14 @@ body.size-sheet-open .cart-total-bar {
 .supplier-order-auto-tag { padding: 2px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: #e4f1ff; color: #12507f; }
 .supplier-order-auto-tag.is-held { background: #fff1d6; color: #6b4300; }
 .supplier-auto-send select { width: auto; min-width: 0; }
+
+/* ---- Staff photos in team chat and tasks ---- */
+.team-message { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 8px; align-items: start; }
+.team-message .team-message-avatar { grid-row: 1 / span 2; grid-column: 1; }
+.team-message .team-message-meta, .team-message .team-message-text { grid-column: 2; }
+.team-message.is-mine { grid-template-columns: minmax(0, 1fr) 30px; }
+.team-message.is-mine .team-message-avatar { grid-column: 2; }
+.team-message.is-mine .team-message-meta, .team-message.is-mine .team-message-text { grid-column: 1; }
+.team-thread-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.team-main-title { display: inline-flex; align-items: center; gap: 10px; }
+.task-assignee { display: inline-flex; flex: none; }
