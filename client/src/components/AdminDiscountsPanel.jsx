@@ -22,16 +22,6 @@ const emptyForm = () => ({
   benefits: [emptyBenefit()]
 });
 
-// The party signup deal, ready to save.
-const partySignupTemplate = () => ({
-  ...emptyForm(),
-  code: 'PARTYLIST',
-  description: 'Ice cream party signups: free delivery for life and 10% off every order',
-  benefits: [
-    { ...emptyBenefit(), target: 'delivery', type: 'percent', value: '100' },
-    { ...emptyBenefit(), target: 'order', type: 'percent', value: '10' }
-  ]
-});
 
 function dateInput(value) {
   if (!value) return '';
@@ -166,18 +156,13 @@ function AdminDiscountsPanel({ authHeaders }) {
     <div className="admin-grid-two admin-discounts-layout">
       <form className="admin-card admin-form-card admin-discount-form" onSubmit={submit}>
         <h2>{editing ? `Edit ${editing}` : 'New Discount Code'}</h2>
-        {!editing ? (
-          <button type="button" className="admin-link-button" onClick={() => setForm(partySignupTemplate())}>
-            Fill in the party signup deal (free delivery + 10% off)
-          </button>
-        ) : null}
         <label>
           Code
           <input
             value={form.code}
             onChange={(event) => setField('code', event.target.value.toUpperCase())}
             disabled={Boolean(editing)}
-            placeholder="PARTYLIST"
+            placeholder="SUMMER10"
             required
           />
         </label>

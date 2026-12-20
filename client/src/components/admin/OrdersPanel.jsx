@@ -27,7 +27,7 @@ const filters = [
   { key: 'status', label: 'Order status', initial: 'open', options: ORDER_FILTERS.map(({ id, label }) => [id, label]) },
   { key: 'method', label: 'Fulfillment', options: [['', 'All methods'], ['pickup', 'Pickup'], ['delivery', 'Delivery']] },
   { key: 'payment', label: 'Payment', options: [['', 'All payments'], ['paid', 'Paid'], ['due', 'Balance due']] },
-  { key: 'source', label: 'Order source', options: [['', 'All sources'], ['web', 'Website'], ['phone', 'Phone'], ['in-person', 'In person'], ['party-night', 'Party night']] },
+  { key: 'source', label: 'Order source', options: [['', 'All sources'], ['web', 'Website'], ['phone', 'Phone'], ['in-person', 'In person']] },
   { key: 'from', label: 'Placed from' },
   { key: 'through', label: 'Placed through' }
 ];
@@ -356,7 +356,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
                 </strong>
                 <span>
                   {whenLabel(order)}
-                  {order.source === 'phone' ? ' · Phone' : order.source === 'in-person' ? ' · In person' : order.source === 'party-night' ? ' · Party night' : ''}
+                  {order.source === 'phone' ? ' · Phone' : order.source === 'in-person' ? ' · In person' : ''}
                 </span>
                 {(view.from || view.through || view.sort === 'oldest') && <span>Placed {shortDate(order.createdAt)}</span>}
                 <TagChips tags={order.tags} />
@@ -382,7 +382,6 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
                 </h2>
                 <p className="admin-muted">
                   Placed {shortDate(selected.createdAt)}
-                  {selected.source === 'party-night' ? ' · Party night' : ''}
                   {selected.source === 'phone' ? ` · Phone order${selected.takenBy ? ` taken by ${selected.takenBy}` : ''}` : ''}
                   {selected.source === 'in-person' ? ` · In person${selected.takenBy ? `, taken by ${selected.takenBy}` : ''}` : ''}
                 </p>

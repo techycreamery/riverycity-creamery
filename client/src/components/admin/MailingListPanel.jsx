@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { copyText, shortDate } from './adminApi';
 import { manualEmail } from '../../lib/manualEmail';
+import { readSpreadsheet, rowsToText } from '../../lib/readSpreadsheet';
 
 const blank = { name: '', email: '', phone: '', emailOptIn: true, smsOptIn: false };
 
@@ -14,6 +15,7 @@ function MailingListPanel({ request }) {
   const [form, setForm] = useState(blank);
   const [importText, setImportText] = useState('');
   const [importSms, setImportSms] = useState(false);
+  const [importFile, setImportFile] = useState('');
   const [search, setSearch] = useState('');
   const [showUnsubscribed, setShowUnsubscribed] = useState(false);
   const [error, setError] = useState('');
@@ -60,9 +62,27 @@ function MailingListPanel({ request }) {
     });
   };
 
+  // A spreadsheet's rows go into the box so they can be checked before importing.
+  const pickSheet = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    try {
+      const text = rowsToText(await readSpreadsheet(file));
+      if (!text) throw new Error('That sheet looks empty.');
+      setImportText(text);
+      setImportFile(file.name);
+      setNote(`Loaded ${text.split('\n').length} rows from ${file.name}. Check them, then press Import.`);
+    } catch (sheetError) {
+      setError(sheetError.message);
+    }
+  };
+
   const importRows = () =>
     run(async () => {
-      const result = await request('/mailing-list/import', { method: 'POST', body: { text: importText, smsOptIn: importSms, source: 'Signup sheet' } });
+      const result = await request('/mailing-list/import', { method: 'POST', body: { text: importText, smsOptIn: importSms, source: importFile ? `Sheet: ${importFile}`.slice(0, 80) : 'Sheet' } });
+      setImportFile('');
       setImportText('');
       await load();
       setNote(`Added ${result.added}. Skipped ${result.skipped} (already on the list or missing contact details).`);
@@ -121,11 +141,15 @@ function MailingListPanel({ request }) {
           </button>
         </form>
         <div className="admin-card admin-form-card">
-          <h2>Paste from the signup sheet</h2>
-          <p className="admin-muted">One person per line: name, email, phone. Spreadsheet columns work too.</p>
+          <h2>Add From a Sheet</h2>
+          <p className="admin-muted">Choose a spreadsheet (Excel .xlsx or .csv), or paste one person per line: name, email, phone. Check the rows below, then import.</p>
+          <label className="admin-button mailing-sheet-pick">
+            {importFile ? `Loaded ${importFile}. Choose another…` : 'Choose a spreadsheet…'}
+            <input type="file" accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={pickSheet} hidden />
+          </label>
           <textarea rows={6} value={importText} onChange={(event) => setImportText(event.target.value)} placeholder={'Jane Smith, jane@example.com, 406-555-0100'} />
           <label className="admin-inline-check">
-            <input type="checkbox" checked={importSms} onChange={(event) => setImportSms(event.target.checked)} /> They agreed to texts too (the signup sheet's consent line)
+            <input type="checkbox" checked={importSms} onChange={(event) => setImportSms(event.target.checked)} /> They agreed to texts too (only if the sheet had a text consent line they signed)
           </label>
           <button type="button" className="button button-primary" disabled={!importText.trim()} onClick={importRows}>
             Import
