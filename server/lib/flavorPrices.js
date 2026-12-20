@@ -56,7 +56,8 @@ function fromItems(items, charged = new Map()) {
     if (next.has(key)) continue;
     next.set(key, {
       flavor: item.siteFlavor,
-      sizes: item.sizes.map((line) => {
+      // A size turned off (not sold right now) isn't offered.
+      sizes: item.sizes.filter((line) => line.active !== false).map((line) => {
         const price = charged.get(item._id)?.get(line.id) ?? Number(line.price);
         return { name: line.name, short: line.short || '', cents: Math.round(price * 100), icon: line.icon || '' };
       })

@@ -32,6 +32,7 @@ const blank = (category) => ({
   kind: kindFor(category),
   categoryId: category?._id || '',
   pricingCategoryId: '',
+  options: [],
   tags: [],
   name: '',
   sku: '',
@@ -255,6 +256,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
       kind: item.kind || 'other',
       categoryId: categoryOf(item) ? item.categoryId : '',
       pricingCategoryId: item.pricingCategoryId || '',
+      options: (item.options || []).map((option) => ({ name: option.name, values: [...option.values] })),
       tags: item.tags || [],
       name: item.name,
       sku: item.sku || '',
@@ -285,7 +287,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
   });
 
   // Live cost while editing.
-  const costKey = form ? JSON.stringify([form.name, form.cost, form.price, form.components, form.recipeId, form.lines]) : '';
+  const costKey = form ? JSON.stringify([form.name, form.cost, form.price, form.components, form.recipeId, form.lines, form.options]) : '';
   useEffect(() => {
     if (!form) return undefined;
     clearTimeout(previewTimer.current);
@@ -588,6 +590,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
                     {categoryOf(item)?.name || 'No category'}
                     {item.tags?.length ? ` · ${item.tags.join(', ')}` : ''}
                     {item.sku ? ` · ${item.sku}` : ''}
+                    {item.options?.length ? ` · ${item.sizes?.length || 0} variants (${item.options.map((option) => option.name).join(', ')})` : ''}
                     {item.onHand != null ? ` · ${item.onHand} on hand` : ''}
                     {item.kind === 'ice-cream' && !item.recipeId ? ' · No recipe yet' : ''}
                   </span>
@@ -731,6 +734,9 @@ function SellablePanel({ request, canEdit, authHeaders }) {
                 <PurchaseLines
                   lines={form.lines}
                   onChange={(next) => set('lines', next)}
+                  options={form.options || []}
+                  onOptions={(next) => set('options', next)}
+                  made
                   units={units}
                   dimensions={dimensions}
                   recipe={itemById[form.recipeId] || null}
@@ -750,16 +756,32 @@ function SellablePanel({ request, canEdit, authHeaders }) {
               </>
             ) : (
               <>
-              <div className="admin-field-row">
-                <label>
-                  Sells for (each)
-                  <input type="number" min="0" step="0.01" value={form.price} onChange={(event) => set('price', event.target.value)} disabled={!canEdit} placeholder="7.95" />
-                </label>
-                <label>
-                  On hand
-                  <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
-                </label>
-              </div>
+              {!form.lines.length ? (
+                <div className="admin-field-row">
+                  <label>
+                    Sells for (each)
+                    <input type="number" min="0" step="0.01" value={form.price} onChange={(event) => set('price', event.target.value)} disabled={!canEdit} placeholder="7.95" />
+                  </label>
+                  <label>
+                    On hand
+                    <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
+                  </label>
+                </div>
+              ) : null}
+              <PurchaseLines
+                lines={form.lines}
+                onChange={(next) => set('lines', next)}
+                options={form.options || []}
+                onOptions={(next) => set('options', next)}
+                made={false}
+                units={units}
+                dimensions={dimensions}
+                recipe={null}
+                costs={preview?.purchaseLines || []}
+                canEdit={canEdit}
+                authHeaders={authHeaders}
+                fallbackPrice={form.price}
+              />
   
               <div className="admin-recipe">
                 <h3>Made with</h3>
@@ -811,7 +833,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
   
               <div className="admin-field-row">
                 <label>
-                  {form.components.length ? 'Extra cost to buy (each, optional)' : 'Costs you to buy (each)'}
+                  {form.lines.length ? 'Costs you to buy (each variant, unless it has its own)' : form.components.length ? 'Extra cost to buy (each, optional)' : 'Costs you to buy (each)'}
                   <input type="number" min="0" step="0.01" value={form.cost} onChange={(event) => set('cost', event.target.value)} disabled={!canEdit} placeholder={form.kind === 'drink' ? '0.85' : '6.50'} />
                 </label>
                 <label>

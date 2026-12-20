@@ -1316,7 +1316,21 @@ router.patch('/catalog/:id/stock', can('catalog.stock'), handle(async (req, res)
   } catch (error) {
     catalogFail(error);
   }
-  const updated = await catalogItems.update(req.params.id, { onHand, stockCountedBy: actorName(req), stockCountedAt: new Date().toISOString() });
+  const counted = { stockCountedBy: actorName(req), stockCountedAt: new Date().toISOString() };
+  // One variant's count (lineId); the product's count is then their total.
+  const lineId = req.body?.lineId ? String(req.body.lineId) : '';
+  if (lineId) {
+    const sizes = (current.sizes || []).map((line) => (line.id === lineId ? { ...line, onHand } : line));
+    const line = sizes.find((entry) => entry.id === lineId);
+    if (!line) throw userError('That variant no longer exists.', 404);
+    const tracked = sizes.filter((entry) => entry.onHand != null);
+    const total = tracked.length ? Math.round(tracked.reduce((sum, entry) => sum + entry.onHand, 0) * 10000) / 10000 : null;
+    const updated = await catalogItems.update(req.params.id, { sizes, onHand: total, ...counted });
+    const task = onHand === 0 ? await reorderTaskIfEmpty({ ...updated, name: `${updated.name} (${line.name})`, onHand: 0, variant: line.name, sku: line.sku || updated.sku }) : null;
+    const items = await catalogItems.list();
+    return res.json({ item: catalog.describe(items).find((item) => item._id === updated._id), reorderTask: task });
+  }
+  const updated = await catalogItems.update(req.params.id, { onHand, ...counted });
   const task = await reorderTaskIfEmpty(updated);
   const items = await catalogItems.list();
   res.json({ item: catalog.describe(items).find((item) => item._id === updated._id), reorderTask: task });
@@ -1500,12 +1514,12 @@ router.post('/catalog/:id/apply-lines', can('catalog.edit'), handle(async (req, 
     try {
       // Keep each flavor's own size ids (by name) so their approved prices still match.
       const idFor = (name) => (target.sizes || []).find((own) => own.name.toLowerCase() === name.toLowerCase())?.id;
-      lines = catalog.cleanPurchaseLines(source.sizes.map(({ id, ...line }) => ({ ...line, id: idFor(line.name), quantity: line.quantityText || line.quantity })), recipe);
+      lines = catalog.cleanPurchaseLines(source.sizes.map(({ id, onHand, ...line }) => ({ ...line, id: idFor(line.name), onHand: (target.sizes || []).find((own) => own.name.toLowerCase() === line.name.toLowerCase())?.onHand ?? null, quantity: line.quantityText || line.quantity })), recipe, source.options || []);
     } catch {
       skipped.push(target.name); // a recipe measured another way keeps its own lines
       continue;
     }
-    await catalogItems.update(target._id, { sizes: lines, price: lines[0].price, updatedBy: by });
+    await catalogItems.update(target._id, { options: source.options || [], sizes: lines, price: lines[0].price, updatedBy: by });
     await approveTyped(req, target._id);
     updated += 1;
   }

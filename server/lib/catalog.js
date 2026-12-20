@@ -167,7 +167,7 @@ function allergenMap(items) {
 
 // A purchase line's picture: one of the website's size icons, or an uploaded image.
 const BUILT_IN_ICONS = ['pint', 'quart', 'half-gallon'];
-const MAX_PURCHASE_LINES = 12;
+const MAX_PURCHASE_LINES = 100;
 const cleanIcon = (value) => {
   const icon = String(value || '').trim();
   if (!icon) return '';
@@ -176,34 +176,96 @@ const cleanIcon = (value) => {
   throw new CatalogError('That icon is not a picture we can use. Pick one of the size icons or upload an image.');
 };
 
-// Purchase lines: [{ id, name, short, price, quantity, unit, icon }].
-function cleanPurchaseLines(input, recipe) {
+// Options: up to 3, like Size (S, M, L) and Color (Black, White). Each variant
+// (purchase line) is one combination of their values.
+const MAX_OPTIONS = 3;
+const MAX_OPTION_VALUES = 30;
+function cleanOptions(input) {
+  if (input == null) return [];
+  if (!Array.isArray(input)) throw new CatalogError('Options must be a list.');
+  if (input.length > MAX_OPTIONS) throw new CatalogError(`Up to ${MAX_OPTIONS} options, like Size, Color and Style.`);
+  const names = new Set();
+  return input.map((option, index) => {
+    const name = String(option?.name || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (!name) throw new CatalogError(`Option ${index + 1} needs a name, like Size or Color.`);
+    if (names.has(name.toLowerCase())) throw new CatalogError(`There are two options called ${name}.`);
+    names.add(name.toLowerCase());
+    const seen = new Set();
+    const values = (Array.isArray(option.values) ? option.values : [])
+      .map((value) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, 30))
+      .filter((value) => value && !seen.has(value.toLowerCase()) && seen.add(value.toLowerCase()));
+    if (!values.length) throw new CatalogError(`Add at least one ${name} (like ${name.toLowerCase() === 'color' ? 'Black' : 'Small'}).`);
+    if (values.length > MAX_OPTION_VALUES) throw new CatalogError(`${name} can have up to ${MAX_OPTION_VALUES} choices.`);
+    return { name, values };
+  });
+}
+
+// A variant's name from its option values: "Medium / Black".
+const variantName = (options, values) => options.map((option) => values[option.name]).join(' / ');
+
+// Purchase lines (variants): [{ id, name, short, price, quantity, unit, icon,
+// values, sku, cost, onHand, active }].
+//   recipe   the recipe it's filled with: then "quantity"/"unit" (how much of
+//            the recipe one holds) are required and work out its cost.
+//   options  with options, each line names one value of each, and its name is
+//            made from them.
+//   cost     what one costs to buy (bought-in products); blank uses the product's.
+//   onHand   blank is "not counted"; active false: not sold right now.
+function cleanPurchaseLines(input, recipe, options = []) {
   if (input == null) return [];
   if (!Array.isArray(input)) throw new CatalogError('Purchase lines must be a list.');
-  if (input.length > MAX_PURCHASE_LINES) throw new CatalogError(`Up to ${MAX_PURCHASE_LINES} purchase lines.`);
+  if (input.length > MAX_PURCHASE_LINES) throw new CatalogError(`Up to ${MAX_PURCHASE_LINES} variants.`);
   const names = new Set();
   return input.map((line, index) => {
-    const name = String(line?.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    let values = {};
+    let name;
+    if (options.length) {
+      for (const option of options) {
+        const given = String(line?.values?.[option.name] ?? '').trim();
+        const match = option.values.find((value) => value.toLowerCase() === given.toLowerCase());
+        if (!match) throw new CatalogError(`Variant ${index + 1} needs a ${option.name} from its list.`);
+        values[option.name] = match;
+      }
+      name = variantName(options, values);
+    } else {
+      name = String(line?.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    }
     if (!name) throw new CatalogError(`Purchase line ${index + 1} needs a name, like Pint.`);
-    if (names.has(name.toLowerCase())) throw new CatalogError(`There are two purchase lines called ${name}.`);
+    if (names.has(name.toLowerCase())) throw new CatalogError(`There are two ${options.length ? 'variants' : 'purchase lines'} called ${name}.`);
     names.add(name.toLowerCase());
     const price = Number(line.price);
     if (line.price === '' || line.price == null || !(price >= 0)) throw new CatalogError(`Enter a price for ${name}.`);
-    if (!positive(line.quantity)) throw new CatalogError(`Enter how much ${name} holds.`);
-    const unit = UNIT_BY_ID[line.unit];
-    if (!unit) throw new CatalogError(`Choose a unit for ${name}.`);
-    if (recipe) checkLineUnit(recipe, unit);
+    let quantity = 1;
+    let quantityText = '1';
+    let unitId = 'each';
+    if (recipe || (line.unit && line.unit !== 'each') || (line.quantity !== undefined && line.quantity !== '' && String(line.quantity) !== '1')) {
+      if (!positive(line.quantity)) throw new CatalogError(`Enter how much ${name} holds.`);
+      const unit = UNIT_BY_ID[line.unit];
+      if (!unit) throw new CatalogError(`Choose a unit for ${name}.`);
+      if (recipe) checkLineUnit(recipe, unit);
+      quantity = round(amount(line.quantity), 4);
+      quantityText = String(line.quantity).trim().slice(0, 20);
+      unitId = unit.id;
+    }
+    const cost = line.cost === '' || line.cost == null ? null : Number(line.cost);
+    if (cost != null && !(cost >= 0)) throw new CatalogError(`Enter what ${name} costs as a number.`);
     const id = typeof line.id === 'string' && /^[a-z0-9-]{1,40}$/.test(line.id) ? line.id : crypto.randomBytes(5).toString('hex');
-    return {
+    const out = {
       id,
       name,
       short: String(line.short || '').trim().slice(0, 12),
       price: round(price, 2),
-      quantity: round(amount(line.quantity), 4),
-      quantityText: String(line.quantity).trim().slice(0, 20),
-      unit: unit.id,
-      icon: cleanIcon(line.icon)
+      quantity,
+      quantityText,
+      unit: unitId,
+      icon: cleanIcon(line.icon),
+      sku: String(line.sku || '').trim().slice(0, 60),
+      cost: cost == null ? null : round(cost, 4),
+      onHand: cleanOnHand(line.onHand),
+      active: line.active !== false
     };
+    if (options.length) out.values = values;
+    return out;
   });
 }
 const LEGACY_STAGE = { current: 'published', old: 'archived' };
@@ -352,8 +414,13 @@ function cleanItem(input, existingItems = [], selfId = '') {
       if (!recipe || recipe.type !== 'product') throw new CatalogError('Choose a recipe from the list.');
       item.recipeId = recipe._id;
     }
-    item.sizes = cleanPurchaseLines(input.sizes, item.recipeId ? byId.get(item.recipeId) : null);
+    item.options = cleanOptions(input.options);
+    item.sizes = cleanPurchaseLines(input.sizes, item.recipeId ? byId.get(item.recipeId) : null, item.options);
+    if (item.options.length && !item.sizes.length) throw new CatalogError('Make the variants for these options (or remove the options).');
     if (item.sizes.length) item.price = item.sizes[0].price;
+    // Counted per variant: the product's count is their total.
+    const counted = item.sizes.filter((line) => line.onHand != null);
+    if (counted.length) item.onHand = round(counted.reduce((sum, line) => sum + line.onHand, 0), 4);
     Object.assign(item, cleanSaleSettings(input));
     item.yieldQuantity = 1;
     item.yieldUnit = 'each';
@@ -531,12 +598,21 @@ function withCosts(item, results, items) {
     // Each purchase line costs its share of the recipe.
     const recipe = items.find((entry) => entry._id === item.recipeId);
     const recipeCost = recipe ? results.get(recipe._id) : null;
-    const lineError = !recipe ? 'No recipe chosen' : recipeCost?.error ? `${recipe.name}: ${recipeCost.error}` : '';
+    // Filled from a recipe: its share of the recipe. Bought in: the cost typed on
+    // the variant, or else the product's own cost (plus anything it uses).
+    const productEach = !recipe && !result.error ? result.totalCost : null;
+    let lineError = item.recipeId && !recipe ? 'No recipe chosen' : recipeCost?.error ? `${recipe.name}: ${recipeCost.error}` : '';
     out.purchaseLines = item.sizes.map((line) => {
-      const base = !lineError && UNIT_BY_ID[line.unit] ? inUsedBase(line.quantity, UNIT_BY_ID[line.unit], recipe) : null;
-      const cost = base == null ? null : round(base * recipeCost.costPerBase, 4);
-      return { ...line, cost, margin: cost != null && line.price > 0 ? round((line.price - cost) / line.price, 4) : null };
+      let cost = null;
+      if (recipe) {
+        const base = !lineError && UNIT_BY_ID[line.unit] ? inUsedBase(line.quantity, UNIT_BY_ID[line.unit], recipe) : null;
+        cost = base == null ? null : round(base * recipeCost.costPerBase, 4);
+      } else {
+        cost = line.cost != null ? line.cost : productEach;
+      }
+      return { ...line, buyCost: line.cost ?? null, cost, margin: cost != null && line.price > 0 ? round((line.price - cost) / line.price, 4) : null };
     });
+    if (!recipe && !lineError && out.purchaseLines.some((line) => line.cost == null)) lineError = item.kind === 'ice-cream' ? 'No recipe chosen' : 'No cost yet';
     out.recipeName = recipe?.name || '';
     out.costError = lineError;
     out.unitCost = out.purchaseLines[0].cost;
@@ -575,4 +651,4 @@ function createsLoop(items, id, draft) {
   return Boolean(result && result.error && result.error.includes('Loop:'));
 }
 
-module.exports = { ALLERGENS, allergenMap, BUILT_IN_ICONS, cleanPurchaseLines, gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };
+module.exports = { cleanOptions, variantName, ALLERGENS, allergenMap, BUILT_IN_ICONS, cleanPurchaseLines, gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };

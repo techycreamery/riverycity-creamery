@@ -275,6 +275,7 @@ function priceLine(ctx, storeId, item, line) {
     product: item.name,
     lineId: line.id,
     size: line.name,
+    sold: line.active !== false,
     cost: line.cost ?? null,
     category: category.name,
     categoryId,

@@ -7389,3 +7389,32 @@ body.size-sheet-open .cart-total-bar {
 .pricing-formula-editor .pricing-formula-text textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 400; font-size: 0.88rem; }
 .pricing-help .pricing-helpers { grid-template-columns: 1fr; gap: 0; }
 .pricing-help .pricing-helpers dd { margin: 0 0 5px; }
+
+/* ---- Product options and variants ---- */
+.purchase-lines { container-type: inline-size; }
+.purchase-lines .purchase-lines-row { grid-template-columns: 40px minmax(90px, 1.2fr) 80px minmax(140px, 1.4fr) 60px minmax(70px, 0.8fr) 64px 36px auto; }
+.purchase-lines.is-bought .purchase-lines-row { grid-template-columns: minmax(110px, 1.4fr) 84px 84px 52px minmax(70px, 0.8fr) 64px 36px auto; }
+.purchase-lines-row.is-off { opacity: 0.55; }
+.purchase-lines-sold { display: flex; justify-content: center; }
+.purchase-lines-sold input { width: auto; }
+.variant-name { font-size: 0.92rem; color: #073a50; }
+.variant-options { display: grid; gap: 8px; margin: 6px 0 12px; padding: 10px 12px; border-radius: 12px; background: #f4f8fa; }
+.variant-option { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.variant-option-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+@container (max-width: 720px) {
+  .purchase-lines .purchase-lines-head { display: none; }
+  .purchase-lines .purchase-lines-row,
+  .purchase-lines.is-bought .purchase-lines-row { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px; border: 1px solid rgba(7, 58, 80, 0.12); border-radius: 12px; }
+  .purchase-lines .purchase-lines-name { grid-column: span 3; }
+  .purchase-lines.is-bought .purchase-lines-name { grid-column: 1 / -1; }
+  .purchase-lines .purchase-lines-holds { grid-column: span 2; }
+  .purchase-lines .purchase-lines-actions { justify-content: flex-end; }
+}
+.variant-option { grid-template-columns: minmax(70px, 120px) minmax(0, 1fr) auto; }
+@container (max-width: 720px) {
+  .purchase-lines [data-label] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .purchase-lines [data-label]::before { content: attr(data-label); flex-basis: 100%; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #5b7480; }
+  .purchase-lines .purchase-lines-price input { flex: 1; }
+  .purchase-lines .purchase-lines-sold { justify-content: flex-start; }
+  .purchase-lines .purchase-lines-row { align-items: end; }
+}
