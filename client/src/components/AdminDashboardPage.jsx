@@ -47,7 +47,6 @@ const TABS = [
   { id: 'Order Page', group: 'Website', roles: MANAGERS },
   { id: 'Production', group: 'Kitchen', roles: ALL },
   { id: 'Recipes', group: 'Kitchen', roles: ALL },
-  { id: 'Merchandise', group: 'Inventory', roles: ALL },
   { id: 'Equipment', group: 'Inventory', roles: ALL },
   { id: 'Stores', group: 'Settings', roles: ALL },
   { id: 'Users', group: 'Settings', roles: ['owner'] },
@@ -59,7 +58,9 @@ const TABS = [
 const GROUPS = ['Work', 'Customers', 'Inventory', 'Kitchen', 'Marketing', 'Website', 'Settings'];
 
 function readTab() {
-  const hash = decodeURIComponent(window.location.hash.replace('#', ''));
+  const raw = decodeURIComponent(window.location.hash.replace('#', ''));
+  // Merchandise now lives under Products (Show: Merchandise).
+  const hash = raw === 'Merchandise' ? 'Products' : raw;
   return TABS.some((tab) => tab.id === hash) ? hash : 'Orders';
 }
 
@@ -281,7 +282,6 @@ function AdminDashboardPage() {
           {activeTab === 'Texts' ? <AdminSmsPanel authHeaders={authHeaders} /> : null}
           {activeTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
           {activeTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
-          {activeTab === 'Merchandise' ? <SellablePanel key="merchandise" mode="merchandise" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
           {activeTab === 'Order Page' ? <OrderLayoutPanel request={request} /> : null}
           {activeTab === 'Production' ? <ProductionPanel request={request} onOpenOrder={openOrder} canEdit={role !== 'staff'} /> : null}
           {activeTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={role !== 'staff'} authHeaders={authHeaders} /> : null}
