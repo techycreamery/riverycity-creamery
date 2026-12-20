@@ -2,6 +2,7 @@
 // and the back office's side (Reports → Traffic and Reports → A/B tests).
 const express = require('express');
 const analytics = require('../lib/siteAnalytics');
+const googleData = require('../lib/googleAnalyticsData');
 const { can, actorName } = require('../lib/adminAuth');
 
 const handle = (fn) => (req, res) => fn(req, res).catch((error) => {
@@ -40,6 +41,19 @@ admin.put('/traffic/settings', can('site.setup'), handle(async (req, res) => {
 }));
 admin.get('/reports/traffic', can('reports.view'), handle(async (req, res) => {
   res.json(await analytics.trafficReport({ from: req.query.from, to: req.query.to }));
+}));
+// Google Analytics' own numbers, read with a service account (Reports → Traffic).
+admin.get('/reports/traffic/google', can('reports.view'), handle(async (req, res) => {
+  res.json(await googleData.report({ from: req.query.from, to: req.query.to }));
+}));
+admin.get('/traffic/google', can('reports.view'), handle(async (req, res) => {
+  res.json({ google: await googleData.status() });
+}));
+admin.put('/traffic/google', can('site.setup'), handle(async (req, res) => {
+  res.json({ google: await googleData.connect(req.body || {}, actorName(req)) });
+}));
+admin.delete('/traffic/google', can('site.setup'), handle(async (req, res) => {
+  res.json({ google: await googleData.disconnect() });
 }));
 admin.get('/experiments', can('reports.view'), handle(async (req, res) => {
   const list = await analytics.listExperiments();

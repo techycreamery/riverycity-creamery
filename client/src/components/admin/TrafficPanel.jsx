@@ -3,8 +3,9 @@ import { currency } from './adminApi';
 import { BarList, PRESETS, Tile, niceDay, niceStep, presetRange, roundedTop } from './SalesPanel';
 
 // Reports → Traffic: visitors to the website, where they came from, what they
-// looked at, and how many went on to order. Counted by the site itself; Google
-// Analytics can run alongside (its ID is set here).
+// looked at, and how many went on to order. Two views: counted by the site itself,
+// or Google Analytics' own numbers (read with a service account connected here).
+// The Google tag / Tag Manager ID that sends visits to Google is also set here.
 
 const SOURCE_NAMES = { direct: 'Typed in or bookmarked', google: 'Google', bing: 'Bing', facebook: 'Facebook', instagram: 'Instagram', x: 'X (Twitter)', tiktok: 'TikTok', yelp: 'Yelp', pinterest: 'Pinterest', duckduckgo: 'DuckDuckGo', yahoo: 'Yahoo' };
 const PAGE_NAMES = { '/': 'Home', '/order': 'Order page', '/checkout': 'Checkout', '/order-complete': 'Order placed', '/scoop-shops': 'Hours & location', '/about': 'About', '/account': 'Account', '/login': 'Sign in', '/rate': 'Rate an order' };
@@ -53,7 +54,7 @@ function VisitorsChart({ days }) {
         <div className="sales-tooltip" style={{ left: `${((left + slot * hover + slot / 2) / width) * 100}%` }}>
           <strong>{niceDay(shown.start)}</strong>
           <span>{shown.visitors} visitor{shown.visitors === 1 ? '' : 's'} · {shown.views} page views</span>
-          <span>{shown.orders} order{shown.orders === 1 ? '' : 's'}</span>
+          {shown.orders !== undefined ? <span>{shown.orders} order{shown.orders === 1 ? '' : 's'}</span> : null}
         </div>
       ) : null}
     </div>
@@ -79,7 +80,7 @@ function Funnel({ funnel }) {
   );
 }
 
-function GoogleSettings({ request, canSet }) {
+function GoogleSettings({ request, canSet, open, onConnectedChange }) {
   const [settings, setSettings] = useState(null);
   const [gaId, setGaId] = useState('');
   const [note, setNote] = useState('');
@@ -105,7 +106,7 @@ function GoogleSettings({ request, canSet }) {
     }
   };
   return (
-    <details className="admin-card traffic-google" open={!settings.gaId}>
+    <details className="admin-card traffic-google" open={open || !settings.gaId} id="traffic-google-settings">
       <summary><strong>Google Analytics / Tag Manager</strong> <span className="admin-muted">{settings.gaId ? `On (${settings.gaId})` : 'Not set up'}</span></summary>
       <form onSubmit={save} className="traffic-google-form">
         <p className="admin-muted">
@@ -120,11 +121,175 @@ function GoogleSettings({ request, canSet }) {
         {note ? <p className="admin-success">{note}</p> : null}
         {error ? <p className="account-error">{error}</p> : null}
       </form>
+      <GoogleConnect request={request} canSet={canSet} onChange={onConnectedChange} />
     </details>
   );
 }
 
+// Lets the back office read Google Analytics' reports (read-only).
+function GoogleConnect({ request, canSet, onChange }) {
+  const [google, setGoogle] = useState(null);
+  const [propertyId, setPropertyId] = useState('');
+  const [key, setKey] = useState('');
+  const [keyName, setKeyName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    request('/traffic/google').then((payload) => setGoogle(payload.google)).catch(() => {});
+  }, [request]);
+  if (!google) return null;
+  const pickFile = (event) => {
+    const file = event.target.files?.[0];
+    setError('');
+    if (!file) return;
+    if (file.size > 20000) {
+      setError('That file is too big to be a key file. Choose the small .json file Google downloaded.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setKey(String(reader.result || ''));
+      setKeyName(file.name);
+    };
+    reader.readAsText(file);
+  };
+  const connect = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNote('');
+    try {
+      const payload = await request('/traffic/google', { method: 'PUT', body: { propertyId, key } });
+      setGoogle(payload.google);
+      setKey('');
+      setKeyName('');
+      setNote('Connected. Choose "Google Analytics" at the top of this page to see Google\'s numbers.');
+      onChange?.(true);
+    } catch (connectError) {
+      setError(connectError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const disconnect = async () => {
+    if (!window.confirm('Stop showing Google Analytics here? The saved key is deleted; Google keeps collecting visits as before.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      const payload = await request('/traffic/google', { method: 'DELETE' });
+      setGoogle(payload.google);
+      setNote('Disconnected.');
+      onChange?.(false);
+    } catch (disconnectError) {
+      setError(disconnectError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="traffic-google-form traffic-google-connect">
+      <h3>Show Google's numbers here</h3>
+      {google.connected ? (
+        <>
+          <p>
+            Connected to property <strong>{google.propertyId}</strong> as <code>{google.clientEmail}</code>
+            {google.connectedBy ? <span className="admin-muted"> · by {google.connectedBy}</span> : null}
+          </p>
+          {canSet ? <div><button type="button" className="admin-button" onClick={disconnect} disabled={busy}>Disconnect</button></div> : null}
+        </>
+      ) : canSet ? (
+        <form onSubmit={connect} className="traffic-google-form">
+          <ol className="admin-muted traffic-google-steps">
+            <li>In <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer">Google Cloud</a>, choose or create a project, then turn on the <strong>Google Analytics Data API</strong> (APIs &amp; Services → Library).</li>
+            <li>IAM &amp; Admin → Service accounts → <strong>Create service account</strong> (any name, no roles needed). Open it → Keys → Add key → <strong>JSON</strong>. A small .json file downloads.</li>
+            <li>In Google Analytics → Admin → <strong>Property access management</strong>, add the service account's email (ends in .iam.gserviceaccount.com) as a <strong>Viewer</strong>.</li>
+            <li>Copy the <strong>Property ID</strong> (Admin → Property details; a number, not the G-… ID), then fill in below.</li>
+          </ol>
+          <div className="sales-filter-row">
+            <input value={propertyId} onChange={(event) => setPropertyId(event.target.value)} placeholder="Property ID, e.g. 471234567" aria-label="Google Analytics property ID" inputMode="numeric" />
+            <label className="admin-button">
+              {keyName ? `Key: ${keyName}` : 'Choose key file (.json)'}
+              <input type="file" accept=".json,application/json" onChange={pickFile} hidden />
+            </label>
+            <button type="submit" className="admin-button admin-button-primary" disabled={busy || !propertyId.trim() || !key}>{busy ? 'Checking with Google…' : 'Connect'}</button>
+          </div>
+          <p className="admin-muted">The key only lets the back office read reports. It's stored encrypted and is never shown again.</p>
+        </form>
+      ) : <p className="admin-muted">Not connected. Only people who can change Site setup can connect it.</p>}
+      {note ? <p className="admin-success">{note}</p> : null}
+      {error ? <p className="account-error">{error}</p> : null}
+    </div>
+  );
+}
+
+const MEDIUM_NAMES = { '(direct) / (none)': 'Typed in or bookmarked', 'google / organic': 'Google search', 'bing / organic': 'Bing search', 'google / cpc': 'Google ads' };
+const DEVICE_NAMES = { mobile: 'Phones', desktop: 'Computers', tablet: 'Tablets' };
+const duration = (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s` : `${seconds}s`);
+
+function GoogleReport({ request, range, onConnect }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError('');
+    request(`/reports/traffic/google?${new URLSearchParams({ from: range[0], to: range[1] })}`)
+      .then((payload) => { if (alive) setData(payload); })
+      .catch((loadError) => { if (alive) setError(loadError.message); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [request, range]);
+  if (error) return <div className="admin-card"><p className="account-error">{error}</p></div>;
+  if (!data) return loading ? <div className="admin-card"><p className="admin-muted">Asking Google…</p></div> : null;
+  if (!data.connected) {
+    return (
+      <div className="admin-card">
+        <h3>Google Analytics isn't connected yet</h3>
+        <p className="admin-muted">Connect it under Google Analytics / Tag Manager above to see Google's numbers on this page.</p>
+        <button type="button" className="admin-button" onClick={onConnect}>Show me how</button>
+      </div>
+    );
+  }
+  const { totals, previous } = data;
+  return (
+    <>
+      <div className="sales-tiles">
+        <Tile label="Users" value={totals.users.toLocaleString()} now={totals.users} before={previous.users} />
+        <Tile label="New users" value={totals.newUsers.toLocaleString()} now={totals.newUsers} before={previous.newUsers} />
+        <Tile label="Visits" value={totals.sessions.toLocaleString()} now={totals.sessions} before={previous.sessions} />
+        <Tile label="Page views" value={totals.views.toLocaleString()} now={totals.views} before={previous.views} />
+        <Tile label="Engaged visits" value={`${totals.engagedPercent}%`} now={totals.engagedPercent} before={previous.engagedPercent} />
+        <Tile label="Average visit" value={duration(totals.averageSeconds)} note={data.activeNow !== null ? `${data.activeNow} on the site right now` : undefined} />
+      </div>
+      <div className="admin-card">
+        <h3>Users each day</h3>
+        {totals.users ? <VisitorsChart days={data.days} /> : <p className="admin-muted">Google has no visits in this period yet.</p>}
+      </div>
+      <div className="sales-grid-2">
+        <div className="admin-card">
+          <h3>Where visitors came from</h3>
+          <BarList rows={data.sources.map((row) => ({ ...row, label: MEDIUM_NAMES[row.label] || row.label }))} value={(row) => row.value} extra={() => 'visits'} />
+          <h3>Towns and cities</h3>
+          <BarList rows={data.cities} value={(row) => row.value} extra={() => 'users'} />
+        </div>
+        <div className="admin-card">
+          <h3>Most viewed pages</h3>
+          <BarList rows={data.pages.map((row) => ({ ...row, label: row.label.replace(/ · Steel Barrel Creamery$/, '') }))} value={(row) => row.value} extra={() => 'views'} />
+          <h3>Phones or computers</h3>
+          <BarList rows={data.devices.map((row) => ({ ...row, label: DEVICE_NAMES[row.label] || row.label }))} value={(row) => row.value} extra={() => 'users'} />
+        </div>
+      </div>
+      <p className="admin-muted">From Google Analytics, property {data.propertyId}. Updated every 10 minutes; Google can take a day to finish counting. Google doesn't see visitors who block it, so its numbers run lower than the site's own count.</p>
+    </>
+  );
+}
+
 function TrafficPanel({ request, can = () => true }) {
+  const [view, setView] = useState(() => (window.localStorage.getItem('sb_traffic_view') === 'google' ? 'google' : 'site'));
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [googleVersion, setGoogleVersion] = useState(0);
   const [preset, setPreset] = useState('30');
   const [range, setRange] = useState(() => presetRange('30'));
   const [data, setData] = useState(null);
@@ -152,11 +317,23 @@ function TrafficPanel({ request, can = () => true }) {
   };
   const totals = data?.totals;
   const before = data?.previous;
+  const chooseView = (next) => {
+    setView(next);
+    window.localStorage.setItem('sb_traffic_view', next);
+  };
+  const openSettings = () => {
+    setSettingsOpen(true);
+    window.requestAnimationFrame(() => document.getElementById('traffic-google-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
 
   return (
     <div className="sales-report">
       <div className="admin-card sales-filters">
         <h2>Traffic</h2>
+        <div className="admin-segmented" role="tablist" aria-label="Whose numbers">
+          <button type="button" role="tab" aria-selected={view === 'site'} className={view === 'site' ? 'is-active' : ''} onClick={() => chooseView('site')}>Counted by the site</button>
+          <button type="button" role="tab" aria-selected={view === 'google'} className={view === 'google' ? 'is-active' : ''} onClick={() => chooseView('google')}>Google Analytics</button>
+        </div>
         <div className="sales-filter-row">
           <select value={preset} onChange={(event) => choose(event.target.value)} aria-label="Time period">
             {PRESETS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -170,13 +347,15 @@ function TrafficPanel({ request, can = () => true }) {
           ) : <span className="admin-muted">{niceDay(range[0])}{range[0] !== range[1] ? ` – ${niceDay(range[1])}` : ''}</span>}
           {loading ? <span className="admin-muted">Loading…</span> : null}
         </div>
-        <p className="admin-muted">Counted from when this was switched on. Staff pages and search-engine robots aren't counted. A visitor is one browser; a visit ends after 30 minutes away.</p>
+        {view === 'site' ? <p className="admin-muted">Counted from when this was switched on. Staff pages and search-engine robots aren't counted. A visitor is one browser; a visit ends after 30 minutes away.</p> : null}
         {error ? <p className="account-error">{error}</p> : null}
       </div>
 
-      <GoogleSettings request={request} canSet={can('site.setup')} />
+      <GoogleSettings request={request} canSet={can('site.setup')} open={settingsOpen} onConnectedChange={() => setGoogleVersion((value) => value + 1)} />
 
-      {data ? (
+      {view === 'google' ? <GoogleReport key={googleVersion} request={request} range={range} onConnect={openSettings} /> : null}
+
+      {view === 'site' && data ? (
         <>
           <div className="sales-tiles">
             <Tile label="Visitors" value={totals.visitors.toLocaleString()} now={totals.visitors} before={before.visitors} />

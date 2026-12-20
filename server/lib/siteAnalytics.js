@@ -32,7 +32,10 @@ const validDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
 // ---- Settings ----
 const DEFAULT_SETTINGS = { gaId: '', tracking: true };
 async function getSettings() {
-  return { ...DEFAULT_SETTINGS, ...((await settingsStore.get('settings')) || {}) };
+  // The Google Analytics reading key (./googleAnalyticsData.js) is kept in the same
+  // record; it never leaves the server.
+  const { gaKey, ...settings } = (await settingsStore.get('settings')) || {};
+  return { ...DEFAULT_SETTINGS, ...settings, googleConnected: Boolean(gaKey && settings.gaPropertyId) };
 }
 async function saveSettings(input = {}, by = 'Staff') {
   // A Google Analytics measurement ID (G-…) or a Tag Manager container ID (GTM-…).
