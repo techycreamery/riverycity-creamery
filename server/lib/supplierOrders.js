@@ -7,6 +7,8 @@
 //              supplier's website.
 //   received   what came in was added to stock (lines can arrive short).
 //   cancelled
+// Each store orders for itself: an order has a storeId (older orders: the home
+// store), low stock fills that store's draft, and what comes in goes on its stock.
 // Nothing is emailed or sent to an API unless NOTIFICATIONS_ENABLED=true.
 const store = require('./store');
 const suppliersLib = require('./suppliers');
@@ -52,11 +54,20 @@ function withTotals(order, supplier) {
   };
 }
 
-async function newDraft(supplier, by) {
+const homeStore = () => require('./storeStock').homeStoreId();
+// The store an order is for.
+async function storeOf(order) {
+  return String(order?.storeId || '') || homeStore();
+}
+
+async function newDraft(supplier, by, storeId) {
   const next = suppliersLib.nextDelivery(supplier);
+  const shop = (await require('./stores').list()).find((entry) => entry._id === storeId);
   return orders.insert({
     supplierId: supplier._id,
     supplierName: supplier.name,
+    storeId,
+    storeName: shop?.name || '',
     status: 'draft',
     lines: [],
     deliveryDate: next?.date || '',
@@ -66,22 +77,24 @@ async function newDraft(supplier, by) {
   });
 }
 
-async function draftFor(supplierId, by = 'Low stock') {
+async function draftFor(supplierId, by = 'Low stock', storeId = '') {
   const supplier = await suppliersLib.collection.get(supplierId);
   if (!supplier) throw userError('Supplier not found.', 404);
-  const existing = (await orders.list()).find((order) => order.supplierId === supplierId && order.status === 'draft');
-  return existing || newDraft(supplier, by);
+  const home = await homeStore();
+  const shop = storeId || home;
+  const existing = (await orders.list()).find((order) => order.supplierId === supplierId && order.status === 'draft' && (order.storeId || home) === shop);
+  return existing || newDraft(supplier, by, shop);
 }
 
 // Something bought in ran low: put enough on its supplier's draft to fill it back
 // up (its Fill to, else one pack). A line someone changed by hand isn't touched.
-async function addLow(item, line, low = {}) {
+async function addLow(item, line, low = {}, storeId = '') {
   if (!item?.supplierId || madeHere(item)) return null;
   const supplier = await suppliersLib.collection.get(item.supplierId);
   if (!supplier) return null;
   // Rounded up to 2 decimals (unit conversions leave 6552.498 g).
   const quantity = Math.ceil(round(low.toFill > 0 ? low.toFill : item.type === 'ingredient' ? item.quantity || 1 : 1) * 100) / 100;
-  const draft = await draftFor(supplier._id);
+  const draft = await draftFor(supplier._id, 'Low stock', storeId);
   const lineId = line?.id || '';
   const lines = [...draft.lines];
   const at = lines.findIndex((entry) => entry.itemId === item._id && (entry.lineId || '') === lineId);
@@ -150,18 +163,31 @@ async function save(id, body, by) {
 }
 
 // The order as text: for the email, and to copy into a website or read on the phone.
-function orderText(order, supplier) {
+// shipTo: the store's name and address, when there's more than one store.
+function orderText(order, supplier, shipTo = '') {
   const amount = (value) => String(round(value, 3));
   const lines = order.lines.map((line) => `- ${amount(line.quantity)} ${line.unit} ${line.name}${line.sku ? ` (SKU ${line.sku})` : ''}`);
   return [
     `Order from Steel Barrel Creamery${supplier.accountNumber ? `, account ${supplier.accountNumber}` : ''}`,
     order.deliveryDate ? `For delivery ${order.deliveryDate}` : '',
+    shipTo ? `Deliver to: ${shipTo}` : '',
     '',
     ...lines,
     '',
     order.notes ? `Notes: ${order.notes}` : '',
     'Please reply to confirm. Thank you!'
   ].filter((line, index, list) => line !== '' || (list[index - 1] !== '' && index > 0)).join('\n').trim();
+}
+
+// Where a store's order is delivered ("Name, street, city"), once there's more than one store.
+async function shipToFor(order) {
+  const storeList = await require('./stores').list();
+  if (storeList.length < 2) return '';
+  const home = await homeStore();
+  const shop = storeList.find((entry) => entry._id === (order.storeId || home));
+  if (!shop) return '';
+  const where = [shop.address?.street, [shop.address?.city, shop.address?.state].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+  return [shop.name, where].filter(Boolean).join(', ');
 }
 
 // Sends it (email, api) or marks it ordered (website, phone).
@@ -180,7 +206,7 @@ async function send(id, how, by) {
     sentTo = supplier.orderEmail || supplier.email;
     if (!sentTo) throw userError(`Add an order email for ${supplier.name} first.`);
     if (!sendingOn) throw userError('Sending is turned off on this server, so nothing was emailed. Copy the order, send it yourself, then mark it ordered.', 409);
-    await communications.sendEmail(sentTo, `Order from Steel Barrel Creamery${order.deliveryDate ? ` for ${order.deliveryDate}` : ''}`, orderText(order, supplier), 'orders');
+    await communications.sendEmail(sentTo, `Order from Steel Barrel Creamery${order.deliveryDate ? ` for ${order.deliveryDate}` : ''}`, orderText(order, supplier, await shipToFor(order)), 'orders');
   }
   if (how === 'api') {
     const connections = require('./connections');
@@ -190,7 +216,7 @@ async function send(id, how, by) {
     const result = await connections.call(connection, {
       method: 'POST',
       path: supplier.apiPath || '',
-      body: { account: supplier.accountNumber, deliveryDate: order.deliveryDate, notes: order.notes, reference: String(order._id), lines: order.lines.map((line) => ({ sku: line.sku, name: line.name, quantity: line.quantity, unit: line.unit })) }
+      body: { account: supplier.accountNumber, deliveryDate: order.deliveryDate, notes: order.notes, reference: String(order._id), deliverTo: await shipToFor(order), lines: order.lines.map((line) => ({ sku: line.sku, name: line.name, quantity: line.quantity, unit: line.unit })) }
     });
     if (!result.ok) throw userError(`${supplier.name}'s API answered ${result.status}: ${result.preview.slice(0, 200)}`, 502);
     sentTo = connection.name || connection.baseUrl;
@@ -219,7 +245,7 @@ async function receive(id, received = [], by, close = false) {
     const raw = given.has(index) ? given.get(index) : received.length ? 0 : left;
     const quantity = raw === '' || raw == null ? 0 : Number(raw);
     if (!(quantity >= 0)) throw userError(`${line.name}: enter how much came in.`);
-    if (quantity > 0) await inventory.adjust({ itemId: line.itemId, lineId: line.lineId, change: quantity, reason: 'received', by, note: `From ${order.supplierName}`, startCounting: true });
+    if (quantity > 0) await inventory.adjust({ itemId: line.itemId, lineId: line.lineId, change: quantity, reason: 'received', by, note: `From ${order.supplierName}`, startCounting: true, storeId: await storeOf(order) });
     lines.push({ ...line, received: round((line.received || 0) + quantity) });
   }
   const done = close || lines.every((line) => line.received >= line.quantity);
@@ -238,11 +264,14 @@ async function cancel(id, by) {
   return orders.update(id, { status: 'cancelled', history: [...order.history, { at: new Date().toISOString(), by, text: 'Cancelled' }] });
 }
 
-async function list() {
-  const [all, supplierList] = await Promise.all([orders.list(), suppliersLib.collection.list()]);
+// Orders for the given stores (all of them when storeIds is null).
+async function list(storeIds = null) {
+  const [all, supplierList, home] = await Promise.all([orders.list(), suppliersLib.collection.list(), homeStore()]);
   const byId = new Map(supplierList.map((supplier) => [supplier._id, supplier]));
   const rank = { draft: 0, ordered: 1, received: 2, cancelled: 3 };
   return all
+    .map((order) => ({ ...order, storeId: order.storeId || home }))
+    .filter((order) => !storeIds || storeIds.includes(order.storeId))
     .map((order) => withTotals(order, byId.get(order.supplierId)))
     .sort((a, b) => rank[a.status] - rank[b.status] || String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
 }
@@ -252,10 +281,11 @@ async function list() {
 // is within its lead time of the cutoff. It doesn't go if it's held, empty or under
 // the supplier's minimum (managers are told instead, once). A draft whose cutoff
 // passed moves to the next delivery. Only when NOTIFICATIONS_ENABLED=true.
-async function tellManagers(title, body) {
+async function tellManagers(title, body, storeId = '') {
   try {
     const automation = require('./automation');
-    await automation.notify(await automation.recipients('managers'), { type: 'trigger', title, body, link: { tab: 'Supplier orders' }, fromName: 'Supplier orders' });
+    const place = require('./places').storeKey(storeId || (await homeStore()));
+    await automation.notify(await automation.recipients('managers', '', place), { type: 'trigger', title, body, link: { tab: 'Supplier orders' }, fromName: 'Supplier orders' });
   } catch (error) {
     console.error('Supplier order notice failed:', error.message);
   }
@@ -276,7 +306,7 @@ async function autoSendDue(now = new Date()) {
       // Missed (the server was down, or it was held back): on to the next delivery.
       const next = suppliersLib.nextDelivery(supplier, now);
       await orders.update(order._id, { deliveryDate: next?.date || '', autoNotice: '', history: note(`Missed the ${cutoff.replace('T', ' ')} cutoff${next ? `; now for ${next.label}` : ''}`) });
-      await tellManagers(`${supplier.name} order missed its cutoff`, next ? `It's now for ${next.label}, going out by itself before ${next.cutoff.replace('T', ' ')}.` : 'Set a delivery date to send it.');
+      await tellManagers(`${supplier.name} order missed its cutoff`, next ? `It's now for ${next.label}, going out by itself before ${next.cutoff.replace('T', ' ')}.` : 'Set a delivery date to send it.', order.storeId);
       done.moved.push(order._id);
       continue;
     }
@@ -285,19 +315,19 @@ async function autoSendDue(now = new Date()) {
     if (why) {
       if (order.autoNotice !== cutoff) {
         await orders.update(order._id, { autoNotice: cutoff, history: note(`Not sent: ${why}`) });
-        await tellManagers(`${supplier.name} order wasn't sent`, `${why} Add to it or send it yourself before ${cutoff.replace('T', ' ')}.`);
+        await tellManagers(`${supplier.name} order wasn't sent`, `${why} Add to it or send it yourself before ${cutoff.replace('T', ' ')}.`, order.storeId);
       }
       done.held.push(order._id);
       continue;
     }
     try {
       await send(order._id, supplier.orderMethod, 'Auto-send');
-      await tellManagers(`${supplier.name} order sent`, `${order.lines.length} item${order.lines.length === 1 ? '' : 's'}, $${total(order).toFixed(2)}, for delivery ${order.deliveryDate}. Sent by itself before the cutoff.`);
+      await tellManagers(`${supplier.name} order sent`, `${order.lines.length} item${order.lines.length === 1 ? '' : 's'}, $${total(order).toFixed(2)}, for delivery ${order.deliveryDate}. Sent by itself before the cutoff.`, order.storeId);
       done.sent.push(order._id);
     } catch (error) {
       if (order.autoNotice !== `${cutoff}:error`) {
         await orders.update(order._id, { autoNotice: `${cutoff}:error`, history: note(`Couldn't send: ${error.message}`) });
-        await tellManagers(`${supplier.name} order couldn't be sent`, `${error.message} Send it yourself before ${cutoff.replace('T', ' ')}.`);
+        await tellManagers(`${supplier.name} order couldn't be sent`, `${error.message} Send it yourself before ${cutoff.replace('T', ' ')}.`, order.storeId);
       }
       done.held.push(order._id);
     }
@@ -313,4 +343,4 @@ function startAutoSend(everyMinutes = 5) {
   setInterval(run, everyMinutes * 60000).unref();
 }
 
-module.exports = { autoSendAt, autoSendDue, startAutoSend, STATUSES, SENT_BY, unitCostOf, total, draftFor, addLow, cleanLines, save, orderText, send, receive, cancel, list, collection: orders };
+module.exports = { autoSendAt, autoSendDue, startAutoSend, STATUSES, SENT_BY, unitCostOf, total, draftFor, addLow, cleanLines, save, orderText, shipToFor, storeOf, send, receive, cancel, list, collection: orders };

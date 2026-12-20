@@ -11,6 +11,7 @@ export function readAdminSession() {
 export function logoutAdmin() {
   localStorage.removeItem('riverCityAdminSession');
   localStorage.removeItem(PLACE_KEY);
+  localStorage.removeItem(STOCK_STORE_KEY);
   window.location.assign('/admin/login');
 }
 
@@ -78,14 +79,34 @@ export function saveAdminPlace(key) {
   }
 }
 
+// The store the stock screens count at, when the place has several ("Counting at").
+const STOCK_STORE_KEY = 'sb_stock_store';
+export function readStockStore() {
+  try {
+    return localStorage.getItem(STOCK_STORE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+export function saveStockStore(id) {
+  try {
+    if (id) localStorage.setItem(STOCK_STORE_KEY, id);
+    else localStorage.removeItem(STOCK_STORE_KEY);
+  } catch {
+    // the server picks
+  }
+}
+
 // Fetch helper for /api/admin with the login token. A 401 sends you back to login.
 export function useAdminApi() {
   const [session] = useState(readAdminSession);
   const [place] = useState(readAdminPlace);
+  const [stockStore] = useState(readStockStore);
   const headers = useMemo(() => ({
     ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
-    ...(place ? { 'X-Place': place } : {})
-  }), [session, place]);
+    ...(place ? { 'X-Place': place } : {}),
+    ...(stockStore ? { 'X-Stock-Store': stockStore } : {})
+  }), [session, place, stockStore]);
 
   const request = useCallback(
     async (path, { method = 'GET', body } = {}) => {

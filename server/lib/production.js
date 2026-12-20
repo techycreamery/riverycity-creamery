@@ -193,13 +193,18 @@ function stockLinesOf(items) {
   return out;
 }
 
-async function stockMap() {
-  return Object.fromEntries((await stock.list()).map((entry) => [entry._id, entry]));
+// Counts typed on Production for things that aren't a product size, keyed
+// "flavor|size" at the home store and "<storeId>@flavor|size" at the others.
+async function stockMap(storeId = '') {
+  const home = await require('./storeStock').homeStoreId();
+  const prefix = storeId && storeId !== home ? `${storeId}@` : '';
+  return Object.fromEntries((await stock.list()).filter((entry) => (prefix ? entry._id.startsWith(prefix) : !entry._id.includes('@'))).map((entry) => [entry._id.slice(prefix.length), entry]));
 }
 
-async function setOnHand(key, onHand, by) {
-  // A product size: counted on the product, so the two never disagree.
-  const items = await store.collection('catalog_items').list();
+async function setOnHand(key, onHand, by, storeId = '') {
+  // A product size: counted on the product (at this store), so the two never disagree.
+  const here = await require('./storeStock').at(storeId);
+  const items = await here.list();
   const linked = stockLinesOf(items)[key];
   if (linked) {
     const value = Number(onHand);
@@ -213,8 +218,8 @@ async function setOnHand(key, onHand, by) {
     const clean = Math.round(value * 100) / 100;
     const sizes = item.sizes.map((line) => (line.id === linked.lineId ? { ...line, onHand: clean } : line));
     const counted = sizes.filter((line) => line.onHand != null);
-    const updated = await store.collection('catalog_items').update(item._id, { sizes, onHand: Math.round(counted.reduce((sum, line) => sum + line.onHand, 0) * 10000) / 10000 });
-    await require('./inventory').counted(updated, sizes.find((line) => line.id === linked.lineId), before, by, 'count');
+    const updated = await here.save(item._id, { sizes, onHand: Math.round(counted.reduce((sum, line) => sum + line.onHand, 0) * 10000) / 10000 });
+    await require('./inventory').counted(updated, updated.sizes.find((line) => line.id === linked.lineId), before, by, 'count', here.storeId);
     return { _id: key, onHand: clean, updatedBy: by };
   }
   const value = Number(onHand);
@@ -224,8 +229,9 @@ async function setOnHand(key, onHand, by) {
     throw error;
   }
   const clean = Math.round(value * 100) / 100;
-  if (await stock.get(key)) return stock.update(key, { onHand: clean, updatedBy: by });
-  return stock.insert({ _id: key, onHand: clean, updatedBy: by });
+  const id = here.home ? key : `${here.storeId}@${key}`;
+  if (await stock.get(id)) return { ...(await stock.update(id, { onHand: clean, updatedBy: by })), _id: key };
+  return { ...(await stock.insert({ _id: id, onHand: clean, updatedBy: by })), _id: key };
 }
 
 async function getSettings() {

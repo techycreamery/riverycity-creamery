@@ -72,7 +72,10 @@ async function load() {
     nodes.set(storeKey(entry._id), { key: storeKey(entry._id), kind: 'store', id: entry._id, name: entry.name, level: 'Store', parent: storeGroup.get(entry._id) || COMPANY, active: entry.active !== false, children: [] });
   }
   for (const node of nodes.values()) if (node.parent) nodes.get(node.parent)?.children.push(node.key);
-  const defaultStoreId = storeList[0]?._id || '';
+  // The home store (lib/storeStock.js pins it), else the first store: older
+  // records without a store belong to it.
+  const pinned = (await store.collection('store_stock_settings').get('home'))?.storeId;
+  const defaultStoreId = (pinned && storeList.some((entry) => entry._id === pinned) ? pinned : storeList[0]?._id) || '';
   cached = { nodes, defaultStoreId, storeList };
   cachedAt = Date.now();
   return cached;

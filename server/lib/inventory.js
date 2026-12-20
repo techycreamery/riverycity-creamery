@@ -8,10 +8,13 @@
 //             itself uses (a pint container).
 //   Counting  a count sets the number.
 // Only things that are counted (on hand isn't blank) change. Every change is kept
-// in stock_moves. Something at or under its "Low at" level fires stock.low (a
+// in stock_moves. Each store has its own counts (lib/storeStock.js): a sale comes
+// off the order's store, a batch is made at one store, and so on; `storeId`
+// blank means the home store (Missoula). Something at or under its "Low at" level fires stock.low (a
 // task to order or make more); with no level, reaching 0 fires stock.out.
 const store = require('./store');
 const catalog = require('./catalog');
+const storeStock = require('./storeStock');
 
 const items = store.collection('catalog_items');
 const moves = store.collection('stock_moves');
@@ -66,7 +69,7 @@ function lowList(list) {
 const madeHere = (item) => item.type === 'product' || (item.type === 'sellable' && Boolean(item.recipeId || (item.components || []).length));
 
 // Fires the task rules for something that just went low (a failure never breaks the change).
-async function alertIfLow(item, line, before) {
+async function alertIfLow(item, line, before, storeId = '') {
   const low = lowness(item, line);
   if (!low) return null;
   const source = line || item;
@@ -78,7 +81,7 @@ async function alertIfLow(item, line, before) {
     // Bought in: onto its supplier's draft order.
     let draft = null;
     try {
-      draft = await require('./supplierOrders').addLow(item, line, low);
+      draft = await require('./supplierOrders').addLow(item, line, low, storeId);
     } catch (error) {
       console.error('Could not add to the supplier order:', error.message);
     }
@@ -86,7 +89,7 @@ async function alertIfLow(item, line, before) {
     const supplier = saved ? require('./suppliers').publicView(saved) : null;
     const automation = require('./automation');
     const event = source.reorderAt != null ? 'stock.low' : 'stock.out';
-    const created = await automation.fire(event, { item: line ? { ...item, name: labelOf(item, line), lineId: line.id, onHand: line.onHand } : item, supplier, low, made: madeHere(item), draft });
+    const created = await automation.fire(event, { item: line ? { ...item, name: labelOf(item, line), lineId: line.id, onHand: line.onHand } : item, supplier, low, made: madeHere(item), draft, storeId: storeId || (await storeStock.homeStoreId()) });
     return created[0] || null;
   } catch (error) {
     console.error('Low stock check failed:', error.message);
@@ -104,10 +107,12 @@ async function record(entry) {
 
 // Changes how many there are by `change` (in the thing's own unit). Not counted
 // (blank) stays blank unless `startCounting`. Returns { item, before, after } or null.
-async function adjust({ itemId, lineId = '', change, reason, by = 'Staff', orderId = '', orderRef = '', note = '', startCounting = false }) {
+async function adjust({ itemId, lineId = '', change, reason, by = 'Staff', orderId = '', orderRef = '', note = '', startCounting = false, storeId = '' }) {
   // Unit conversions leave dust (8 pints is 0.99999 gallon): 3 decimals is plenty.
   change = Math.round(change * 1000) / 1000;
-  const item = await items.get(itemId);
+  const here = await storeStock.at(storeId);
+  storeId = here.storeId;
+  const item = await here.get(itemId);
   if (!item || !Number.isFinite(change) || change === 0) return null;
   let before;
   let after;
@@ -124,26 +129,27 @@ async function adjust({ itemId, lineId = '', change, reason, by = 'Staff', order
     if (!line) return null;
     const counted = sizes.filter((entry) => entry.onHand != null);
     const total = round(counted.reduce((sum, entry) => sum + entry.onHand, 0));
-    const updated = await items.update(itemId, { sizes, onHand: total });
-    await record({ itemId, lineId, name: labelOf(item, line), unit: 'each', change: round(after - before), onHand: after, reason, by, orderId, orderRef, note });
-    await alertIfLow(updated, line, before);
+    const updated = await here.save(itemId, { sizes, onHand: total });
+    await record({ itemId, lineId, name: labelOf(item, line), unit: 'each', change: round(after - before), onHand: after, reason, by, orderId, orderRef, note, storeId });
+    await alertIfLow(updated, line, before, storeId);
     return { item: updated, before, after };
   }
   if (item.onHand == null && !startCounting) return null;
   before = item.onHand ?? 0;
   after = Math.max(0, round(before + change));
-  const updated = await items.update(itemId, { onHand: after });
-  await record({ itemId, lineId: '', name: item.name, unit: ownUnit(item), change: round(after - before), onHand: after, reason, by, orderId, orderRef, note });
-  await alertIfLow(updated, null, before);
+  const updated = await here.save(itemId, { onHand: after });
+  await record({ itemId, lineId: '', name: item.name, unit: ownUnit(item), change: round(after - before), onHand: after, reason, by, orderId, orderRef, note, storeId });
+  await alertIfLow(updated, null, before, storeId);
   return { item: updated, before, after };
 }
 
 // A count (or a typed number) replaces what was there.
-async function counted(item, line, before, by, reason = 'count') {
+async function counted(item, line, before, by, reason = 'count', storeId = '') {
   const after = line ? line.onHand : item.onHand;
   if (after == null) return null;
-  if (before !== after) await record({ itemId: item._id, lineId: line?.id || '', name: labelOf(item, line), unit: line ? 'each' : ownUnit(item), change: before == null ? null : round(after - before), onHand: after, reason, by });
-  return alertIfLow(item, line, null);
+  storeId = storeId || (await storeStock.homeStoreId());
+  if (before !== after) await record({ itemId: item._id, lineId: line?.id || '', name: labelOf(item, line), unit: line ? 'each' : ownUnit(item), change: before == null ? null : round(after - before), onHand: after, reason, by, storeId });
+  return alertIfLow(item, line, null, storeId);
 }
 
 // --- Orders -------------------------------------------------------------------
@@ -170,6 +176,8 @@ function matchLine(products, orderItem, all = products) {
 // Takes an order's items off stock (once). Returns what was taken.
 async function takeForOrder(order, by = 'Order') {
   if (!order || order.stockTakenAt) return [];
+  // From the order's store (older orders: the home store).
+  const storeId = String(order.storeId || '') || (await storeStock.homeStoreId());
   const all = await items.list();
   const products = all.filter((item) => item.type === 'sellable');
   const taken = [];
@@ -178,8 +186,8 @@ async function takeForOrder(order, by = 'Order') {
     const quantity = Math.max(0, Number(orderItem.quantity) || 0);
     const match = quantity && matchLine(products, orderItem, all);
     if (!match) continue;
-    const result = await adjust({ itemId: match.product._id, lineId: match.line?.id || '', change: -quantity, reason: 'sale', by, orderId: String(order._id), orderRef: ref });
-    if (result) taken.push({ itemId: match.product._id, lineId: match.line?.id || '', quantity: round(result.before - result.after) });
+    const result = await adjust({ itemId: match.product._id, lineId: match.line?.id || '', change: -quantity, reason: 'sale', by, orderId: String(order._id), orderRef: ref, storeId });
+    if (result) taken.push({ itemId: match.product._id, lineId: match.line?.id || '', quantity: round(result.before - result.after), storeId });
   }
   await require('./orders').update(String(order._id), { stockTakenAt: new Date(), stockTaken: taken });
   return taken;
@@ -190,7 +198,7 @@ async function returnForOrder(order, by = 'Order') {
   if (!order?.stockTakenAt) return;
   const ref = order.reference || String(order._id).slice(-6).toUpperCase();
   for (const entry of order.stockTaken || []) {
-    if (entry.quantity > 0) await adjust({ itemId: entry.itemId, lineId: entry.lineId, change: entry.quantity, reason: 'return', by, orderId: String(order._id), orderRef: ref });
+    if (entry.quantity > 0) await adjust({ itemId: entry.itemId, lineId: entry.lineId, change: entry.quantity, reason: 'return', by, orderId: String(order._id), orderRef: ref, storeId: entry.storeId || order.storeId || '' });
   }
   await require('./orders').update(String(order._id), { stockTakenAt: null, stockTaken: [] });
 }
@@ -225,14 +233,16 @@ async function useComponents(item, scale, all, context, depth = 0) {
     const base = catalog.inUsedBase(quantity, unit, used);
     const own = catalog.UNIT_BY_ID[ownUnit(used)];
     if (base == null || !own) continue;
-    await adjust({ itemId: used._id, change: -(base / own.toBase), reason: 'used', by: context.by, note: context.note });
+    await adjust({ itemId: used._id, change: -(base / own.toBase), reason: 'used', by: context.by, note: context.note, storeId: context.storeId });
   }
 }
 
 // Made `count` of a product (or one of its sizes), or `quantity` of a recipe in
 // its own yield unit. Adds it (starting to count it) and takes off what went in.
-async function made({ itemId, lineId = '', count, by = 'Staff' }) {
-  const all = await items.list();
+async function made({ itemId, lineId = '', count, by = 'Staff', storeId = '' }) {
+  const here = await storeStock.at(storeId);
+  storeId = here.storeId;
+  const all = await here.list();
   const item = all.find((entry) => entry._id === itemId);
   if (!item || !['product', 'sellable'].includes(item.type)) throw new StockError('Choose a recipe or product.', 404);
   const amount = Number(count);
@@ -240,7 +250,7 @@ async function made({ itemId, lineId = '', count, by = 'Staff' }) {
   const line = lineId ? (item.sizes || []).find((entry) => entry.id === lineId) : null;
   if (lineId && !line) throw new StockError('That size no longer exists.', 404);
   const note = `Made ${round(amount)} ${line ? line.name : ownUnit(item)} of ${item.name}`;
-  const context = { by, note };
+  const context = { by, note, storeId };
   if (item.type === 'product') {
     const yieldBase = item.yieldQuantity * (catalog.UNIT_BY_ID[item.yieldUnit]?.toBase || 0);
     const madeBase = amount * (catalog.UNIT_BY_ID[item.yieldUnit]?.toBase || 0);
@@ -253,18 +263,20 @@ async function made({ itemId, lineId = '', count, by = 'Staff' }) {
       const yieldBase = recipe.yieldQuantity * (catalog.UNIT_BY_ID[recipe.yieldUnit]?.toBase || 0);
       if (recipe.onHand != null && base != null) {
         const own = catalog.UNIT_BY_ID[recipe.yieldUnit];
-        await adjust({ itemId: recipe._id, change: -(base / own.toBase), reason: 'used', by, note });
+        await adjust({ itemId: recipe._id, change: -(base / own.toBase), reason: 'used', by, note, storeId });
       } else if (base != null && yieldBase) await useComponents(recipe, base / yieldBase, all, context);
     }
     await useComponents(item, amount, all, context);
   }
-  const result = await adjust({ itemId, lineId, change: amount, reason: 'made', by, note, startCounting: true });
+  const result = await adjust({ itemId, lineId, change: amount, reason: 'made', by, note, startCounting: true, storeId });
   return result.item;
 }
 
-// Recent changes, newest first (optionally for one item).
-async function history({ itemId = '', limit = 200 } = {}) {
-  const list = (await moves.list()).filter((entry) => !itemId || entry.itemId === itemId);
+// Recent changes, newest first (optionally for one item), at one store or at
+// several (storeIds; changes from before stores were recorded are the home store's).
+async function history({ itemId = '', limit = 200, storeIds = null } = {}) {
+  const home = await storeStock.homeStoreId();
+  const list = (await moves.list()).filter((entry) => (!itemId || entry.itemId === itemId) && (!storeIds || storeIds.includes(entry.storeId || home)));
   list.sort((a, b) => String(b.at).localeCompare(String(a.at)));
   return list.slice(0, limit).map((entry) => ({ ...entry, reasonLabel: REASONS[entry.reason] || entry.reason }));
 }

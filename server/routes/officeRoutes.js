@@ -118,6 +118,10 @@ router.get('/me', can(), handle(async (req, res) => {
     admin: { ...req.admin, photoUrl },
     roles: staffUsers.ROLES,
     place: { key: req.scope.place, name: req.scope.name, all: req.scope.all, storeCount: req.scope.storeIds.length },
+    // The stores in it, for "Counting at" on the stock screens.
+    stores: await (async () => { const names = await storeNamesById(); return req.scope.storeIds.map((id) => ({ id, name: names[id] || '' })).sort((a, b) => a.name.localeCompare(b.name)); })(),
+    homeStoreId: await require('../lib/storeStock').homeStoreId(),
+    stockStoreId: await stockStore(req),
     places: places.flatten(nodes, visible)
   });
 }));
@@ -1253,22 +1257,41 @@ function todayInMissoula() {
 // When something runs out, the "item runs out" triggers decide what happens
 // (by default: one "Order more" task, notifying managers). Returns the task, or null.
 const stock = require('../lib/inventory');
+const storeStock = require('../lib/storeStock');
+
+// The store whose stock the stock screens show and change: the one picked with
+// "Counting at" (X-Stock-Store) if it's in the place being looked at, else the
+// only store there, else the home store (if it's there), else the first.
+async function stockStore(req) {
+  const ids = req.scope.storeIds;
+  const wanted = String(req.get?.('x-stock-store') || req.query?.store || '');
+  if (wanted && ids.includes(wanted)) return wanted;
+  if (ids.length === 1) return ids[0];
+  const home = await storeStock.homeStoreId();
+  return ids.includes(home) ? home : ids[0] || home;
+}
+
+// For the "Counting at" picker: the store in use and the ones to choose from.
+async function stockStoreInfo(req, storeId) {
+  const names = await storeNamesById();
+  return { stockStore: { id: storeId, name: names[storeId] || '' }, stockStores: req.scope.storeIds.map((id) => ({ id, name: names[id] || '' })).sort((a, b) => a.name.localeCompare(b.name)) };
+}
 
 // After a save or count: records what changed on hand, and asks for more of
 // anything now at or under its Low at level (or out). Returns the first task made.
-async function stockChanged(before, after, by, reason = 'saved') {
+async function stockChanged(before, after, by, reason = 'saved', storeId = '') {
   let task = null;
   const lines = after.type === 'sellable' && (after.sizes || []).length ? after.sizes : null;
   if (lines) {
     for (const line of lines) {
       const old = (before?.sizes || []).find((entry) => entry.id === line.id);
       if (old && old.onHand === line.onHand && old.reorderAt === line.reorderAt && old.fillTo === line.fillTo) continue;
-      task = (await stock.counted(after, line, old ? old.onHand : null, by, reason)) || task;
+      task = (await stock.counted(after, line, old ? old.onHand : null, by, reason, storeId)) || task;
     }
     return task;
   }
   if (before && before.onHand === after.onHand && before.reorderAt === after.reorderAt && before.fillTo === after.fillTo) return null;
-  return stock.counted(after, null, before ? before.onHand : null, by, reason);
+  return stock.counted(after, null, before ? before.onHand : null, by, reason, storeId);
 }
 
 function catalogFail(error) {
@@ -1295,9 +1318,14 @@ router.put('/production/link', can('production.link'), handle(async (req, res) =
   await catalogItems.update(recipe._id, { siteFlavors, updatedBy: actorName(req) });
   res.json({ ok: true });
 }));
+// One store's kitchen: its orders, its stock.
 router.get('/production', can('production.use'), handle(async (req, res) => {
-  const [allOrders, stockByKey, items, settings] = await Promise.all([orders.list(), production.stockMap(), catalogItems.list(), production.getSettings()]);
-  res.json(production.buildPlan(flavorLinks.linkOrders(allOrders, items), stockByKey, items, settings, production.stockLinesOf(items)));
+  const storeId = await stockStore(req);
+  const here = await storeStock.at(storeId);
+  const { defaultStoreId } = await places.load();
+  const [everyOrder, stockByKey, items, settings] = await Promise.all([orders.list(), production.stockMap(storeId), here.list(), production.getSettings()]);
+  const allOrders = everyOrder.filter((order) => places.storeOfRecord(order, defaultStoreId) === storeId);
+  res.json({ ...production.buildPlan(flavorLinks.linkOrders(allOrders, items), stockByKey, items, settings, production.stockLinesOf(items)), ...(await stockStoreInfo(req, storeId)) });
 }));
 
 router.put('/production/settings', can('production.use'), handle(async (req, res) => {
@@ -1307,17 +1335,23 @@ router.put('/production/settings', can('production.use'), handle(async (req, res
 
 router.put('/production/orders/:id', can('production.use'), handle(async (req, res) => {
   const included = typeof req.body?.included === 'boolean' ? req.body.included : null;
+  const order = await orders.get(req.params.id);
+  if (order && !inScope(req, order)) throw userError("That order isn't in the store you're looking at.", 404);
   await production.pickOrder(req.params.id, included);
   res.json({ ok: true });
 }));
 
 router.put('/production/stock', can('production.use'), handle(async (req, res) => {
-  const entry = await production.setOnHand(String(req.body?.key || '').slice(0, 200), req.body?.onHand, req.admin?.name || req.admin?.email || 'Staff');
+  const entry = await production.setOnHand(String(req.body?.key || '').slice(0, 200), req.body?.onHand, req.admin?.name || req.admin?.email || 'Staff', await stockStore(req));
   res.json({ entry });
 }));
 
 router.get('/catalog', can('catalog.view'), handle(async (req, res) => {
-  const [items, allOrders] = await Promise.all([catalogItems.list(), orders.list()]);
+  // Counts and levels are the "Counting at" store's; everything else is the company's.
+  const storeId = await stockStore(req);
+  const { defaultStoreId } = await places.load();
+  const [items, everyOrder] = await Promise.all([(await storeStock.at(storeId)).list(), orders.list()]);
+  const allOrders = everyOrder.filter((order) => places.storeOfRecord(order, defaultStoreId) === storeId);
   items.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
   const { counts, unmatched } = orderedCounts(items.filter((item) => item.type === 'sellable'), flavorLinks.linkOrders(allOrders, items));
   const described = catalog.describe(items).map((item) => (counts.has(item._id) ? { ...item, ...counts.get(item._id) } : item));
@@ -1329,7 +1363,8 @@ router.get('/catalog', can('catalog.view'), handle(async (req, res) => {
     units: catalog.UNITS,
     dimensions: catalog.DIMENSION_LABELS,
     allergens: catalog.ALLERGENS,
-    orderedWithoutProduct: unmatched
+    orderedWithoutProduct: unmatched,
+    ...(await stockStoreInfo(req, storeId))
   });
 }));
 
@@ -1395,18 +1430,47 @@ async function saveCatalogItem(req, id) {
     if (looping) {
       throw userError(`${clean.name} (${looping.label}) would end up being made from itself. Remove the line that loops back.`);
     }
+    const here = await storeStock.at(await stockStore(req));
+    if (!here.home) {
+      // At another store: the product is the company's, the counts and levels are this store's.
+      const before = await here.get(id);
+      const { item: details, stock: own } = storeStock.splitStock(clean);
+      if (Array.isArray(details.sizes)) details.sizes = details.sizes.map((line) => keepHomeStock(line, current));
+      await catalogItems.update(id, { ...details, updatedBy: actorName(req) });
+      const after = await here.save(id, { ...own, sizes: clean.sizes });
+      await stockChanged(before, after, actorName(req), 'saved', here.storeId);
+      return catalogItems.get(id);
+    }
     const updated = await catalogItems.update(id, { ...clean, updatedBy: actorName(req) });
-    await stockChanged(current, updated, actorName(req));
+    await stockChanged(current, updated, actorName(req), 'saved', here.storeId);
     return updated;
   }
+  const here = await storeStock.at(await stockStore(req));
+  if (!here.home) {
+    const { item: details, stock: own } = storeStock.splitStock(clean);
+    if (Array.isArray(details.sizes)) details.sizes = details.sizes.map((line) => keepHomeStock(line, null));
+    const created = await catalogItems.insert({ ...details, onHand: null, reorderAt: null, fillTo: null, createdBy: actorName(req) });
+    const after = await here.save(created._id, { ...own, sizes: clean.sizes });
+    await stockChanged(null, after, actorName(req), 'saved', here.storeId);
+    return created;
+  }
   const created = await catalogItems.insert({ ...clean, createdBy: actorName(req) });
-  await stockChanged(null, created, actorName(req));
+  await stockChanged(null, created, actorName(req), 'saved', here.storeId);
   return created;
+}
+
+// A size saved from another store keeps the home store's counts on the item.
+function keepHomeStock(line, current) {
+  const home = (current?.sizes || []).find((entry) => entry.id === line.id) || {};
+  const out = { ...line };
+  for (const field of storeStock.LINE_FIELDS) out[field] = home[field] ?? null;
+  return out;
 }
 
 // Anyone on staff can count stock. Body: { onHand } in the item's own unit.
 router.patch('/catalog/:id/stock', can('catalog.stock'), handle(async (req, res) => {
-  const current = await catalogItems.get(req.params.id);
+  const here = await storeStock.at(await stockStore(req));
+  const current = await here.get(req.params.id);
   if (!current) throw userError('Item not found.', 404);
   let onHand;
   try {
@@ -1423,15 +1487,15 @@ router.patch('/catalog/:id/stock', can('catalog.stock'), handle(async (req, res)
     if (!line) throw userError('That variant no longer exists.', 404);
     const tracked = sizes.filter((entry) => entry.onHand != null);
     const total = tracked.length ? Math.round(tracked.reduce((sum, entry) => sum + entry.onHand, 0) * 10000) / 10000 : null;
-    const updated = await catalogItems.update(req.params.id, { sizes, onHand: total, ...counted });
+    const updated = await here.save(req.params.id, { sizes, onHand: total, ...counted });
     const old = (current.sizes || []).find((entry) => entry.id === lineId);
-    const task = await stock.counted(updated, line, old.onHand, actorName(req), 'count');
-    const items = await catalogItems.list();
+    const task = await stock.counted(updated, updated.sizes.find((entry) => entry.id === lineId), old.onHand, actorName(req), 'count', here.storeId);
+    const items = await here.list();
     return res.json({ item: catalog.describe(items).find((item) => item._id === updated._id), reorderTask: task });
   }
-  const updated = await catalogItems.update(req.params.id, { onHand, ...counted });
-  const task = await stock.counted(updated, null, current.onHand, actorName(req), 'count');
-  const items = await catalogItems.list();
+  const updated = await here.save(req.params.id, { onHand, ...counted });
+  const task = await stock.counted(updated, null, current.onHand, actorName(req), 'count', here.storeId);
+  const items = await here.list();
   res.json({ item: catalog.describe(items).find((item) => item._id === updated._id), reorderTask: task });
 }));
 
@@ -1440,20 +1504,21 @@ router.patch('/catalog/:id/stock', can('catalog.stock'), handle(async (req, res)
 router.post('/catalog/:id/made', can('catalog.stock', 'production.use'), handle(async (req, res) => {
   let item;
   try {
-    item = await stock.made({ itemId: req.params.id, lineId: String(req.body?.lineId || ''), count: req.body?.count, by: actorName(req) });
+    item = await stock.made({ itemId: req.params.id, lineId: String(req.body?.lineId || ''), count: req.body?.count, by: actorName(req), storeId: await stockStore(req) });
   } catch (error) {
     if (error instanceof stock.StockError) throw userError(error.message, error.status);
     throw error;
   }
-  const items = await catalogItems.list();
+  const items = await (await storeStock.at(await stockStore(req))).list();
   res.json({ item: catalog.describe(items).find((entry) => entry._id === item._id) });
 }));
 
 // Stock: what's low now, and every change (sold, made, used, counted).
 router.get('/stock', can('catalog.view'), handle(async (req, res) => {
-  const [items, moves, supplierList] = await Promise.all([catalogItems.list(), stock.history({ itemId: String(req.query.itemId || ''), limit: Math.min(1000, Number(req.query.limit) || 300) }), suppliers.list()]);
+  const storeId = await stockStore(req);
+  const [items, moves, supplierList] = await Promise.all([(await storeStock.at(storeId)).list(), stock.history({ itemId: String(req.query.itemId || ''), limit: Math.min(1000, Number(req.query.limit) || 300), storeIds: [storeId] }), suppliers.list()]);
   const supplierName = new Map(supplierList.map((supplier) => [supplier._id, supplier.name]));
-  res.json({ low: stock.lowList(items).map((entry) => ({ ...entry, supplier: supplierName.get(entry.supplierId) || '' })), moves });
+  res.json({ low: stock.lowList(items).map((entry) => ({ ...entry, supplier: supplierName.get(entry.supplierId) || '' })), moves, ...(await stockStoreInfo(req, storeId)) });
 }));
 
 // ---- Suppliers ----
@@ -1531,10 +1596,14 @@ router.delete('/suppliers/:id', can('suppliers.edit'), handle(async (req, res) =
 }));
 
 // ---- Orders to suppliers ----
+// Supplier orders for every store in the place being looked at; new ones are for
+// the "Counting at" store.
 router.get('/supplier-orders', can('catalog.view'), handle(async (req, res) => {
-  const [list, supplierList, items] = await Promise.all([supplierOrders.list(), suppliers.list(), catalogItems.list()]);
+  const storeId = await stockStore(req);
+  const [list, supplierList, items, names] = await Promise.all([supplierOrders.list(req.scope.storeIds), suppliers.list(), catalogItems.list(), storeNamesById()]);
   res.json({
-    orders: list,
+    ...(await stockStoreInfo(req, storeId)),
+    orders: list.map((order) => ({ ...order, storeName: names[order.storeId] || order.storeName || '' })),
     suppliers: supplierList.map((supplier) => ({ _id: supplier._id, name: supplier.name, orderMethod: supplier.orderMethod || 'email' })).sort((a, b) => a.name.localeCompare(b.name)),
     // What can go on an order: things we buy in (and their sizes).
     items: items
@@ -1553,27 +1622,38 @@ const orderResult = async (res, promise) => {
     failWith(error);
   }
   const listed = (await supplierOrders.list()).find((entry) => entry._id === order._id);
-  res.json({ order: listed, text: listed ? supplierOrders.orderText(listed, (await suppliers.get(listed.supplierId)) || {}) : '' });
+  res.json({ order: listed, text: listed ? supplierOrders.orderText(listed, (await suppliers.get(listed.supplierId)) || {}, await supplierOrders.shipToFor(listed)) : '' });
 };
 
+// The supplier order in the URL must be for a store in the place being looked at.
+async function supplierOrderHere(req, res, next) {
+  try {
+    const order = await supplierOrders.collection.get(req.params.id);
+    if (order && !req.scope.storeIds.includes(await supplierOrders.storeOf(order))) return res.status(404).json({ error: "That order is for a store you're not looking at." });
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
 router.post('/supplier-orders', can('suppliers.order'), handle(async (req, res) => {
-  await orderResult(res, supplierOrders.draftFor(String(req.body?.supplierId || ''), actorName(req)));
+  await orderResult(res, supplierOrders.draftFor(String(req.body?.supplierId || ''), actorName(req), await stockStore(req)));
 }));
-router.get('/supplier-orders/:id/text', can('catalog.view'), handle(async (req, res) => {
+router.get('/supplier-orders/:id/text', can('catalog.view'), supplierOrderHere, handle(async (req, res) => {
   const order = await supplierOrders.collection.get(req.params.id);
   if (!order) throw userError('Order not found.', 404);
-  res.json({ text: supplierOrders.orderText(order, (await suppliers.get(order.supplierId)) || {}) });
+  res.json({ text: supplierOrders.orderText(order, (await suppliers.get(order.supplierId)) || {}, await supplierOrders.shipToFor(order)) });
 }));
-router.patch('/supplier-orders/:id', can('suppliers.order'), handle(async (req, res) => {
+router.patch('/supplier-orders/:id', can('suppliers.order'), supplierOrderHere, handle(async (req, res) => {
   await orderResult(res, supplierOrders.save(req.params.id, req.body || {}, actorName(req)));
 }));
-router.post('/supplier-orders/:id/send', can('suppliers.order'), handle(async (req, res) => {
+router.post('/supplier-orders/:id/send', can('suppliers.order'), supplierOrderHere, handle(async (req, res) => {
   await orderResult(res, supplierOrders.send(req.params.id, String(req.body?.how || ''), actorName(req)));
 }));
-router.post('/supplier-orders/:id/receive', can('catalog.stock'), handle(async (req, res) => {
+router.post('/supplier-orders/:id/receive', can('catalog.stock'), supplierOrderHere, handle(async (req, res) => {
   await orderResult(res, supplierOrders.receive(req.params.id, req.body?.lines || [], actorName(req), Boolean(req.body?.close)));
 }));
-router.post('/supplier-orders/:id/cancel', can('suppliers.order'), handle(async (req, res) => {
+router.post('/supplier-orders/:id/cancel', can('suppliers.order'), supplierOrderHere, handle(async (req, res) => {
   await orderResult(res, supplierOrders.cancel(req.params.id, actorName(req)));
 }));
 

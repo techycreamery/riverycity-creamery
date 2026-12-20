@@ -316,6 +316,7 @@ function SupplierOrdersPanel({ request }) {
       <li key={order._id} className={`supplier-order is-${order.status}`}>
         <button type="button" className="supplier-order-head" onClick={() => setOpen((state) => ({ ...state, [order._id]: !isOpen }))} aria-expanded={isOpen}>
           <strong>{order.supplierName}</strong>
+          {(data.stockStores || []).length > 1 && order.storeName ? <span className="admin-store-tag">{order.storeName}</span> : null}
           <span className={`supplier-order-status is-${order.status}`}>{STATUS_LABEL[order.status]}</span>
           <span className="admin-muted">
             {order.lines.length} item{order.lines.length === 1 ? '' : 's'} · {money(order.total)}

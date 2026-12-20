@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import textLogo from '../assets/steel-barrel-lockup.svg';
 import AdminSmsPanel from './AdminSmsPanel';
 import AdminDiscountsPanel from './AdminDiscountsPanel';
-import { currency, logoutAdmin, readAdminPlace, saveAdminPlace, useAdminApi } from './admin/adminApi';
+import { currency, logoutAdmin, readAdminPlace, saveAdminPlace, saveStockStore, useAdminApi } from './admin/adminApi';
 import { confirmLeave } from './admin/UnsavedChanges';
 import ComposeDialog from './admin/ComposeDialog';
 import OrdersPanel, { ORDER_FILTERS } from './admin/OrdersPanel';
@@ -88,6 +88,9 @@ function AdminDashboardPage() {
   // The place being looked at and the places this person can switch to (from /me).
   const [place, setPlace] = useState(null);
   const [placeList, setPlaceList] = useState([]);
+  // The stores in the place being looked at, and which one the stock screens count at.
+  const [scopeStores, setScopeStores] = useState([]);
+  const [countingAt, setCountingAt] = useState('');
   const permissions = profile?.permissions || [];
   const has = (key) => permissions.includes(key);
   const [activeTab, setActiveTab] = useState(readTab);
@@ -109,6 +112,8 @@ function AdminDashboardPage() {
   const [focusThread, setFocusThread] = useState('');
   const [focusEmail, setFocusEmail] = useState('');
 
+  // Screens whose counts are one store's ("Counting at" picks it when there are several).
+  const STOCK_TABS = ['Products', 'Recipes', 'Stock', 'Production', 'Supplier orders'];
   // Website-wide screens only make sense for the whole company.
   const COMPANY_TABS = ['Traffic', 'A/B tests'];
   const tabs = profile ? TABS.filter((tab) => (!tab.needs || has(tab.needs)) && (!place || place.all || !COMPANY_TABS.includes(tab.id))) : [];
@@ -158,6 +163,8 @@ function AdminDashboardPage() {
         setProfile(payload.admin);
         setPlace(payload.place || null);
         setPlaceList(payload.places || []);
+        setScopeStores(payload.stores || []);
+        setCountingAt(payload.stockStoreId || '');
         // The server answers for the place asked for only if this person may see it.
         if (payload.place?.key && payload.place.key !== readAdminPlace()) saveAdminPlace(payload.place.key);
       })
@@ -171,6 +178,14 @@ function AdminDashboardPage() {
     }, 30000);
     return () => clearInterval(timer);
   }, [session, loadOverview, loadUsers, loadChatUnread]);
+
+  // Switching the stock store reloads too (Products, Stock, Production all follow it).
+  const switchStockStore = async (id) => {
+    if (!id || id === countingAt) return;
+    if (!(await confirmLeave())) return;
+    saveStockStore(id);
+    window.location.reload();
+  };
 
   // Switching place reloads the back office, so every screen starts fresh there.
   const switchPlace = async (key) => {
@@ -238,6 +253,16 @@ function AdminDashboardPage() {
                     {entry.kind === 'group' ? ` (${entry.level}, ${entry.storeCount} store${entry.storeCount === 1 ? '' : 's'})` : ''}
                     {entry.kind === 'company' ? ` (${entry.storeCount} stores)` : ''}
                   </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {scopeStores.length > 1 && STOCK_TABS.includes(shownTab) ? (
+            <label className="admin-place-switcher">
+              <span className="admin-place-label">Counting at</span>
+              <select value={countingAt} onChange={(event) => switchStockStore(event.target.value)} aria-label="Store whose stock to show">
+                {scopeStores.map((entry) => (
+                  <option key={entry.id} value={entry.id}>{entry.name}</option>
                 ))}
               </select>
             </label>

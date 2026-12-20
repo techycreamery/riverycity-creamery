@@ -164,10 +164,17 @@ function todayPlus(days) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 }
 
-// Who a notification goes to.
-async function recipients(mode, assigneeId) {
+// Who a notification goes to. place: the store (or group) it's about; then
+// "managers" and "everyone" mean the people who work there or above it (a
+// Denver manager doesn't hear about Missoula's low stock).
+async function recipients(mode, assigneeId, place = '') {
   if (mode === 'none') return [];
-  const people = await team();
+  let people = await team();
+  if (place) {
+    const places = require('./places');
+    const { nodes } = await places.load();
+    if (nodes.has(place)) people = people.filter((person) => (person.places || []).some((key) => places.coversIn(nodes, key, place)));
+  }
   if (mode === 'assignee') {
     if (assigneeId && assigneeId.startsWith(GROUP_PREFIX)) {
       const group = await getGroup(assigneeId.slice(GROUP_PREFIX.length));
@@ -264,6 +271,16 @@ function matches(rule, event, context) {
   return true;
 }
 
+// The store an event is about, as a place key ("store:<id>"), or ''.
+async function placeOf(event, context) {
+  const places = require('./places');
+  const { defaultStoreId } = await places.load();
+  if (context.storeId) return places.storeKey(context.storeId);
+  if (context.order) return places.storeKey(places.storeOfRecord(context.order, defaultStoreId));
+  if (context.chat) return places.storeKey(places.storeOfRecord(context.chat, defaultStoreId));
+  return '';
+}
+
 // Runs every rule that matches. Returns the tasks it created.
 async function fire(event, context = {}) {
   // Outside services (API connections, QuickBooks) hear about it too.
@@ -276,9 +293,13 @@ async function fire(event, context = {}) {
   try {
     const list = await listRules();
     const tasks = store.collection('tasks');
+    const place = await placeOf(event, context);
+    // Stock at a store other than home gets its own task (home keeps the keys it always had).
+    const storeSuffix = context.storeId && context.storeId !== (await require('./storeStock').homeStoreId()) ? `@${place}` : '';
     for (const rule of list.filter((entry) => matches(entry, event, context))) {
       const { key, vars, link, extra } = describeEvent(event, context);
-      const triggerKey = `${rule._id}:${key}`;
+      // The same thing running low at two stores is two tasks.
+      const triggerKey = `${rule._id}:${key}${storeSuffix}`;
       let task = null;
       if (rule.createTask) {
         const open = (await tasks.list()).find((entry) => entry.triggerKey === triggerKey && taskIsOpen(entry));
@@ -294,12 +315,13 @@ async function fire(event, context = {}) {
           orderRef: '',
           ...extra,
           triggerKey,
+          ...(place ? { place } : {}),
           ruleId: rule._id,
           createdBy: `Trigger: ${rule.name}`
         });
         created.push(task);
       }
-      const to = await recipients(rule.notify, rule.assigneeId);
+      const to = await recipients(rule.notify, rule.assigneeId, place);
       if (to.length) {
         await notify(to, {
           type: task ? 'task' : 'trigger',
