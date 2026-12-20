@@ -31,6 +31,7 @@ const OrderEditPage = lazy(() => import('./components/OrderEditPage'));
 const AccountSignInPage = lazy(() => import('./components/AccountSignInPage'));
 const AccountLinkPage = lazy(() => import('./components/AccountLinkPage'));
 const ResetPasswordPage = lazy(() => import('./components/ResetPasswordPage'));
+const RateOrderPage = lazy(() => import('./components/RateOrderPage'));
 const AdminLoginPage = lazy(() => import('./components/AdminLoginPage'));
 const AdminDashboardPage = lazy(() => import('./components/AdminDashboardPage'));
 const PartyOrdersPage = lazy(() => import('./components/PartyOrdersPage'));
@@ -313,6 +314,8 @@ function App() {
     page = <AboutPage {...sharedPageProps} />;
   } else if (pathname === '/login') {
     page = <LoginPage {...sharedPageProps} />;
+  } else if (pathname === '/rate') {
+    page = <RateOrderPage {...sharedPageProps} />;
   } else if (pathname === '/reset-password') {
     page = <ResetPasswordPage {...sharedPageProps} />;
   } else if (pathname === '/signup') {

@@ -26,6 +26,7 @@ import SiteSetupPanel from './admin/SiteSetupPanel';
 import SocialsPanel from './admin/SocialsPanel';
 import StoresPanel from './admin/StoresPanel';
 import NotificationBell from './admin/NotificationBell';
+import RewardsPanel from './admin/RewardsPanel';
 import MyPhoto from './admin/MyPhoto';
 import PricingPanel from './admin/PricingPanel';
 import StockPanel from './admin/StockPanel';
@@ -45,6 +46,7 @@ const TABS = [
   { id: 'Discounts', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Texts', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Campaigns', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Rewards', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Socials', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Products', group: 'Inventory', needs: 'catalog.view' },
   { id: 'Pricing', group: 'Inventory', needs: 'pricing.view' },
@@ -296,6 +298,7 @@ function AdminDashboardPage() {
           {shownTab === 'Discounts' ? <AdminDiscountsPanel authHeaders={authHeaders} /> : null}
           {shownTab === 'Texts' ? <AdminSmsPanel authHeaders={authHeaders} /> : null}
           {shownTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
+          {shownTab === 'Rewards' ? <RewardsPanel request={request} /> : null}
           {shownTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
           {shownTab === 'Pricing' ? <PricingPanel request={request} /> : null}
           {shownTab === 'Stock' ? <StockPanel request={request} onOpenOrder={openOrder} /> : null}

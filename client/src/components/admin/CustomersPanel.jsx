@@ -82,6 +82,96 @@ function StoreCredit({ request, customerKey, detail, onChanged, onError, onNote 
   );
 }
 
+// Rewards balances in each plan, recent activity, and adding or taking away points.
+function CustomerRewards({ request, customer, onError, onNote, onChanged }) {
+  const [plans, setPlans] = useState(null);
+  const [form, setForm] = useState({ planId: '', points: '', reason: '' });
+  const [busy, setBusy] = useState(false);
+  const who = { email: customer.email || '', phone: customer.phone || '' };
+  const query = new URLSearchParams(who).toString();
+  useEffect(() => {
+    let current = true;
+    setPlans(null);
+    request(`/rewards/customer?${query}`)
+      .then((payload) => current && setPlans(payload.rewards || []))
+      .catch(() => current && setPlans([]));
+    return () => {
+      current = false;
+    };
+  }, [request, query]);
+  if (!plans) return <p className="admin-muted">Loading…</p>;
+  if (!plans.length) return <p className="admin-muted">No rewards plans yet. Build one under Marketing → Rewards.</p>;
+  const change = async (sign) => {
+    const points = Number(form.points);
+    if (!form.planId) return onError('Choose a plan.');
+    if (!points || points <= 0) return onError('Enter how many.');
+    setBusy(true);
+    onError('');
+    try {
+      const payload = await request(`/rewards/${form.planId}/adjust`, { method: 'POST', body: { ...who, points: sign * points, reason: form.reason } });
+      setPlans(payload.rewards || []);
+      onNote(`${sign > 0 ? 'Added' : 'Took away'} ${points}.`);
+      // A reward given automatically may have added store credit.
+      onChanged?.();
+      setForm({ ...form, points: '', reason: '' });
+    } catch (error) {
+      onError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      {plans.map((plan) => (
+        <div key={plan.planId} className="customer-reward">
+          <p>
+            <strong>{plan.name}</strong>: {plan.balance} {plan.unit}
+            {plan.next ? <span className="admin-muted"> · {plan.next.toGo} to {plan.next.title}</span> : null}
+            {plan.running ? '' : <span className="admin-muted"> · not in this plan now</span>}
+          </p>
+          {plan.rewards.length ? (
+            <p className="admin-muted">Rewards: {plan.rewards.map((reward) => `${reward.title}${reward.code ? ` (${reward.code})` : ''} ${shortDate(reward.at)}`).join(' · ')}</p>
+          ) : null}
+          {plan.history.length ? (
+            <details>
+              <summary>History</summary>
+              <ul className="admin-refund-list">
+                {plan.history.map((entry, index) => (
+                  <li key={index}>
+                    <strong>{entry.points > 0 ? '+' : '−'}{Math.abs(entry.points)}</strong> · {entry.reason}
+                    <span className="admin-muted"> · {shortDate(entry.at)} · {entry.by}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </div>
+      ))}
+      <div className="admin-field-row admin-credit-form">
+        <label>
+          Plan
+          <select value={form.planId} onChange={(event) => setForm({ ...form, planId: event.target.value })}>
+            <option value="">Choose…</option>
+            {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.name}</option>)}
+          </select>
+        </label>
+        <label>
+          How many
+          <input inputMode="decimal" value={form.points} placeholder="10" onChange={(event) => setForm({ ...form, points: event.target.value })} />
+        </label>
+        <label>
+          Reason
+          <input value={form.reason} maxLength={200} placeholder="For example: Missed stamp at the counter" onChange={(event) => setForm({ ...form, reason: event.target.value })} />
+        </label>
+      </div>
+      <div className="admin-actions">
+        <button type="button" className="admin-button" onClick={() => change(1)} disabled={busy}>Add</button>
+        <button type="button" className="admin-button" onClick={() => change(-1)} disabled={busy}>Take away</button>
+      </div>
+    </>
+  );
+}
+
 function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team = [], groups = [], me = '' }) {
   const [customers, setCustomers] = useState([]);
   const [view, setView] = useState({});
@@ -290,6 +380,10 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
             <section className="admin-detail-section">
               <h3>Store credit</h3>
               <StoreCredit request={request} customerKey={selectedKey} detail={detail} onChanged={async () => { await load(); await loadDetail(selectedKey); }} onError={setError} onNote={setNote} />
+            </section>
+            <section className="admin-detail-section">
+              <h3>Rewards</h3>
+              <CustomerRewards key={selectedKey} request={request} customer={selected} onError={setError} onNote={setNote} onChanged={() => loadDetail(selectedKey)} />
             </section>
             <section className="admin-detail-section">
               <h3>Account</h3>

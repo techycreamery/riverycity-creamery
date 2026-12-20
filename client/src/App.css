@@ -7498,3 +7498,42 @@ body.size-sheet-open .cart-total-bar {
 .order-note-by { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 0.85rem; color: #5b7480; }
 .order-history-by { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
 .admin-split.is-single > .admin-split-detail { display: none; }
+
+/* ---- Rewards builder (Marketing → Rewards) ---- */
+.rewards-templates { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.rewards-form fieldset { border: 1px solid #dce7ec; border-radius: 14px; padding: 12px 14px; margin: 0 0 14px; display: grid; gap: 10px; }
+.rewards-form legend { font-weight: 700; color: #073a50; padding: 0 6px; }
+.rewards-line { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.rewards-line > label { display: grid; gap: 4px; min-width: 0; }
+.rewards-line .rewards-amount { width: 130px; }
+.rewards-line .rewards-grow { flex: 1 1 220px; }
+.rewards-line .rewards-grow .admin-muted { font-size: 0.8rem; }
+.rewards-suffix { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 0.85rem; color: #5b7480; }
+.rewards-suffix input { width: 80px; }
+.rewards-level { border-top: 1px dashed #dce7ec; padding-top: 10px; display: grid; gap: 8px; }
+.rewards-level:first-of-type { border-top: 0; padding-top: 0; }
+.rewards-subhead { margin: 6px 0 0; font-size: 0.9rem; color: #073a50; }
+.rewards-days { display: flex; gap: 4px; flex-wrap: wrap; }
+.rewards-day { display: inline-flex; align-items: center; padding: 6px 10px; border: 1px solid #c8d8df; border-radius: 999px; cursor: pointer; font-size: 0.85rem; }
+.rewards-day input { position: absolute; opacity: 0; pointer-events: none; }
+.rewards-day.is-on { background: #073a50; color: #fff; border-color: #073a50; }
+.customer-reward p { margin: 0 0 4px; }
+.campaigns-stack { display: grid; gap: 16px; }
+.rating-requests { display: grid; gap: 10px; }
+.rating-requests-preview pre { white-space: pre-wrap; background: #f4f8fa; padding: 10px; border-radius: 10px; font: inherit; font-size: 0.9rem; }
+.rating-requests-recent-ask { display: inline-flex; gap: 8px; align-items: center; }
+.rating-requests-recent-ask select { width: auto; }
+
+/* ---- Rewards on the account page, and the rating page ---- */
+.account-reward { display: grid; gap: 6px; }
+.account-reward-balance { font-weight: 700; color: #073a50; }
+.account-reward-bar { display: block; height: 8px; border-radius: 999px; background: #eef3f5; overflow: hidden; max-width: 360px; }
+.account-reward-bar span { display: block; height: 100%; background: #f0a92e; border-radius: 999px; }
+.account-reward-levels { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
+.account-reward-levels li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.account-reward details ul { margin: 6px 0 0; padding-left: 18px; }
+.rate-order-card .account-ratings { max-width: none; }
+.rewards-line input, .rewards-line select, .rewards-form input:not([type='checkbox']), .rewards-form select, .rewards-form textarea { width: 100%; box-sizing: border-box; min-width: 0; }
+.rewards-suffix input { width: 80px !important; flex: none; }
+.rewards-line > .admin-link-button { align-self: center; }
+.mailing-sheet-pick { justify-self: start; cursor: pointer; }

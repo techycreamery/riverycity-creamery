@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { currency } from './adminApi';
+import RatingRequestsCard from './RatingRequestsCard';
 
 const blankProduct = { name: '', category: '', price: '', status: 'Active', description: '' };
 const blankCampaign = { name: '', channel: 'Email', audience: '', scheduledFor: '', content: '', status: 'Draft' };
@@ -84,6 +85,8 @@ export function CampaignsPanel({ request }) {
   };
 
   return (
+    <div className="campaigns-stack">
+    <RatingRequestsCard request={request} />
     <div className="admin-grid-two">
       <form className="admin-card admin-form-card" onSubmit={save}>
         <h2>Plan a campaign</h2>
@@ -108,6 +111,7 @@ export function CampaignsPanel({ request }) {
           ))}
         </div>
       </div>
+    </div>
     </div>
   );
 }

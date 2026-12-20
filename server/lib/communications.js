@@ -21,10 +21,10 @@ function dietaryNote(item) {
 function enabled() { return process.env.NOTIFICATIONS_ENABLED === 'true' && mongoose.connection.readyState === 1; }
 function preferenceLink(email) { return `${siteUrl()}/communication-preferences#token=${signToken(email)}`; }
 
-const SMS_KINDS = ['sms', 'sms-reminder', 'sms-welcome', 'sms-marketing'];
+const SMS_KINDS = ['sms', 'sms-reminder', 'sms-welcome', 'sms-marketing', 'sms-rate'];
 // Kinds that wait out quiet hours. Confirmations and the opt-in confirmation
 // answer something the customer just did, so they go immediately.
-const QUIET_HOURS_KINDS = ['sms-reminder', 'sms-marketing'];
+const QUIET_HOURS_KINDS = ['sms-reminder', 'sms-marketing', 'sms-rate'];
 const BRAND = 'Steel Barrel Creamery';
 const HOUR = 60 * 60 * 1000;
 
@@ -72,6 +72,8 @@ function smsBody(message, order) {
       : `${BRAND}: Reminder, order #${orderRef(order)} is ready for pickup ${windowText(order)}. Reply STOP to opt out.`;
     case 'sms-welcome': return `${BRAND}: You're subscribed to flavor drops & offers by text, up to ${marketingCap()} msgs/mo. Msg & data rates may apply. Reply HELP for help, STOP to cancel.`;
     case 'sms-marketing': return marketingBody(message.text);
+    // "How was your order?" (words set under Campaigns, filled in when queued).
+    case 'sms-rate': return `${String(message.text).trim()} Reply STOP to opt out.`;
     default: throw new Error(`Unknown SMS kind ${message.kind}.`);
   }
 }
@@ -239,6 +241,7 @@ function emailContent(message, order, live) {
     text: `Open this secure link to view or change your preferences and confirm a marketing email subscription. Nothing is subscribed until you save. This link expires in one hour.\n\n${link}\n\nIf you did not request this, ignore this email.`
   };
   if (message.kind === 'marketing') return { subject: message.subject, text: `${message.text}\n\nManage preferences: ${link}` };
+  if (message.kind === 'rate-email') return { subject: message.subject, text: `${message.text}\n\nManage your communication preferences: ${link}` };
   return {
     subject: `Your ${BRAND} order is confirmed`,
     text: order ? [
@@ -264,10 +267,15 @@ async function processMessage(message, db = store.current(), live = enabled(), n
   const blocked = isSms && !!(await db.suppressions.get(message.phone))?.blocked;
   if (!eligible(profile, message.kind, blocked)) return suppress(blocked ? 'phone-opted-out' : 'no-consent');
   const order = message.orderId ? await db.orders.get(message.orderId) : null;
-  if (message.orderId && (!order || order.paymentStatus !== 'succeeded')) return suppress('order-unavailable');
+  const askingToRate = ['rate-email', 'sms-rate'].includes(message.kind);
+  if (askingToRate) {
+    // Asked after pickup or delivery, whether it was paid online or at the counter.
+    if (!order || order.status !== 'Completed') return suppress('order-unavailable');
+    if (await require('./ratingRequests').fullyRated(order)) return suppress('already-rated');
+  } else if (message.orderId && (!order || order.paymentStatus !== 'succeeded')) return suppress('order-unavailable');
   if (order && /cancel|refund/i.test(order.status || '')) return suppress('order-cancelled');
   if (order?.paymentTestMode && process.env.NOTIFICATIONS_ALLOW_TEST !== 'true') return suppress('test-payment');
-  if (['sms', 'sms-reminder'].includes(message.kind) && order.communicationConsent?.orderSms !== true) return suppress('no-consent');
+  if (['sms', 'sms-reminder', 'sms-rate'].includes(message.kind) && order.communicationConsent?.orderSms !== true) return suppress('no-consent');
 
   if (isSms) {
     const body = smsBody(message, order);

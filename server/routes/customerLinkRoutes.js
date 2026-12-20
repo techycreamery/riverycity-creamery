@@ -191,8 +191,44 @@ router.get('/account/me', handle(async (req, res) => {
     customer: shown,
     orders: mine.map((order) => accountOrder(order, auth.siteBase(req), stars[String(order._id)])),
     storeCredit: await accountCredit(customer),
-    discountCodes: await accountCodes(customer)
+    discountCodes: await accountCodes(customer),
+    rewards: await require('../lib/rewards').summaryFor(require('../lib/rewards').keysForCustomer(customer))
   });
+}));
+
+// ---- Rewards: choosing a reward from the account ----
+router.post('/account/rewards/:planId/redeem', handle(async (req, res) => {
+  const customer = await requireCustomer(req);
+  const rewards = require('../lib/rewards');
+  const given = await rewards.redeem(req.params.planId, String(req.body?.levelId || ''), customer);
+  res.json({ reward: { title: given.title, code: given.code || '', kind: given.kind }, rewards: await rewards.summaryFor(rewards.keysForCustomer(customer)), storeCredit: await accountCredit(customer), discountCodes: await accountCodes(customer) });
+}));
+
+// ---- Rating an order from a "How was your order?" link (no sign-in) ----
+async function orderFromRatingLink(req) {
+  const order = await require('../lib/ratingRequests').orderForToken(req.params.token);
+  if (!order) throw fail('This rating link has expired. Sign in to your account to rate your order.', 404);
+  return order;
+}
+async function ratingPage(order) {
+  const given = await ratings.forOrder(order._id);
+  return {
+    orderRef: String(order._id).slice(-6).toUpperCase(),
+    firstName: String(order.customer?.firstName || '').trim(),
+    placedAt: order.createdAt,
+    canRate: ratings.canRate(order),
+    products: ratings.rateableProducts(order).map((product) => ({ ...product, stars: given[product.key] || 0 })),
+    offers: await require('../lib/rewards').ratingOffer(order)
+  };
+}
+router.get('/rate/:token', handle(async (req, res) => {
+  res.json(await ratingPage(await orderFromRatingLink(req)));
+}));
+router.post('/rate/:token', handle(async (req, res) => {
+  const order = await orderFromRatingLink(req);
+  await ratings.rate(order, String(req.body?.productKey || ''), req.body?.stars, 'link');
+  require('../lib/orderStats').forget();
+  res.json(await ratingPage(order));
 }));
 
 // Profile photo: the browser sends it already shrunk to a small square.

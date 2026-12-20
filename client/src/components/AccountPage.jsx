@@ -38,6 +38,8 @@ function AccountPage({ openCart, cartCount = 0 }) {
   const [loadError, setLoadError] = useState('');
   const [credit, setCredit] = useState(null);
   const [codes, setCodes] = useState([]);
+  const [rewards, setRewards] = useState([]);
+  const [rewardState, setRewardState] = useState({ busy: '', note: '', error: '' });
   const [photoState, setPhotoState] = useState({ busy: false, error: '' });
   const photoInput = useRef(null);
 
@@ -52,6 +54,7 @@ function AccountPage({ openCart, cartCount = 0 }) {
         setOrders(payload.orders || []);
         setCredit(payload.storeCredit || null);
         setCodes(payload.discountCodes || []);
+        setRewards(payload.rewards || []);
       })
       .catch((error) => {
         if (error.status === 401) {
@@ -103,6 +106,31 @@ function AccountPage({ openCart, cartCount = 0 }) {
     }
   };
 
+  // Choosing a reward the customer picks (not one given automatically).
+  const redeem = async (plan, level) => {
+    if (!window.confirm(`Use ${level.cost} ${plan.unit} for ${level.title}?`)) return;
+    setRewardState({ busy: level.id, note: '', error: '' });
+    try {
+      const payload = await accountRequest(`/rewards/${plan.planId}/redeem`, { method: 'POST', token: session.token, body: { levelId: level.id } });
+      setRewards(payload.rewards || []);
+      setCredit(payload.storeCredit || null);
+      setCodes(payload.discountCodes || []);
+      setRewardState({ busy: '', note: payload.reward.code ? `${payload.reward.title}! Your code is ${payload.reward.code}. It's saved under Discount codes and works at checkout.` : `${payload.reward.title} added to your account.`, error: '' });
+    } catch (error) {
+      setRewardState({ busy: '', note: '', error: error.message });
+    }
+  };
+
+  // After rating, the account's points may have changed.
+  const refreshRewards = () =>
+    accountRequest('/me', { token: session.token })
+      .then((payload) => {
+        setRewards(payload.rewards || []);
+        setCredit(payload.storeCredit || null);
+        setCodes(payload.discountCodes || []);
+      })
+      .catch(() => {});
+
   // Stars for one flavor or product of a completed order; the same star again clears it.
   const rateProduct = async (order, product, stars) => {
     const value = product.stars === stars ? 0 : stars;
@@ -111,6 +139,7 @@ function AccountPage({ openCart, cartCount = 0 }) {
     setRatingError('');
     try {
       await accountRequest(`/orders/${order.id}/rating`, { method: 'POST', token: session.token, body: { productKey: product.key, stars: value } });
+      if (value && !product.stars && rewards.length) refreshRewards();
     } catch (error) {
       show(product.stars);
       setRatingError(error.message);
@@ -285,13 +314,54 @@ function AccountPage({ openCart, cartCount = 0 }) {
               )}
             </section>
 
-            <section className="account-card">
+            <section className="account-card" id="rewards">
               <h2>Rewards</h2>
-              <article className="account-list-item">
-                <strong>{account?.tier || 'Neighborhood Regular'}</strong>
-                <span>{account?.rewardsPoints || 125} points available</span>
-                <span>Next reward at 200 points</span>
-              </article>
+              {!rewards.length ? <p className="account-helper">No rewards running right now. Check back soon!</p> : null}
+              {rewards.map((plan) => {
+                const top = plan.next?.cost || plan.levels.at(-1)?.cost || 1;
+                return (
+                  <article className="account-list-item account-reward" key={plan.planId}>
+                    <strong>{plan.name}</strong>
+                    {plan.description ? <span>{plan.description}</span> : null}
+                    <span className="account-reward-balance">
+                      {plan.balance} {plan.unit}
+                      {plan.next ? ` · ${plan.next.toGo} more for ${plan.next.title}` : ''}
+                    </span>
+                    {plan.next ? (
+                      <span className="account-reward-bar" aria-hidden="true">
+                        <span style={{ width: `${Math.min(100, Math.max(0, (plan.balance / top) * 100))}%` }} />
+                      </span>
+                    ) : null}
+                    <ul className="account-reward-levels">
+                      {plan.levels.map((level) => (
+                        <li key={level.id}>
+                          <span>
+                            <strong>{level.cost} {plan.unit}</strong> · {level.title}
+                            {level.auto ? ' (given automatically)' : ''}
+                          </span>
+                          {level.canRedeem ? (
+                            <button type="button" className="button button-secondary" disabled={rewardState.busy === level.id} onClick={() => redeem(plan, level)}>
+                              Use it
+                            </button>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                    <details>
+                      <summary>How to earn</summary>
+                      <ul>
+                        {plan.ways.map((way) => <li key={way}>{way}</li>)}
+                        {plan.multipliers.map((way) => <li key={way}>{way}</li>)}
+                      </ul>
+                    </details>
+                    {plan.rewards.length ? (
+                      <span className="account-helper">Earned: {plan.rewards.map((reward) => `${reward.title}${reward.code ? ` (code ${reward.code})` : ''}`).join(' · ')}</span>
+                    ) : null}
+                  </article>
+                );
+              })}
+              {rewardState.note ? <p className="account-success">{rewardState.note}</p> : null}
+              {rewardState.error ? <p className="account-error" role="alert">{rewardState.error}</p> : null}
             </section>
 
             <section className="account-card">

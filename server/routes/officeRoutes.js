@@ -1746,5 +1746,59 @@ router.post('/setup/:token', handle(async (req, res) => {
   }
 }));
 
+// ---- Rewards plans (Marketing → Rewards) ----
+const rewards = require('../lib/rewards');
+const ratingRequests = require('../lib/ratingRequests');
+
+router.get('/rewards', can('marketing.manage'), handle(async (req, res) => {
+  res.json({ plans: await rewards.listPlans(), stats: await rewards.planStats(), options: rewards.options() });
+}));
+router.post('/rewards', can('marketing.manage'), handle(async (req, res) => {
+  res.status(201).json({ plan: await rewards.savePlan('', req.body || {}, actorName(req)) });
+}));
+router.put('/rewards/:id', can('marketing.manage'), handle(async (req, res) => {
+  res.json({ plan: await rewards.savePlan(req.params.id, req.body || {}, actorName(req)) });
+}));
+router.delete('/rewards/:id', can('marketing.manage'), handle(async (req, res) => {
+  res.json(await rewards.removePlan(req.params.id));
+}));
+
+// One customer's rewards, and staff adding or taking away points.
+function rewardKeys(query = {}) {
+  const keys = [rewards.keyFor({ email: query.email }), rewards.keyFor({ phone: query.phone })].filter(Boolean);
+  return [...new Set(keys)];
+}
+router.get('/rewards/customer', can('customers.manage'), handle(async (req, res) => {
+  const keys = rewardKeys(req.query);
+  if (!keys.length) throw userError('This customer has no email or phone number.');
+  res.json({ rewards: await rewards.summaryFor(keys, { staff: true }), customerKey: keys[0] });
+}));
+router.post('/rewards/:id/adjust', can('customers.manage'), handle(async (req, res) => {
+  const keys = rewardKeys(req.body || {});
+  if (!keys.length) throw userError('This customer has no email or phone number.');
+  await rewards.adjust(req.params.id, keys[0], req.body?.points, req.body?.reason, actorName(req));
+  res.json({ rewards: await rewards.summaryFor(keys, { staff: true }) });
+}));
+
+// ---- "How was your order?" requests (Marketing → Campaigns) ----
+async function ratingSample() {
+  // The order completed most recently.
+  const completedAt = (order) => [...(order.statusHistory || [])].reverse().find((entry) => entry.status === 'Completed')?.at || order.updatedAt || '';
+  const completed = (await orders.list()).filter((order) => order.status === 'Completed').sort((a, b) => String(completedAt(b)).localeCompare(String(completedAt(a))))[0];
+  return completed || { _id: 'sample000000', customer: { firstName: 'Sam' }, items: [], status: 'Completed' };
+}
+router.get('/rating-requests', can('marketing.manage'), handle(async (req, res) => {
+  const settings = await ratingRequests.getSettings();
+  res.json({ settings, preview: await ratingRequests.preview(await ratingSample(), settings), recent: await ratingRequests.recent(), live: process.env.NOTIFICATIONS_ENABLED === 'true' });
+}));
+router.put('/rating-requests', can('marketing.manage'), handle(async (req, res) => {
+  const settings = await ratingRequests.saveSettings(req.body || {}, actorName(req));
+  res.json({ settings, preview: await ratingRequests.preview(await ratingSample(), settings) });
+}));
+router.post('/rating-requests/ask-recent', can('marketing.manage'), handle(async (req, res) => {
+  const result = await ratingRequests.askRecent(req.body?.days);
+  res.json({ ...result, recent: await ratingRequests.recent() });
+}));
+
 module.exports = router;
 module.exports.syncFromOrders = syncFromOrders;

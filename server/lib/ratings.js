@@ -70,7 +70,11 @@ async function rate(order, key, stars, by = '') {
   }
   const now = new Date().toISOString();
   if (existing) await ratings.update(id, { stars: value, updatedAt: now });
-  else await ratings.insert({ _id: id, orderId: String(order._id), productKey: key, stars: value, by, createdAt: now, updatedAt: now });
+  else {
+    await ratings.insert({ _id: id, orderId: String(order._id), productKey: key, stars: value, by, createdAt: now, updatedAt: now });
+    // Rewards plans can pay for a first rating (once per product per order).
+    await require('./rewards').onRating(order, key);
+  }
   return value;
 }
 
