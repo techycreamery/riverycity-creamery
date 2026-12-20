@@ -1,6 +1,6 @@
 const { quantityOf, unitPriceCents } = require('./pricing');
 const { formatName, formatFullName } = require('./names');
-const { deliveryFeeCents, normalizeZip, DeliveryError } = require('./delivery');
+const { deliveryFeeCents, deliveryQuote, normalizeZip, DeliveryError } = require('./delivery');
 const discounts = require('./discounts');
 const stores = require('./stores');
 const launch = require('./launch');
@@ -90,8 +90,26 @@ function assertTotalMatches(computedTotal, requestedTotal) {
 // a staff discount and waiving the delivery fee are allowed; launch dates don't apply.
 // existingCode: editing an order keeps the code it was placed with, even if the
 // code has since expired or been used up (it was valid when they ordered).
-async function priceOrder(body = {}, { requireDeliveryZip = true, paid = false, staff = false, existingCode = '' } = {}) {
-  await require('./flavorPrices').ready();
+// The order is priced at its store: the pickup store, the store that delivers to
+// the ZIP, or `storeId` (an order taken in the back office). The result says which.
+async function priceOrder(body = {}, options = {}) {
+  const flavorPrices = require('./flavorPrices');
+  await flavorPrices.ready();
+  let quote = null;
+  if (body.fulfillmentMethod === 'delivery' && normalizeZip(body.deliveryZip)) {
+    try {
+      quote = await deliveryQuote(body.deliveryZip);
+    } catch (error) {
+      quote = { error };
+    }
+  }
+  const wanted = options.storeId || (body.fulfillmentMethod === 'delivery' ? quote?.storeId : body.storeId);
+  const storeId = flavorPrices.knownStore(wanted);
+  const priced = await flavorPrices.withStore(storeId, () => priceAt(body, options, quote));
+  return { ...priced, storeId: storeId || (await require('./storeStock').homeStoreId()) };
+}
+
+async function priceAt(body, { requireDeliveryZip = true, paid = false, staff = false, existingCode = '' } = {}, quote = null) {
   const items = normalizeItems(body.items, { allowCustom: staff });
   const at = launch.now();
   // Party night: no card payments, so a paid order is never priced as a party order.
@@ -111,7 +129,8 @@ async function priceOrder(body = {}, { requireDeliveryZip = true, paid = false, 
     if (!deliveryZip && !requireDeliveryZip && !String(body.deliveryZip || '').trim()) {
       needsDeliveryZip = true;
     } else {
-      feeCents = deliveryFeeCents(body.deliveryZip);
+      if (quote?.error) throw quote.error;
+      feeCents = quote ? quote.cents : deliveryFeeCents(body.deliveryZip);
     }
   }
   const feeWaived = staff && body.waiveDeliveryFee === true && feeCents > 0;
@@ -223,9 +242,9 @@ async function normalizeOrderPayload(body = {}, { paid = false } = {}) {
       customer: normalizedCustomer,
       fulfillmentMethod,
       pickupTime,
-      // Delivery orders belong to the first store until delivery zones choose one.
+      // Pickup: the chosen store. Delivery: the store that delivers to the ZIP.
       ...(await (async () => {
-        const chosen = pickupStore || (await stores.list())[0];
+        const chosen = pickupStore || (await stores.list()).find((entry) => entry._id === priced.storeId);
         return { storeId: chosen?._id, storeName: chosen?.name };
       })()),
       deliveryWindow,

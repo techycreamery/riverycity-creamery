@@ -81,7 +81,13 @@ router.post('/price-cart', async (req, res) => {
 });
 
 // ZIP codes we deliver to and their fees.
-router.get('/delivery-zones', (req, res) => res.json({ zones: deliveryZones() }));
+router.get('/delivery-zones', async (req, res) => {
+  try {
+    res.json({ zones: await require('../lib/delivery').allDeliveryZones() });
+  } catch {
+    res.json({ zones: deliveryZones() });
+  }
+});
 
 router.post('/create-intent', async (req, res) => {
   try {

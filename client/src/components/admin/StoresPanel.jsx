@@ -22,7 +22,9 @@ const blank = () => ({
   closedDates: [],
   pickup: true,
   active: true,
-  notes: ''
+  notes: '',
+  deliveryZips: '',
+  deliveryFee: ''
 });
 
 function timeText(hhmm) {
@@ -69,7 +71,7 @@ function StoresPanel({ request, canEdit }) {
 
   const edit = (store) => {
     setEditingId(store._id);
-    setForm({ ...blank(), ...store, address: { ...blank().address, ...store.address }, owner: { ...blank().owner, ...store.owner }, hours: { ...defaultHours(), ...store.hours }, closedDates: store.closedDates || [] });
+    setForm({ ...blank(), ...store, address: { ...blank().address, ...store.address }, owner: { ...blank().owner, ...store.owner }, hours: { ...defaultHours(), ...store.hours }, closedDates: store.closedDates || [], deliveryZips: (store.deliveryZips || []).join(', '), deliveryFee: store.deliveryFee ?? '' });
     setError('');
     setNote('');
   };
@@ -235,6 +237,16 @@ function StoresPanel({ request, canEdit }) {
             </label>
             <label className="admin-inline-check">
               <input type="checkbox" checked={form.active} onChange={(event) => setField('active', event.target.checked)} /> Active (shown on the website)
+            </label>
+            <h3>Delivery</h3>
+            <label>
+              ZIP codes this store delivers to
+              <input value={form.deliveryZips} onChange={(event) => setField('deliveryZips', event.target.value)} placeholder="59801, 59802" />
+              <span className="admin-muted">A delivery order to one of these ZIPs goes to this store, at its prices. Leave blank for none (the first store keeps delivering to the usual Missoula ZIPs).</span>
+            </label>
+            <label>
+              Delivery fee
+              <input type="number" min="0" max="100" step="0.01" value={form.deliveryFee} onChange={(event) => setField('deliveryFee', event.target.value)} placeholder="7.00" />
             </label>
             <label>
               Staff notes

@@ -80,8 +80,25 @@ function cleanStore(input = {}) {
     closedDates: cleanClosedDates(input.closedDates),
     pickup: input.pickup !== false,
     active: input.active !== false,
-    notes: clean(input.notes, 1000)
+    notes: clean(input.notes, 1000),
+    ...cleanDelivery(input)
   };
+}
+
+// The ZIP codes a store delivers to, and its delivery fee (blank: the usual $7).
+// The home store with no ZIPs of its own delivers to the usual list (lib/delivery.js).
+function cleanDelivery(input) {
+  const raw = Array.isArray(input.deliveryZips) ? input.deliveryZips.join(' ') : String(input.deliveryZips || '');
+  const zips = [...new Set(raw.split(/[^0-9-]+/).filter(Boolean))];
+  for (const zip of zips) if (!/^\d{5}$/.test(zip)) throw fail(`"${zip}" isn't a 5-digit ZIP code.`);
+  if (zips.length > 300) throw fail('Up to 300 delivery ZIP codes.');
+  let deliveryFee = null;
+  if (input.deliveryFee !== undefined && input.deliveryFee !== null && String(input.deliveryFee).trim() !== '') {
+    deliveryFee = Number(input.deliveryFee);
+    if (!Number.isFinite(deliveryFee) || deliveryFee < 0 || deliveryFee > 100) throw fail('The delivery fee must be from $0 to $100.');
+    deliveryFee = Math.round(deliveryFee * 100) / 100;
+  }
+  return { deliveryZips: zips.sort(), deliveryFee };
 }
 
 // The first time stores are needed, start with the Missoula shop and its usual hours.

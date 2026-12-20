@@ -101,6 +101,9 @@ function SellablePanel({ request, canEdit, authHeaders }) {
   const [note, setNote] = useState('');
   const [sortBy, setSortBy] = useState('name');
   const [orphans, setOrphans] = useState([]);
+  // The store counts and "Available here" are for, when there are several.
+  const [stockStore, setStockStore] = useState(null);
+  const [stockStoreCount, setStockStoreCount] = useState(0);
   const previewTimer = useRef(null);
 
   const load = useCallback(async () => {
@@ -111,6 +114,8 @@ function SellablePanel({ request, canEdit, authHeaders }) {
       setReasons(payload.unavailableReasons || []);
       setPricingCategories(payload.pricingCategories || []);
       setOrphans(payload.orderedWithoutProduct || []);
+      setStockStore(payload.stockStore || null);
+      setStockStoreCount((payload.stockStores || []).length);
       setUnits(payload.units || []);
       setDimensions(payload.dimensions || {});
       const supplierPayload = await request('/suppliers');
@@ -939,6 +944,16 @@ function SellablePanel({ request, canEdit, authHeaders }) {
               onReasons={setReasons}
               request={request}
               setError={setError}
+              localStore={stockStoreCount > 1 && selected ? stockStore : null}
+              local={selected ? { available: selected.localAvailable !== false, reasonId: selected.localReasonId || '' } : null}
+              onLocal={async (changes) => {
+                try {
+                  const saved = await request(`/catalog/${selected._id}/local-availability`, { method: 'PUT', body: changes });
+                  setItems((current) => current.map((item) => (item._id === selected._id ? { ...item, ...saved } : item)));
+                } catch (localError) {
+                  setError(localError.message);
+                }
+              }}
             />
 
             <MediaManager media={form.media || []} onChange={(next) => set('media', next)} authHeaders={authHeaders} canEdit={canEdit} />

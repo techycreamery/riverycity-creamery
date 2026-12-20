@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import pintIcon from '../assets/pint_icon.svg';
 import quartIcon from '../assets/quart_icon.svg';
 import halfGallonIcon from '../assets/half_gallon_icon.svg';
+import { readStoreChoice } from '../components/storeChoice';
 
 // Pints, quarts and half gallons. The real list comes from the server
 // (GET /api/menu/sizes, from TAKE_HOME_SIZE_LIST in server/lib/pricing.js): to
@@ -52,10 +53,22 @@ export const fallbackTakeHomeSizes = withIcons(takeHomeSizes);
 let loaded = null;
 let request = null;
 
+// Prices and "sold out" are the customer's chosen store's (each store sets its
+// own); picking another store loads them again.
+const listeners = new Set();
+if (typeof window !== 'undefined') {
+  window.addEventListener('steel-barrel-store-changed', () => {
+    loaded = null;
+    request = null;
+    loadTakeHomeSizes().then((list) => listeners.forEach((listener) => listener(list)));
+  });
+}
+
 export function loadTakeHomeSizes() {
   if (loaded) return Promise.resolve(loaded);
   if (!request) {
-    request = fetch('/api/menu/sizes')
+    const store = readStoreChoice();
+    request = fetch(`/api/menu/sizes${store ? `?store=${encodeURIComponent(store)}` : ''}`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error('sizes'))))
       .then((data) => {
         const list = validSizes(data?.takeHome);
@@ -70,6 +83,7 @@ export function loadTakeHomeSizes() {
             .filter(([, status]) => status && typeof status === 'object')
             .map(([flavor, status]) => [flavorKey(flavor), status])
         );
+        // A new array each load, so screens showing it redraw with the new store's prices.
         loaded = withIcons(list);
         return loaded;
       })
@@ -106,8 +120,11 @@ function useUsualSizes() {
     loadTakeHomeSizes().then((list) => {
       if (live) setSizes(list);
     });
+    const onStore = (list) => setSizes(list);
+    listeners.add(onStore);
     return () => {
       live = false;
+      listeners.delete(onStore);
     };
   }, []);
   return sizes;

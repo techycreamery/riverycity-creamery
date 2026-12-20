@@ -4,7 +4,9 @@ import React, { useState } from 'react';
 // For sale online (and, for a flavor, the website card it sells as), For sale in
 // store, and Available, with the reason the website shows when it isn't.
 // Owners and managers keep the list of reasons here too.
-function SellingSettings({ form, set, canEdit, canManageReasons, siteFlavors, siteFlavorOwner, isFlavor, categoryName, reasons, onReasons, request, setError }) {
+// localStore / local / onLocal: with several stores, "Available at <store>" for the
+// store being counted at (saved at once; the product's own Available is everywhere).
+function SellingSettings({ form, set, canEdit, canManageReasons, siteFlavors, siteFlavorOwner, isFlavor, categoryName, reasons, onReasons, request, setError, localStore = null, local = null, onLocal }) {
   const [editingReasons, setEditingReasons] = useState(false);
   const [edits, setEdits] = useState({});
   const [newReason, setNewReason] = useState('');
@@ -119,6 +121,31 @@ function SellingSettings({ form, set, canEdit, canManageReasons, siteFlavors, si
           </button>
         ) : null}
       </div>
+      {localStore && local && form.available ? (
+        <div className="selling-settings-row">
+          <label className="admin-inline-check">
+            <input
+              type="checkbox"
+              checked={local.available}
+              onChange={(event) => onLocal(event.target.checked ? { available: true } : { available: false, reasonId: local.reasonId || reasons[0]?._id || '' })}
+            />
+            Available at {localStore.name}
+          </label>
+          {!local.available ? (
+            <label className="selling-settings-reason">
+              <span className="sr-only">Why it&rsquo;s unavailable at {localStore.name}</span>
+              <select value={local.reasonId} onChange={(event) => onLocal({ available: false, reasonId: event.target.value })}>
+                {reasons.map((reason) => (
+                  <option key={reason._id} value={reason._id}>
+                    {reason.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <span className="admin-muted">Just this store; saved straight away.</span>
+        </div>
+      ) : null}
       {!form.available ? (
         <p className="admin-muted">
           {form.onlineSale ? (

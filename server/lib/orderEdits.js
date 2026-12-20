@@ -85,7 +85,8 @@ async function priceEdit(order, body = {}, { by = 'customer' } = {}) {
   };
   // Priced as staff (custom lines, kept discounts, no launch-date rules); the
   // customer's custom lines were checked above.
-  const priced = await priceOrder(pricingBody, { staff: true, paid: true, requireDeliveryZip: fulfillmentMethod === 'delivery', existingCode: order.discountCode });
+  // Still priced at the order's own store.
+  const priced = await priceOrder(pricingBody, { staff: true, paid: true, requireDeliveryZip: fulfillmentMethod === 'delivery', existingCode: order.discountCode, storeId: order.storeId || '' });
   return { priced, fulfillmentMethod };
 }
 

@@ -105,6 +105,12 @@ async function storeNamesById() {
   return Object.fromEntries((await stores.list()).map((entry) => [entry._id, entry.name]));
 }
 
+// The store an order taken here is priced at: its pickup store, else the store being looked at.
+function staffOrderStore(req, body) {
+  const pickup = body.fulfillmentMethod === 'pickup' && req.scope.storeIds.includes(String(body.storeId || '')) ? String(body.storeId) : '';
+  return pickup || hereStoreId(req);
+}
+
 // The store a new record made here belongs to: the one being looked at, or the first store.
 const hereStoreId = (req) => (req.scope.storeIds.length === 1 ? req.scope.storeIds[0] : req.scope.defaultStoreId);
 
@@ -379,7 +385,8 @@ router.get('/orders/customer-search', can('orders.view'), handle(async (req, res
 
 router.post('/orders/quote', can('orders.manage'), handle(async (req, res) => {
   try {
-    const priced = await priceOrder(staffPricingBody(req.body || {}), { staff: true, requireDeliveryZip: false });
+    const body = req.body || {};
+    const priced = await priceOrder(staffPricingBody(body), { staff: true, requireDeliveryZip: false, storeId: staffOrderStore(req, body) });
     res.json(priced);
   } catch (error) {
     throw userError(error.message, error.statusCode || error.status || 400);
@@ -424,7 +431,7 @@ router.post('/orders', can('orders.manage'), handle(async (req, res) => {
 
   let priced;
   try {
-    priced = await priceOrder(staffPricingBody(body), { staff: true, paid: payNow });
+    priced = await priceOrder(staffPricingBody(body), { staff: true, paid: payNow, storeId: staffOrderStore(req, body) });
   } catch (error) {
     throw userError(error.message, error.statusCode || error.status || 400);
   }
@@ -1354,7 +1361,12 @@ router.get('/catalog', can('catalog.view'), handle(async (req, res) => {
   const allOrders = everyOrder.filter((order) => places.storeOfRecord(order, defaultStoreId) === storeId);
   items.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
   const { counts, unmatched } = orderedCounts(items.filter((item) => item.type === 'sellable'), flavorLinks.linkOrders(allOrders, items));
-  const described = catalog.describe(items).map((item) => (counts.has(item._id) ? { ...item, ...counts.get(item._id) } : item));
+  // Unavailable at the "Counting at" store only (on top of the product's own Available).
+  const localOut = new Map((await localAvailability.list()).filter((entry) => entry.storeId === storeId && entry.available === false).map((entry) => [entry.productId, entry]));
+  const described = catalog.describe(items).map((item) => ({
+    ...(counts.has(item._id) ? { ...item, ...counts.get(item._id) } : item),
+    ...(item.type === 'sellable' ? { localAvailable: !localOut.has(item._id), localReasonId: localOut.get(item._id)?.reasonId || '' } : {})
+  }));
   res.json({
     items: described,
     categories: await require('../lib/productCategories').list(),
@@ -1497,6 +1509,28 @@ router.patch('/catalog/:id/stock', can('catalog.stock'), handle(async (req, res)
   const task = await stock.counted(updated, null, current.onHand, actorName(req), 'count', here.storeId);
   const items = await here.list();
   res.json({ item: catalog.describe(items).find((item) => item._id === updated._id), reorderTask: task });
+}));
+
+// Unavailable at one store only ("Sold out here"): { available, reasonId }, for
+// the "Counting at" store. The product's own Available still applies everywhere.
+const localAvailability = store.collection('store_availability');
+router.put('/catalog/:id/local-availability', can('catalog.stock'), handle(async (req, res) => {
+  const item = await catalogItems.get(req.params.id);
+  if (!item || item.type !== 'sellable') throw userError('Product not found.', 404);
+  const storeId = await stockStore(req);
+  const available = req.body?.available !== false;
+  let reasonId = '';
+  if (!available) {
+    const reasons = await require('../lib/unavailableReasons').list();
+    reasonId = String(req.body?.reasonId || '');
+    if (!reasons.some((reason) => reason._id === reasonId)) throw userError("Choose why it's unavailable here.");
+  }
+  const key = `${storeId}:${item._id}`;
+  const record = { storeId, productId: item._id, available, reasonId, updatedBy: actorName(req) };
+  if (await localAvailability.get(key)) await localAvailability.update(key, record);
+  else await localAvailability.insert({ _id: key, ...record });
+  await require('../lib/flavorPrices').reload();
+  res.json({ localAvailable: available, localReasonId: reasonId });
 }));
 
 // Made a batch: adds it, takes off what went in. Body: { count, lineId? } (count
