@@ -1166,11 +1166,23 @@ function todayInMissoula() {
 
 // When something runs out, the "item runs out" triggers decide what happens
 // (by default: one "Order more" task, notifying managers). Returns the task, or null.
-async function reorderTaskIfEmpty(item) {
-  if (item.onHand == null || item.onHand > 0) return null;
-  const supplier = item.supplierId ? await suppliers.get(item.supplierId) : null;
-  const created = await automation.fire('stock.out', { item, supplier });
-  return created[0] || null;
+const stock = require('../lib/inventory');
+
+// After a save or count: records what changed on hand, and asks for more of
+// anything now at or under its Low at level (or out). Returns the first task made.
+async function stockChanged(before, after, by, reason = 'saved') {
+  let task = null;
+  const lines = after.type === 'sellable' && (after.sizes || []).length ? after.sizes : null;
+  if (lines) {
+    for (const line of lines) {
+      const old = (before?.sizes || []).find((entry) => entry.id === line.id);
+      if (old && old.onHand === line.onHand && old.reorderAt === line.reorderAt && old.fillTo === line.fillTo) continue;
+      task = (await stock.counted(after, line, old ? old.onHand : null, by, reason)) || task;
+    }
+    return task;
+  }
+  if (before && before.onHand === after.onHand && before.reorderAt === after.reorderAt && before.fillTo === after.fillTo) return null;
+  return stock.counted(after, null, before ? before.onHand : null, by, reason);
 }
 
 function catalogFail(error) {
@@ -1199,7 +1211,7 @@ router.put('/production/link', can('production.link'), handle(async (req, res) =
 }));
 router.get('/production', can('production.use'), handle(async (req, res) => {
   const [allOrders, stockByKey, items, settings] = await Promise.all([orders.list(), production.stockMap(), catalogItems.list(), production.getSettings()]);
-  res.json(production.buildPlan(flavorLinks.linkOrders(allOrders, items), stockByKey, items, settings));
+  res.json(production.buildPlan(flavorLinks.linkOrders(allOrders, items), stockByKey, items, settings, production.stockLinesOf(items)));
 }));
 
 router.put('/production/settings', can('production.use'), handle(async (req, res) => {
@@ -1298,11 +1310,11 @@ async function saveCatalogItem(req, id) {
       throw userError(`${clean.name} (${looping.label}) would end up being made from itself. Remove the line that loops back.`);
     }
     const updated = await catalogItems.update(id, { ...clean, updatedBy: actorName(req) });
-    await reorderTaskIfEmpty(updated);
+    await stockChanged(current, updated, actorName(req));
     return updated;
   }
   const created = await catalogItems.insert({ ...clean, createdBy: actorName(req) });
-  await reorderTaskIfEmpty(created);
+  await stockChanged(null, created, actorName(req));
   return created;
 }
 
@@ -1326,14 +1338,36 @@ router.patch('/catalog/:id/stock', can('catalog.stock'), handle(async (req, res)
     const tracked = sizes.filter((entry) => entry.onHand != null);
     const total = tracked.length ? Math.round(tracked.reduce((sum, entry) => sum + entry.onHand, 0) * 10000) / 10000 : null;
     const updated = await catalogItems.update(req.params.id, { sizes, onHand: total, ...counted });
-    const task = onHand === 0 ? await reorderTaskIfEmpty({ ...updated, name: `${updated.name} (${line.name})`, onHand: 0, variant: line.name, sku: line.sku || updated.sku }) : null;
+    const old = (current.sizes || []).find((entry) => entry.id === lineId);
+    const task = await stock.counted(updated, line, old.onHand, actorName(req), 'count');
     const items = await catalogItems.list();
     return res.json({ item: catalog.describe(items).find((item) => item._id === updated._id), reorderTask: task });
   }
   const updated = await catalogItems.update(req.params.id, { onHand, ...counted });
-  const task = await reorderTaskIfEmpty(updated);
+  const task = await stock.counted(updated, null, current.onHand, actorName(req), 'count');
   const items = await catalogItems.list();
   res.json({ item: catalog.describe(items).find((item) => item._id === updated._id), reorderTask: task });
+}));
+
+// Made a batch: adds it, takes off what went in. Body: { count, lineId? } (count
+// in the recipe's own unit, or how many of a product's size).
+router.post('/catalog/:id/made', can('catalog.stock', 'production.use'), handle(async (req, res) => {
+  let item;
+  try {
+    item = await stock.made({ itemId: req.params.id, lineId: String(req.body?.lineId || ''), count: req.body?.count, by: actorName(req) });
+  } catch (error) {
+    if (error instanceof stock.StockError) throw userError(error.message, error.status);
+    throw error;
+  }
+  const items = await catalogItems.list();
+  res.json({ item: catalog.describe(items).find((entry) => entry._id === item._id) });
+}));
+
+// Stock: what's low now, and every change (sold, made, used, counted).
+router.get('/stock', can('catalog.view'), handle(async (req, res) => {
+  const [items, moves, supplierList] = await Promise.all([catalogItems.list(), stock.history({ itemId: String(req.query.itemId || ''), limit: Math.min(1000, Number(req.query.limit) || 300) }), suppliers.list()]);
+  const supplierName = new Map(supplierList.map((supplier) => [supplier._id, supplier.name]));
+  res.json({ low: stock.lowList(items).map((entry) => ({ ...entry, supplier: supplierName.get(entry.supplierId) || '' })), moves });
 }));
 
 // ---- Suppliers ----

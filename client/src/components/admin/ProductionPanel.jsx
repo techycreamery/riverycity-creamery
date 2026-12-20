@@ -27,6 +27,39 @@ function When({ value }) {
   );
 }
 
+// "Made 8": adds them to stock and takes off what went into them.
+function MadeButton({ row, onMade }) {
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!row.productId) return null;
+  if (!open) {
+    return (
+      <button type="button" className="admin-link-button production-made" onClick={() => { setCount(String(row.toMake || '')); setOpen(true); }}>
+        Made
+      </button>
+    );
+  }
+  const submit = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    const ok = await onMade(row, count);
+    setBusy(false);
+    if (ok) setOpen(false);
+  };
+  return (
+    <form className="production-made-form" onSubmit={submit}>
+      <input type="number" min="1" step="1" value={count} onChange={(event) => setCount(event.target.value)} aria-label={`How many ${row.label} were made`} autoFocus />
+      <button type="submit" className="button button-primary" disabled={busy || !(Number(count) > 0)}>
+        {busy ? '…' : 'Add'}
+      </button>
+      <button type="button" className="admin-link-button" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+    </form>
+  );
+}
+
 function OnHandInput({ row, onSave }) {
   const [value, setValue] = useState(String(row.onHand));
   const [state, setState] = useState('');
@@ -113,6 +146,17 @@ function ProductionPanel({ request, onOpenOrder, canEdit = false }) {
   const saveOnHand = async (key, onHand) => {
     try {
       await request('/production/stock', { method: 'PUT', body: { key, onHand } });
+      await load();
+      return true;
+    } catch (saveError) {
+      setError(saveError.message);
+      return false;
+    }
+  };
+
+  const saveMade = async (row, count) => {
+    try {
+      await request(`/catalog/${row.productId}/made`, { method: 'POST', body: { lineId: row.lineId, count } });
       await load();
       return true;
     } catch (saveError) {
@@ -297,7 +341,7 @@ function ProductionPanel({ request, onOpenOrder, canEdit = false }) {
       {plan ? (
         <div className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="production-title">Everything the orders need</h3>
+            <h3 className="production-title">Everything to make</h3>
             {covered.length ? (
               <label className="production-toggle">
                 <input type="checkbox" checked={showCovered} onChange={(event) => setShowCovered(event.target.checked)} />
@@ -330,13 +374,22 @@ function ProductionPanel({ request, onOpenOrder, canEdit = false }) {
                         <td className="num">{row.needed}</td>
                         <td className="num">
                           <OnHandInput row={row} onSave={saveOnHand} />
+                          {row.reorderAt != null ? <small className="admin-muted production-low-at">Low at {row.reorderAt}</small> : null}
                         </td>
-                        <td className="num">{row.toMake ? <strong className="production-tomake">{row.toMake}</strong> : <span className="production-covered">Covered</span>}</td>
+                        <td className="num">
+                          {row.toMake ? <strong className="production-tomake">{row.toMake}</strong> : <span className="production-covered">Covered</span>}
+                          {row.forStock ? <small className="production-for-stock">{row.forOrders ? `${row.forOrders} for orders + ` : ''}{row.forStock} for stock</small> : null}
+                          <MadeButton row={row} onMade={saveMade} />
+                        </td>
                         <td>{row.toMake ? <When value={row.makeBy} /> : <span className="admin-muted">—</span>}</td>
                         <td>
-                          <button type="button" className="admin-link-button" onClick={() => setOpen((current) => ({ ...current, [row.key]: !current[row.key] }))} aria-expanded={Boolean(open[row.key])}>
-                            {row.orders.length} order{row.orders.length === 1 ? '' : 's'} {open[row.key] ? '▴' : '▾'}
-                          </button>
+                          {row.orders.length ? (
+                            <button type="button" className="admin-link-button" onClick={() => setOpen((current) => ({ ...current, [row.key]: !current[row.key] }))} aria-expanded={Boolean(open[row.key])}>
+                              {row.orders.length} order{row.orders.length === 1 ? '' : 's'} {open[row.key] ? '▴' : '▾'}
+                            </button>
+                          ) : (
+                            <span className="admin-muted">Stock is low</span>
+                          )}
                         </td>
                       </tr>
                       {open[row.key] ? (

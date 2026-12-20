@@ -81,7 +81,10 @@ function scheduleOrders(orders, settings = DEFAULT_SETTINGS) {
     .sort((a, b) => (a.summary.due || '9999').localeCompare(b.summary.due || '9999'));
 }
 
-function buildPlan(orders, stockByKey = {}, recipes = [], settings = DEFAULT_SETTINGS) {
+// stockLines: "flavor|size" -> the product size it is ({ productId, lineId, onHand,
+// reorderAt, fillTo, unit }), from the products' sizes. Its count wins over the
+// schedule's own, and a Low at level adds what's needed to fill stock back up.
+function buildPlan(orders, stockByKey = {}, recipes = [], settings = DEFAULT_SETTINGS, stockLines = {}) {
   const candidates = scheduleOrders(orders, settings);
   const lines = new Map();
   for (const { order, summary } of candidates) {
@@ -99,8 +102,16 @@ function buildPlan(orders, stockByKey = {}, recipes = [], settings = DEFAULT_SET
     }
   }
 
+  // Sizes kept in stock that no order needs right now still get a row when low.
+  for (const [key, linked] of Object.entries(stockLines)) {
+    if (lines.has(key) || linked.reorderAt == null || linked.onHand == null || linked.onHand > linked.reorderAt) continue;
+    const [flavor, size] = key.split('|');
+    lines.set(key, { key, label: `${flavor} ${size}`, flavor, size, unit: linked.unit || SIZE_UNIT[size] || '', needed: 0, dueBy: '', orders: [] });
+  }
+
   const rows = [...lines.values()].map((line) => {
-    const onHand = Math.max(0, Number(stockByKey[line.key]?.onHand) || 0);
+    const linked = stockLines[line.key];
+    const onHand = Math.max(0, Number(linked?.onHand ?? stockByKey[line.key]?.onHand) || 0);
     line.orders.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
     // To make by each due date: on hand covers the earliest orders first.
     let left = onHand;
@@ -110,7 +121,22 @@ function buildPlan(orders, stockByKey = {}, recipes = [], settings = DEFAULT_SET
       left -= covered;
       if (covered < entry.quantity && !makeBy) makeBy = entry.due;
     }
-    return { ...line, onHand, toMake: Math.max(0, line.needed - onHand), makeBy, stockUpdatedAt: stockByKey[line.key]?.updatedAt || '' };
+    // After the orders, is what's left at or under Low at? Then fill it back up.
+    const afterOrders = onHand - line.needed;
+    const forStock = linked?.reorderAt != null && afterOrders <= linked.reorderAt ? Math.max(0, require('./inventory').fillTarget(linked) - Math.max(0, afterOrders)) : 0;
+    return {
+      ...line,
+      onHand,
+      forOrders: Math.max(0, line.needed - onHand),
+      forStock,
+      toMake: Math.max(0, line.needed - onHand) + forStock,
+      reorderAt: linked?.reorderAt ?? null,
+      fillTo: linked ? (linked.reorderAt != null ? require('./inventory').fillTarget(linked) : null) : null,
+      productId: linked?.productId || '',
+      lineId: linked?.lineId || '',
+      makeBy,
+      stockUpdatedAt: linked ? '' : stockByKey[line.key]?.updatedAt || ''
+    };
   });
   rows.sort((a, b) => (a.toMake ? 0 : 1) - (b.toMake ? 0 : 1) || (a.makeBy || a.dueBy || '9999').localeCompare(b.makeBy || b.dueBy || '9999') || a.label.localeCompare(b.label));
 
@@ -154,11 +180,43 @@ function buildPlan(orders, stockByKey = {}, recipes = [], settings = DEFAULT_SET
   };
 }
 
+// The products' sizes by "flavor|size" (flavors read through recipe links, as orders are).
+function stockLinesOf(items) {
+  const resolve = require('./flavorLinks').resolver(items);
+  const out = {};
+  for (const item of items) {
+    if (item.type !== 'sellable' || !item.siteFlavor) continue;
+    for (const line of item.sizes || []) {
+      out[`${resolve(item.siteFlavor)}|${line.name}`] = { productId: item._id, lineId: line.id, onHand: line.onHand ?? null, reorderAt: line.reorderAt ?? null, fillTo: line.fillTo ?? null, unit: line.unit };
+    }
+  }
+  return out;
+}
+
 async function stockMap() {
   return Object.fromEntries((await stock.list()).map((entry) => [entry._id, entry]));
 }
 
 async function setOnHand(key, onHand, by) {
+  // A product size: counted on the product, so the two never disagree.
+  const items = await store.collection('catalog_items').list();
+  const linked = stockLinesOf(items)[key];
+  if (linked) {
+    const value = Number(onHand);
+    if (!Number.isFinite(value) || value < 0 || value > 100000) {
+      const error = new Error('On hand must be a number from 0 up.');
+      error.status = 400;
+      throw error;
+    }
+    const item = items.find((entry) => entry._id === linked.productId);
+    const before = linked.onHand;
+    const clean = Math.round(value * 100) / 100;
+    const sizes = item.sizes.map((line) => (line.id === linked.lineId ? { ...line, onHand: clean } : line));
+    const counted = sizes.filter((line) => line.onHand != null);
+    const updated = await store.collection('catalog_items').update(item._id, { sizes, onHand: Math.round(counted.reduce((sum, line) => sum + line.onHand, 0) * 10000) / 10000 });
+    await require('./inventory').counted(updated, sizes.find((line) => line.id === linked.lineId), before, by, 'count');
+    return { _id: key, onHand: clean, updatedBy: by };
+  }
   const value = Number(onHand);
   if (!key || !Number.isFinite(value) || value < 0 || value > 100000) {
     const error = new Error('On hand must be a number from 0 up.');
@@ -200,4 +258,4 @@ async function pickOrder(orderId, included) {
   return saveSettings({ picks });
 }
 
-module.exports = { dueAt, buildPlan, scheduleOrders, stockMap, setOnHand, getSettings, setIncludeUnpaid, pickOrder, NEEDS_MAKING };
+module.exports = { stockLinesOf, dueAt, buildPlan, scheduleOrders, stockMap, setOnHand, getSettings, setIncludeUnpaid, pickOrder, NEEDS_MAKING };

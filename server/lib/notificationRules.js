@@ -21,6 +21,7 @@ const EVENTS = {
   'order.created': { label: 'An order is placed', vars: ['order', 'customer', 'total', 'pickup'] },
   'order.paid': { label: 'An order is paid', vars: ['order', 'customer', 'total', 'pickup'] },
   'order.status': { label: 'An order moves to a status', vars: ['order', 'customer', 'status', 'total', 'pickup'] },
+  'stock.low': { label: 'Something runs low', vars: ['item', 'onHand', 'unit', 'supplier'] },
   'stock.out': { label: 'Something runs out', vars: ['item', 'supplier'] },
   'chat.created': { label: 'A customer starts a support chat', vars: ['customer', 'message', 'order'] }
 };
@@ -28,6 +29,7 @@ const DEFAULT_TITLES = {
   'order.created': 'New order {order} from {customer} ({total})',
   'order.paid': 'Order {order} paid ({total})',
   'order.status': 'Order {order} is now {status}',
+  'stock.low': '{item} is low ({onHand} {unit} left)',
   'stock.out': '{item} ran out',
   'chat.created': 'New support chat from {customer}'
 };

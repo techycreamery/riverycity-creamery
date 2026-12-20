@@ -110,6 +110,9 @@ const orderSchema = new mongoose.Schema({
   },
   // Back office: workflow history, staff notes, and one-time customer links.
   statusHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  // When its items came off stock (lib/stock.js), and what was taken, to put back if cancelled.
+  stockTakenAt: { type: Date },
+  stockTaken: { type: [mongoose.Schema.Types.Mixed], default: undefined },
   adminNotes: { type: String, trim: true, maxlength: 4000 },
   tags: { type: [String], default: [] },
   // Refunds: each { at, amountCents, method, reason, by, stripeRefundId?, storeCreditId? }.

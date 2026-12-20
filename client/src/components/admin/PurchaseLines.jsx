@@ -38,6 +38,8 @@ export const linesForForm = (lines = []) =>
     sku: line.sku || '',
     cost: line.cost == null ? '' : String(line.cost),
     onHand: line.onHand == null ? '' : String(line.onHand),
+    reorderAt: line.reorderAt == null ? '' : String(line.reorderAt),
+    fillTo: line.fillTo == null ? '' : String(line.fillTo),
     active: line.active !== false
   }));
 
@@ -74,6 +76,8 @@ export function makeVariants(options, lines, { made, fallbackPrice }) {
       sku: '',
       cost: '',
       onHand: '',
+      reorderAt: '',
+      fillTo: '',
       active: true
     };
   });
@@ -195,7 +199,7 @@ function PurchaseLines({ lines, onChange, options = [], onOptions, made = true, 
     next.splice(to, 0, line);
     onChange(next);
   };
-  const add = () => onChange([...lines, { key: key(), name: '', short: '', price: '', quantity: '1', unit: !made ? 'each' : recipe?.yieldUnit && units.find((unit) => unit.id === recipe.yieldUnit)?.dimension === 'volume' ? 'pint' : recipe?.yieldUnit || 'pint', icon: '', sku: '', cost: '', onHand: '', active: true }]);
+  const add = () => onChange([...lines, { key: key(), name: '', short: '', price: '', quantity: '1', unit: !made ? 'each' : recipe?.yieldUnit && units.find((unit) => unit.id === recipe.yieldUnit)?.dimension === 'volume' ? 'pint' : recipe?.yieldUnit || 'pint', icon: '', sku: '', cost: '', onHand: '', reorderAt: '', fillTo: '', active: true }]);
   const dimension = recipe ? (recipe.lineDimensions?.length ? recipe.lineDimensions : units.find((unit) => unit.id === recipe.yieldUnit)?.dimension) : undefined;
   const hasOptions = options.length > 0;
   const usable = options.filter((option) => option.name.trim() && option.values.length);
@@ -252,6 +256,7 @@ function PurchaseLines({ lines, onChange, options = [], onOptions, made = true, 
             <span role="columnheader">{made ? 'Cost' : 'Margin'}</span>
             <span role="columnheader">SKU</span>
             <span role="columnheader">On hand</span>
+            <span role="columnheader" title="At or under Low at, a task asks to order or make more, up to Fill to">Low at · Fill to</span>
             <span role="columnheader">Sold</span>
             <span role="columnheader" aria-label="Actions" />
           </div>
@@ -299,6 +304,10 @@ function PurchaseLines({ lines, onChange, options = [], onOptions, made = true, 
                 </span>
                 <span className="purchase-lines-onhand" data-label="On hand">
                   <input type="number" min="0" step="any" value={line.onHand ?? ''} onChange={(event) => setLine(index, { onHand: event.target.value })} placeholder="Count" title="Blank: not counted" aria-label={`${label} on hand`} disabled={!canEdit} />
+                </span>
+                <span className="purchase-lines-levels" data-label="Low at · Fill to">
+                  <input type="number" min="0" step="any" value={line.reorderAt ?? ''} onChange={(event) => setLine(index, { reorderAt: event.target.value })} placeholder="Low" title="At or under this, a task asks to make or order more" aria-label={`${label} low at`} disabled={!canEdit} />
+                  <input type="number" min="0" step="any" value={line.fillTo ?? ''} onChange={(event) => setLine(index, { fillTo: event.target.value })} placeholder="Fill" title="How many to have after making or ordering more (blank: twice Low at)" aria-label={`${label} fill to`} disabled={!canEdit} />
                 </span>
                 <span className="purchase-lines-sold" data-label="Sold">
                   <input type="checkbox" checked={line.active !== false} onChange={(event) => setLine(index, { active: event.target.checked })} aria-label={`Sell ${label} now`} title="Untick to stop selling it for now" disabled={!canEdit} />

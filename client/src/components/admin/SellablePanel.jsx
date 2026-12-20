@@ -41,6 +41,8 @@ const blank = (category) => ({
   supplierId: '',
   supplier: '',
   onHand: '',
+  reorderAt: '',
+  fillTo: '',
   components: [],
   notes: '',
   media: [],
@@ -265,6 +267,8 @@ function SellablePanel({ request, canEdit, authHeaders }) {
       supplierId: item.supplierId || '',
       supplier: item.supplier || '',
       onHand: item.onHand == null ? '' : String(item.onHand),
+      reorderAt: item.reorderAt == null ? '' : String(item.reorderAt),
+      fillTo: item.fillTo == null ? '' : String(item.fillTo),
       components: (item.components || []).map((line) => ({ ...line, quantity: formatAmount(line.quantity, line.unit) })),
       notes: item.notes || '',
       media: item.media || [],
@@ -746,13 +750,27 @@ function SellablePanel({ request, canEdit, authHeaders }) {
                   onWebsite={Boolean(form.siteFlavor)}
                   applyAll={selectedId && !isDirty && canEdit && form.lines.length ? applyLinesToAll : null}
                 />
-                <div className="admin-field-row">
-                  <label>
-                    On hand
-                    <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
+                {!form.lines.length ? (
+                  <>
+                    <div className="admin-field-row">
+                      <label>
+                        On hand
+                        <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
+                      </label>
+                      <span />
+                    </div>
+                <div className="admin-field-row admin-stock-levels-row">
+                  <label title="At or under this, a task asks to order or make more">
+                    Low at
+                    <input type="number" min="0" step="any" value={form.reorderAt ?? ''} onChange={(event) => set('reorderAt', event.target.value)} disabled={!canEdit} placeholder="No alert" />
                   </label>
-                  <span />
+                  <label title="How much to have after ordering or making more (blank: twice Low at)">
+                    Fill to
+                    <input type="number" min="0" step="any" value={form.fillTo ?? ''} onChange={(event) => set('fillTo', event.target.value)} disabled={!canEdit} placeholder="Twice Low at" />
+                  </label>
                 </div>
+                  </>
+                ) : null}
               </>
             ) : (
               <>
@@ -765,6 +783,17 @@ function SellablePanel({ request, canEdit, authHeaders }) {
                   <label>
                     On hand
                     <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
+                  </label>
+                </div>
+              ) : null}
+              {!form.lines.length ? (                <div className="admin-field-row admin-stock-levels-row">
+                  <label title="At or under this, a task asks to order or make more">
+                    Low at
+                    <input type="number" min="0" step="any" value={form.reorderAt ?? ''} onChange={(event) => set('reorderAt', event.target.value)} disabled={!canEdit} placeholder="No alert" />
+                  </label>
+                  <label title="How much to have after ordering or making more (blank: twice Low at)">
+                    Fill to
+                    <input type="number" min="0" step="any" value={form.fillTo ?? ''} onChange={(event) => set('fillTo', event.target.value)} disabled={!canEdit} placeholder="Twice Low at" />
                   </label>
                 </div>
               ) : null}

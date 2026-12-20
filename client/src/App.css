@@ -7418,3 +7418,28 @@ body.size-sheet-open .cart-total-bar {
   .purchase-lines .purchase-lines-sold { justify-content: flex-start; }
   .purchase-lines .purchase-lines-row { align-items: end; }
 }
+
+/* ---- Stock that keeps itself up to date ---- */
+.purchase-lines .purchase-lines-row { grid-template-columns: 40px minmax(90px, 1.2fr) 80px minmax(140px, 1.4fr) 60px minmax(70px, 0.8fr) 64px 104px 36px auto; }
+.purchase-lines.is-bought .purchase-lines-row { grid-template-columns: minmax(110px, 1.4fr) 84px 84px 52px minmax(70px, 0.8fr) 64px 104px 36px auto; }
+.purchase-lines-levels { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+@container (max-width: 720px) {
+  .purchase-lines .purchase-lines-levels { display: grid; grid-template-columns: 1fr 1fr; grid-column: span 2; }
+  .purchase-lines .purchase-lines-levels::before { grid-column: 1 / -1; }
+}
+.production-low-at, .production-for-stock { display: block; font-size: 0.75rem; white-space: nowrap; }
+.production-for-stock { color: #8a5a00; font-weight: 600; }
+.production-made { display: block; margin: 4px 0 0 auto; font-size: 0.85rem; }
+.production-made-form { display: flex; gap: 4px; justify-content: flex-end; align-items: center; margin-top: 4px; }
+.production-made-form input { width: 64px; }
+.admin-stock-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stock-low-list, .stock-moves { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.stock-low-list li, .stock-moves li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid rgba(7, 58, 80, 0.12); border-radius: 12px; background: #fff; }
+.stock-low-list li.is-out { border-color: rgba(190, 60, 40, 0.4); background: #fff6f4; }
+.stock-low-list small, .stock-moves small { grid-column: 1 / -1; color: #5b7480; }
+.stock-change { font-variant-numeric: tabular-nums; font-weight: 700; }
+.stock-change.is-down { color: #a33b25; }
+.stock-change.is-up { color: #1f7a4d; }
+.stock-history-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 20px; }
+.stock-history-head h3 { margin: 0; }
+.stock-panel h3 { margin: 18px 0 8px; }

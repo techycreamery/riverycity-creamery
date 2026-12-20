@@ -262,6 +262,7 @@ function cleanPurchaseLines(input, recipe, options = []) {
       sku: String(line.sku || '').trim().slice(0, 60),
       cost: cost == null ? null : round(cost, 4),
       onHand: cleanOnHand(line.onHand),
+      ...cleanLevels(line, name),
       active: line.active !== false
     };
     if (options.length) out.values = values;
@@ -276,6 +277,21 @@ function cleanOnHand(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) throw new CatalogError('Enter the amount on hand as a number.');
   return round(Math.max(0, number), 4);
+}
+
+// "Low at" (reorderAt) and "Fill to" (fillTo) stock levels: blank or a number from 0 up.
+// At or under Low at, a task asks to order or make more, up to Fill to (lib/stock.js).
+function cleanLevels(input, label = '') {
+  const level = (value, name) => {
+    if (value === '' || value == null) return null;
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0) throw new CatalogError(`${name}${label ? ` for ${label}` : ''} must be a number from 0 up, or blank.`);
+    return round(number, 4);
+  };
+  const reorderAt = level(input?.reorderAt, 'Low at');
+  const fillTo = level(input?.fillTo, 'Fill to');
+  if (reorderAt != null && fillTo != null && fillTo <= reorderAt) throw new CatalogError(`Fill to must be more than Low at${label ? ` for ${label}` : ''}.`);
+  return { reorderAt, fillTo };
 }
 
 // Cleans what the form sends. Throws CatalogError with a message for the user.
@@ -321,7 +337,8 @@ function cleanItem(input, existingItems = [], selfId = '') {
     active: input.active !== false,
     media: media.cleanList(input.media),
     // How much is in stock, in the item's own unit (its pack unit, or what a product makes).
-    onHand: cleanOnHand(input.onHand)
+    onHand: cleanOnHand(input.onHand),
+    ...cleanLevels(input)
   };
 
   // Training steps: numbered, each with its own photos and videos (training by default).
@@ -334,6 +351,8 @@ function cleanItem(input, existingItems = [], selfId = '') {
   if (type === 'equipment') {
     // Tools and machines: where it is, make and model, and how to use it.
     item.onHand = null;
+    item.reorderAt = null;
+    item.fillTo = null;
     item.location = String(input.location || '').trim().slice(0, 120);
     item.model = String(input.model || '').trim().slice(0, 120);
     item.supplier = String(input.supplier || '').trim().slice(0, 120);
@@ -651,4 +670,4 @@ function createsLoop(items, id, draft) {
   return Boolean(result && result.error && result.error.includes('Loop:'));
 }
 
-module.exports = { cleanOptions, variantName, ALLERGENS, allergenMap, BUILT_IN_ICONS, cleanPurchaseLines, gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };
+module.exports = { cleanLevels, cleanOptions, variantName, ALLERGENS, allergenMap, BUILT_IN_ICONS, cleanPurchaseLines, gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };

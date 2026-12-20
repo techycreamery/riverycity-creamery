@@ -15,6 +15,7 @@ const EVENTS = {
   'order.created': 'An order is placed',
   'order.paid': 'An order is paid',
   'order.status': 'An order changes status',
+  'stock.low': 'An item runs low',
   'stock.out': 'An item runs out',
   'chat.created': 'A customer starts a support chat'
 };

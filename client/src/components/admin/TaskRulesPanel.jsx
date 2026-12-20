@@ -15,12 +15,16 @@ const VAR_HELP = {
   item: 'item name',
   action: '"Order more" or "Make more"',
   unit: 'unit',
+  onHand: 'how many are left',
+  toFill: 'how many more to fill it up',
+  fillTo: 'its Fill to level',
   supplier: 'supplier details',
   message: "customer's message"
 };
 const SUGGESTED = {
   'order.created': { title: 'Confirm order {order} for {customer}', notes: '{total}, {pickup}' },
   'order.status': { title: 'Follow up on {order} ({status})', notes: '{customer}, {total}' },
+  'stock.low': { title: '{action} {item}', notes: '{item} is low: {onHand} {unit} on hand. Get {toFill} more to fill it back to {fillTo}.\n{supplier}' },
   'stock.out': { title: '{action} {item}', notes: '{item} is out (0 {unit} on hand).\n{supplier}' },
   'chat.created': { title: 'Reply to {customer}', notes: '{message}' }
 };

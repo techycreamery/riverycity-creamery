@@ -18,12 +18,26 @@ const taskIsOpen = (task) => normalizeTaskStatus(task.status) !== 'Complete';
 const EVENTS = {
   'order.created': { label: 'An order is placed', vars: ['order', 'customer', 'total', 'pickup'] },
   'order.status': { label: 'An order moves to a status', vars: ['order', 'customer', 'status', 'total'] },
-  'stock.out': { label: 'An item runs out (on hand hits 0)', vars: ['item', 'action', 'unit', 'supplier'] },
+  'stock.low': { label: 'An item runs low (at or under its Low at level)', vars: ['item', 'action', 'onHand', 'unit', 'toFill', 'fillTo', 'supplier'] },
+  'stock.out': { label: 'An item runs out (on hand hits 0, no Low at level set)', vars: ['item', 'action', 'unit', 'supplier'] },
   'chat.created': { label: 'A customer starts a support chat', vars: ['customer', 'message', 'order'] }
 };
 const NOTIFY = ['assignee', 'managers', 'team', 'none'];
 
+const LOW_RULE = {
+  name: 'Order or make more when stock runs low',
+  event: 'stock.low',
+  enabled: true,
+  createTask: true,
+  title: '{action} {item}',
+  notes: '{item} is low: {onHand} {unit} on hand. Get {toFill} more to fill it back to {fillTo}.\n{supplier}',
+  assigneeId: '',
+  dueInDays: 0,
+  notify: 'managers'
+};
+
 const DEFAULT_RULES = [
+  LOW_RULE,
   {
     name: 'Reorder when something runs out',
     event: 'stock.out',
@@ -92,12 +106,20 @@ async function resolveAssignee(value) {
 }
 
 async function ensureDefaults() {
-  if (await meta.get('seeded')) return;
-  const existing = await rules.list();
-  if (!existing.length) {
-    for (const rule of DEFAULT_RULES) await rules.insert({ ...rule, createdBy: 'Built in' });
+  if (!(await meta.get('seeded'))) {
+    const existing = await rules.list();
+    if (!existing.length) {
+      for (const rule of DEFAULT_RULES) await rules.insert({ ...rule, createdBy: 'Built in' });
+    }
+    await meta.insert({ _id: 'seeded', at: new Date().toISOString() });
+    await meta.insert({ _id: 'seeded-low', at: new Date().toISOString() });
   }
-  await meta.insert({ _id: 'seeded', at: new Date().toISOString() });
+  // Added later: the low-stock rule, once, for places set up before it existed.
+  if (!(await meta.get('seeded-low'))) {
+    const existing = await rules.list();
+    if (!existing.some((rule) => rule.event === 'stock.low')) await rules.insert({ ...LOW_RULE, createdBy: 'Built in' });
+    await meta.insert({ _id: 'seeded-low', at: new Date().toISOString() });
+  }
 }
 
 async function listRules() {
@@ -187,8 +209,11 @@ async function markRead(userId, ids) {
 
 // Builds the variables and a dedupe key for an event.
 function describeEvent(event, context) {
-  if (event === 'stock.out') {
-    const { item, supplier } = context;
+  if (event === 'stock.out' || event === 'stock.low') {
+    const { item, supplier, low = {} } = context;
+    const unitOf = item.lineId ? 'each' : item.type === 'product' ? item.yieldUnit : item.type === 'sellable' ? 'each' : item.unit;
+    const made = context.made ?? (item.type === 'product' || (item.type === 'sellable' && Boolean(item.recipeId || (item.components || []).length)));
+    const amount = (value) => (value == null ? '' : String(Math.round(value * 100) / 100));
     const supplierLines = supplier
       ? [`Supplier: ${supplier.name}`, supplier.contact && `Contact: ${supplier.contact}`, supplier.phone && `Phone: ${supplier.phone}`, supplier.email && `Email: ${supplier.email}`, supplier.website && `Website: ${supplier.website}`].filter(Boolean).join('\n')
       : item.supplier
@@ -197,10 +222,10 @@ function describeEvent(event, context) {
           ? 'This is something we make: schedule a batch.'
           : '';
     return {
-      key: `stock:${item._id}`,
-      vars: { item: item.name, action: item.type === 'product' || (item.type === 'sellable' && (item.components || []).length) ? 'Make more' : 'Order more', unit: item.type === 'product' ? item.yieldUnit : item.type === 'sellable' ? 'each' : item.unit, supplier: supplierLines },
+      key: `stock:${item._id}${item.lineId ? `:${item.lineId}` : ''}`,
+      vars: { item: item.name, action: made ? 'Make more' : 'Order more', unit: unitOf, onHand: amount(low.onHand ?? item.onHand), toFill: amount(low.toFill), fillTo: amount(low.fillTo), supplier: supplierLines },
       link: { tab: item.type === 'sellable' ? 'Products' : 'Recipes', itemId: item._id },
-      extra: { catalogItemId: item._id }
+      extra: { catalogItemId: item._id, catalogLineId: item.lineId || '' }
     };
   }
   if (event === 'chat.created') {

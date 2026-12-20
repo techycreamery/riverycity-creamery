@@ -193,6 +193,8 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
             category: item.category || '',
             media: item.media || [],
             onHand: item.onHand == null ? '' : String(item.onHand),
+            reorderAt: item.reorderAt == null ? '' : String(item.reorderAt),
+            fillTo: item.fillTo == null ? '' : String(item.fillTo),
             siteFlavors: (item.siteFlavors || []).join(', '),
             ...(() => {
               const versions = item.versions?.length ? item.versions : [{ id: '', label: 'Version 1', stage: 'published', ...item }];
@@ -215,6 +217,8 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
             allergens: item.allergens || [],
             allergenNote: item.allergenNote || '',
             onHand: item.onHand == null ? '' : String(item.onHand),
+            reorderAt: item.reorderAt == null ? '' : String(item.reorderAt),
+            fillTo: item.fillTo == null ? '' : String(item.fillTo),
             ...(item.conversion
               ? {
                   convAmount: item.conversion.amountText || String(item.conversion.amount),
@@ -801,6 +805,16 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                     <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
                   </label>
                 </div>
+                <div className="admin-field-row admin-stock-levels-row">
+                  <label title="At or under this, a task asks to order or make more">
+                    Low at ({form.unit})
+                    <input type="number" min="0" step="any" value={form.reorderAt ?? ''} onChange={(event) => set('reorderAt', event.target.value)} disabled={!canEdit} placeholder="No alert" />
+                  </label>
+                  <label title="How much to have after ordering or making more (blank: twice Low at)">
+                    Fill to
+                    <input type="number" min="0" step="any" value={form.fillTo ?? ''} onChange={(event) => set('fillTo', event.target.value)} disabled={!canEdit} placeholder="Twice Low at" />
+                  </label>
+                </div>
                 {canEdit ? (
                   <button type="button" className="admin-link-button inventory-add-supplier" onClick={() => setView('suppliers')}>
                     Add or edit suppliers
@@ -824,6 +838,16 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                   On hand ({form.yieldUnit})
                   <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
                 </label>
+                <div className="admin-field-row admin-stock-levels-row">
+                  <label title="At or under this, a task asks to order or make more">
+                    Low at ({form.yieldUnit})
+                    <input type="number" min="0" step="any" value={form.reorderAt ?? ''} onChange={(event) => set('reorderAt', event.target.value)} disabled={!canEdit} placeholder="No alert" />
+                  </label>
+                  <label title="How much to have after ordering or making more (blank: twice Low at)">
+                    Fill to
+                    <input type="number" min="0" step="any" value={form.fillTo ?? ''} onChange={(event) => set('fillTo', event.target.value)} disabled={!canEdit} placeholder="Twice Low at" />
+                  </label>
+                </div>
 
                 <div className="admin-recipe">
                   <h3>Recipe</h3>
