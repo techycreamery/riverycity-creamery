@@ -72,6 +72,9 @@ function clean(body = {}, existing = {}, by = 'Staff') {
     cutoffDays: Math.max(0, Math.min(14, Math.round(Number(body.cutoffDays ?? 1) || 0))),
     cutoffTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.cutoffTime || '')) ? body.cutoffTime : '12:00',
     minimumOrder: money(body.minimumOrder, 'Minimum order'),
+    // Send the draft by itself (email or API only), so many minutes before the cutoff.
+    autoSend: Boolean(body.autoSend) && ['email', 'api'].includes(ORDER_METHODS.includes(body.orderMethod) ? body.orderMethod : 'email'),
+    autoSendMinutes: Math.max(0, Math.min(1440, Math.round(Number(body.autoSendMinutes ?? 60) || 0))),
     deliveryFee: money(body.deliveryFee, 'Delivery fee')
   };
   if (!fields.name) throw userError('Give the supplier a name.');
@@ -117,6 +120,10 @@ function shopNow(now = new Date()) {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+// "YYYY-MM-DDTHH:mm" moved by so many minutes (shop time stays shop time).
+const addMinutes = (local, minutes) => new Date(Date.parse(`${local}:00Z`) + minutes * 60000).toISOString().slice(0, 16);
+// When orders for that delivery date must be in.
+const cutoffFor = (supplier, date) => `${addDays(date, -(supplier.cutoffDays ?? 1))}T${supplier.cutoffTime || '12:00'}`;
 const weekday = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
 // The next delivery we can still order for: { date, cutoff, label } or null.
@@ -128,10 +135,10 @@ function nextDelivery(supplier, now = new Date()) {
   for (let offset = 0; offset < 30; offset += 1) {
     const date = addDays(today, offset);
     if (!days.includes(weekday(date))) continue;
-    const cutoff = `${addDays(date, -(supplier.cutoffDays ?? 1))}T${supplier.cutoffTime || '12:00'}`;
+    const cutoff = cutoffFor(supplier, date);
     if (cutoff > current) return { date, cutoff, label: `${DAY_NAMES[weekday(date)]} ${date.slice(5).replace('-', '/')}` };
   }
   return null;
 }
 
-module.exports = { collection: suppliers, ORDER_METHODS, DAY_NAMES, clean, publicView, reveal, revealLog, nextDelivery, shopNow, encrypt, decrypt, userError };
+module.exports = { collection: suppliers, ORDER_METHODS, DAY_NAMES, clean, publicView, reveal, revealLog, nextDelivery, cutoffFor, addMinutes, shopNow, encrypt, decrypt, userError };

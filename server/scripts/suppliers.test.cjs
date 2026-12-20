@@ -115,3 +115,59 @@ test('order lines: checked, no duplicates', async () => {
   await assert.rejects(supplierOrders.cleanLines([{ itemId: cups._id, quantity: 0 }], supplier._id), /how much Pint cups/);
   await assert.rejects(supplierOrders.cleanLines([{ itemId: 'nope', quantity: 1 }], supplier._id), /choose an ingredient/);
 });
+
+test('auto-send: goes out in its lead time before the cutoff; held, under minimum and missed cases', async () => {
+  process.env.BUSINESS_TIMEZONE = 'America/Denver';
+  const communications = require('../lib/communications');
+  const sent = [];
+  const realSend = communications.sendEmail;
+  communications.sendEmail = async (to, subject, text) => { sent.push({ to, subject, text }); return 'id'; };
+  try {
+    // Delivers Tuesdays; order by Monday 14:00; send an hour before.
+    const supplier = await suppliers.collection.insert(suppliers.clean({ name: 'Auto Dairy', orderEmail: 'orders@auto.example', deliveryDays: [2], cutoffDays: 1, cutoffTime: '14:00', autoSend: true, autoSendMinutes: 60, minimumOrder: 10 }));
+    assert.equal(supplier.autoSend, true);
+    assert.equal(suppliers.clean({ name: 'P', orderMethod: 'phone', autoSend: true }).autoSend, false); // phone can't send itself
+    const milk = await items.insert(catalog.cleanItem({ type: 'ingredient', name: 'Auto milk', cost: 4, quantity: 1, unit: 'gallon', supplierId: supplier._id }, []));
+    let draft = await supplierOrders.draftFor(supplier._id, 'Kai');
+    draft = await supplierOrders.save(draft._id, { lines: [{ itemId: milk._id, quantity: 1 }], deliveryDate: '2026-12-22' }, 'Kai');
+    const [listed] = (await supplierOrders.list()).filter((order) => order._id === draft._id);
+    assert.equal(listed.autoSendAt, '2026-12-21T13:00');
+    assert.equal(listed.cutoffAt, '2026-12-21T14:00');
+
+    // Sending is off: nothing happens.
+    delete process.env.NOTIFICATIONS_ENABLED;
+    assert.deepEqual((await supplierOrders.autoSendDue(new Date('2026-12-21T20:30:00Z'))).sent, []);
+    process.env.NOTIFICATIONS_ENABLED = 'true';
+    // 12:30 shop time: too early.
+    assert.deepEqual((await supplierOrders.autoSendDue(new Date('2026-12-21T19:30:00Z'))).sent, []);
+    // 13:30: $4 is under the $10 minimum, so it's held (and managers told once).
+    let done = await supplierOrders.autoSendDue(new Date('2026-12-21T20:30:00Z'));
+    assert.deepEqual(done.held, [draft._id]);
+    assert.equal(sent.length, 0);
+    assert.match((await supplierOrders.collection.get(draft._id)).history.at(-1).text, /under the \$10 minimum/);
+    // Bumped to 3 gallons ($12): it goes.
+    await supplierOrders.save(draft._id, { lines: [{ itemId: milk._id, quantity: 3 }] }, 'Kai');
+    done = await supplierOrders.autoSendDue(new Date('2026-12-21T20:35:00Z'));
+    assert.deepEqual(done.sent, [draft._id]);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, 'orders@auto.example');
+    assert.match(sent[0].text, /- 3 gallon Auto milk/);
+    const order = await supplierOrders.collection.get(draft._id);
+    assert.equal(order.status, 'ordered');
+    assert.equal(order.orderedBy, 'Auto-send');
+
+    // Held: waits; then a missed cutoff moves it to the next Tuesday.
+    let next = await supplierOrders.draftFor(supplier._id, 'Kai');
+    next = await supplierOrders.save(next._id, { lines: [{ itemId: milk._id, quantity: 5 }], deliveryDate: '2026-12-29', hold: true }, 'Kai');
+    assert.equal((await supplierOrders.list()).find((entry) => entry._id === next._id).autoSendAt, '');
+    assert.deepEqual((await supplierOrders.autoSendDue(new Date('2026-12-28T20:30:00Z'))).sent, []);
+    await supplierOrders.save(next._id, { hold: false }, 'Kai');
+    done = await supplierOrders.autoSendDue(new Date('2026-12-28T21:30:00Z')); // 14:30, past the cutoff
+    assert.deepEqual(done.moved, [next._id]);
+    assert.equal((await supplierOrders.collection.get(next._id)).deliveryDate, '2027-01-05');
+    assert.equal(sent.length, 1);
+  } finally {
+    communications.sendEmail = realSend;
+    delete process.env.NOTIFICATIONS_ENABLED;
+  }
+});

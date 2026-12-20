@@ -33,11 +33,20 @@ function total(order) {
   return round(order.lines.reduce((sum, line) => sum + (line.unitCost != null ? line.unitCost * line.quantity : 0), 0), 2);
 }
 
+// When an auto-send supplier's draft goes out by itself ("YYYY-MM-DDTHH:mm" shop
+// time), or '' if it won't (not auto-send, held, no delivery date, no lines).
+function autoSendAt(order, supplier) {
+  if (!supplier?.autoSend || order.status !== 'draft' || order.hold || !order.deliveryDate || !['email', 'api'].includes(supplier.orderMethod)) return '';
+  return suppliersLib.addMinutes(suppliersLib.cutoffFor(supplier, order.deliveryDate), -(supplier.autoSendMinutes ?? 60));
+}
+
 function withTotals(order, supplier) {
   const sum = total(order);
   return {
     ...order,
     total: sum,
+    autoSendAt: autoSendAt(order, supplier),
+    cutoffAt: supplier && order.deliveryDate ? suppliersLib.cutoffFor(supplier, order.deliveryDate) : '',
     supplier: supplier ? suppliersLib.publicView(supplier) : null,
     belowMinimum: Boolean(supplier?.minimumOrder && order.status === 'draft' && sum < supplier.minimumOrder)
   };
@@ -131,6 +140,8 @@ async function save(id, body, by) {
     });
   }
   if (body.notes !== undefined) changes.notes = String(body.notes || '').slice(0, 2000);
+  // Held: an auto-send supplier's draft waits for a person.
+  if (body.hold !== undefined) changes.hold = Boolean(body.hold);
   if (body.deliveryDate !== undefined) {
     if (body.deliveryDate && !/^\d{4}-\d{2}-\d{2}$/.test(body.deliveryDate)) throw userError('Choose a delivery date.');
     changes.deliveryDate = body.deliveryDate || '';
@@ -236,4 +247,70 @@ async function list() {
     .sort((a, b) => rank[a.status] - rank[b.status] || String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
 }
 
-module.exports = { STATUSES, SENT_BY, unitCostOf, total, draftFor, addLow, cleanLines, save, orderText, send, receive, cancel, list, collection: orders };
+// ---- Auto-send ---------------------------------------------------------------
+// Every few minutes: an auto-send supplier's draft goes out (email or API) once it
+// is within its lead time of the cutoff. It doesn't go if it's held, empty or under
+// the supplier's minimum (managers are told instead, once). A draft whose cutoff
+// passed moves to the next delivery. Only when NOTIFICATIONS_ENABLED=true.
+async function tellManagers(title, body) {
+  try {
+    const automation = require('./automation');
+    await automation.notify(await automation.recipients('managers'), { type: 'trigger', title, body, link: { tab: 'Supplier orders' }, fromName: 'Supplier orders' });
+  } catch (error) {
+    console.error('Supplier order notice failed:', error.message);
+  }
+}
+
+async function autoSendDue(now = new Date()) {
+  const done = { sent: [], moved: [], held: [] };
+  if (process.env.NOTIFICATIONS_ENABLED !== 'true') return done;
+  const current = suppliersLib.shopNow(now);
+  const supplierList = await suppliersLib.collection.list();
+  for (const order of (await orders.list()).filter((entry) => entry.status === 'draft')) {
+    const supplier = supplierList.find((entry) => entry._id === order.supplierId);
+    const sendAt = autoSendAt(order, supplier);
+    if (!sendAt || current < sendAt) continue;
+    const cutoff = suppliersLib.cutoffFor(supplier, order.deliveryDate);
+    const note = (text) => [...order.history, { at: new Date().toISOString(), by: 'Auto-send', text }];
+    if (current >= cutoff) {
+      // Missed (the server was down, or it was held back): on to the next delivery.
+      const next = suppliersLib.nextDelivery(supplier, now);
+      await orders.update(order._id, { deliveryDate: next?.date || '', autoNotice: '', history: note(`Missed the ${cutoff.replace('T', ' ')} cutoff${next ? `; now for ${next.label}` : ''}`) });
+      await tellManagers(`${supplier.name} order missed its cutoff`, next ? `It's now for ${next.label}, going out by itself before ${next.cutoff.replace('T', ' ')}.` : 'Set a delivery date to send it.');
+      done.moved.push(order._id);
+      continue;
+    }
+    const why = !order.lines.length ? '' : supplier.minimumOrder && total(order) < supplier.minimumOrder ? `It's $${total(order).toFixed(2)}, under the $${supplier.minimumOrder} minimum.` : '';
+    if (!order.lines.length) continue;
+    if (why) {
+      if (order.autoNotice !== cutoff) {
+        await orders.update(order._id, { autoNotice: cutoff, history: note(`Not sent: ${why}`) });
+        await tellManagers(`${supplier.name} order wasn't sent`, `${why} Add to it or send it yourself before ${cutoff.replace('T', ' ')}.`);
+      }
+      done.held.push(order._id);
+      continue;
+    }
+    try {
+      await send(order._id, supplier.orderMethod, 'Auto-send');
+      await tellManagers(`${supplier.name} order sent`, `${order.lines.length} item${order.lines.length === 1 ? '' : 's'}, $${total(order).toFixed(2)}, for delivery ${order.deliveryDate}. Sent by itself before the cutoff.`);
+      done.sent.push(order._id);
+    } catch (error) {
+      if (order.autoNotice !== `${cutoff}:error`) {
+        await orders.update(order._id, { autoNotice: `${cutoff}:error`, history: note(`Couldn't send: ${error.message}`) });
+        await tellManagers(`${supplier.name} order couldn't be sent`, `${error.message} Send it yourself before ${cutoff.replace('T', ' ')}.`);
+      }
+      done.held.push(order._id);
+    }
+  }
+  return done;
+}
+
+function startAutoSend(everyMinutes = 5) {
+  const run = () => autoSendDue()
+    .then((done) => { if (done.sent.length || done.moved.length) console.log(`Supplier orders: ${done.sent.length} sent, ${done.moved.length} moved.`); })
+    .catch((error) => console.error('Supplier auto-send failed:', error.message));
+  setTimeout(run, 30000).unref();
+  setInterval(run, everyMinutes * 60000).unref();
+}
+
+module.exports = { autoSendAt, autoSendDue, startAutoSend, STATUSES, SENT_BY, unitCostOf, total, draftFor, addLow, cleanLines, save, orderText, send, receive, cancel, list, collection: orders };

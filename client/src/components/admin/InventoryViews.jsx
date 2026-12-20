@@ -131,8 +131,17 @@ const blankSupplier = {
   name: '', contact: '', phone: '', email: '', website: '', notes: '',
   accountNumber: '', orderMethod: 'email', orderEmail: '', orderUrl: '', connectionId: '', apiPath: '',
   loginUser: '', password: '', removePassword: false,
-  deliveryDays: [], cutoffDays: '1', cutoffTime: '12:00', minimumOrder: '', deliveryFee: ''
+  deliveryDays: [], cutoffDays: '1', cutoffTime: '12:00', minimumOrder: '', deliveryFee: '',
+  autoSend: false, autoSendMinutes: '60'
 };
+const LEAD_TIMES = [
+  ['15', '15 minutes'],
+  ['30', '30 minutes'],
+  ['60', '1 hour'],
+  ['120', '2 hours'],
+  ['240', '4 hours'],
+  ['1440', '1 day']
+];
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const ORDER_METHODS = [
   ['email', 'Email'],
@@ -247,6 +256,8 @@ export function SuppliersView({ request, canEdit, onChanged }) {
       minimumOrder: supplier.minimumOrder == null ? '' : String(supplier.minimumOrder),
       deliveryFee: supplier.deliveryFee == null ? '' : String(supplier.deliveryFee),
       cutoffDays: String(supplier.cutoffDays ?? 1),
+      autoSend: Boolean(supplier.autoSend),
+      autoSendMinutes: String(supplier.autoSendMinutes ?? 60),
       deliveryDays: supplier.deliveryDays || [],
       password: '',
       removePassword: false
@@ -388,6 +399,31 @@ export function SuppliersView({ request, canEdit, onChanged }) {
               </label>
               <span />
             </div>
+            {['email', 'api'].includes(form.orderMethod) ? (
+              <div className="supplier-auto-send">
+                <label className="supplier-auto-send-toggle">
+                  <input type="checkbox" checked={form.autoSend} onChange={(event) => set('autoSend', event.target.checked)} disabled={!form.deliveryDays.length} />
+                  Send the order by itself
+                </label>
+                {form.autoSend ? (
+                  <label>
+                    <select value={form.autoSendMinutes} onChange={(event) => set('autoSendMinutes', event.target.value)} aria-label="How long before the cutoff">
+                      {LEAD_TIMES.map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>{' '}
+                    before the cutoff
+                  </label>
+                ) : null}
+                <small className="admin-muted">
+                  {form.deliveryDays.length
+                    ? 'The draft goes out unless someone holds it, it’s empty, or it’s under the minimum (managers are told instead).'
+                    : 'Choose delivery days first.'}
+                </small>
+              </div>
+            ) : null}
             <div className="admin-field-row">
               <label>
                 Minimum order ($)
@@ -445,6 +481,7 @@ export function SuppliersView({ request, canEdit, onChanged }) {
                       <div><a href={webLink(supplier.orderUrl)} target="_blank" rel="noreferrer">Order page</a></div>
                     ) : null}
                     {supplier.minimumOrder ? <div className="admin-muted">Min ${supplier.minimumOrder}</div> : null}
+                    {supplier.autoSend ? <div className="admin-muted">Sends itself</div> : null}
                   </td>
                   <td>
                     {supplier.next ? (

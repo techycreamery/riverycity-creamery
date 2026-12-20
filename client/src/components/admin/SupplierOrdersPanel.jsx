@@ -8,6 +8,14 @@ const money = (value) => (value == null ? '—' : new Intl.NumberFormat('en-US',
 const amount = (value) => String(Math.round(Number(value) * 1000) / 1000);
 const STATUS_LABEL = { draft: 'Draft', ordered: 'Ordered', received: 'Received', cancelled: 'Cancelled' };
 const webLink = (value) => (/^https?:\/\//.test(value) ? value : `https://${value}`);
+// "2026-12-21T13:00" (shop time) as "Mon 12/21, 1:00 PM".
+const shopTime = (local) => {
+  if (!local) return '';
+  const [date, time] = local.split('T');
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(`${date}T00:00:00Z`).getUTCDay()];
+  const [hour, minute] = time.split(':').map(Number);
+  return `${day} ${date.slice(5).replace('-', '/')}, ${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+};
 const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
 function DraftEditor({ order, items, request, onSaved, canOrder }) {
@@ -132,6 +140,16 @@ function DraftEditor({ order, items, request, onSaved, canOrder }) {
           <input value={notes} onChange={(event) => setNotes(event.target.value)} disabled={!canOrder} />
         </label>
       </div>
+      {order.autoSendAt || (supplier.autoSend && order.hold) ? (
+        <p className={`supplier-order-auto${order.hold ? ' is-held' : ''}`}>
+          {order.hold ? 'Held: it won’t send by itself.' : `Sends by itself ${shopTime(order.autoSendAt)} (cutoff ${shopTime(order.cutoffAt)})${order.belowMinimum ? ', once it’s over the minimum' : ''}.`}{' '}
+          {canOrder ? (
+            <button type="button" className="admin-link-button" onClick={() => run(`/supplier-orders/${order._id}`, { hold: !order.hold })} disabled={busy}>
+              {order.hold ? 'Let it send' : 'Hold it'}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
       {supplier.accountNumber || supplier.loginUser || supplier.phone ? (
         <p className="admin-muted">
           {supplier.accountNumber ? `Account ${supplier.accountNumber}` : ''}
@@ -304,6 +322,7 @@ function SupplierOrdersPanel({ request }) {
             {order.deliveryDate ? ` · delivery ${order.deliveryDate.slice(5).replace('-', '/')}` : ''}
           </span>
           {order.belowMinimum ? <span className="supplier-order-warn">Under minimum</span> : null}
+          {order.autoSendAt ? <span className="supplier-order-auto-tag">Sends {shopTime(order.autoSendAt)}</span> : order.hold ? <span className="supplier-order-auto-tag is-held">Held</span> : null}
           <span aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
         </button>
         {isOpen ? (

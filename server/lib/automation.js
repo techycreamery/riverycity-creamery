@@ -333,6 +333,7 @@ module.exports = {
   describeEvent,
   notifications,
   notify,
+  recipients,
   listNotifications,
   markRead,
   team
