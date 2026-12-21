@@ -253,7 +253,7 @@ function AdminDashboardPage() {
                     {'\u2003'.repeat(Math.max(0, entry.depth - (placeList[0]?.depth || 0)))}
                     {entry.name}
                     {entry.kind === 'group' ? ` (${entry.level}, ${entry.storeCount} store${entry.storeCount === 1 ? '' : 's'})` : ''}
-                    {entry.kind === 'company' ? ` (${entry.storeCount} stores)` : ''}
+                    {entry.kind === 'company' ? ` (${entry.storeCount} store${entry.storeCount === 1 ? '' : 's'})` : ''}
                   </option>
                 ))}
               </select>
