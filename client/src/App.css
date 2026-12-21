@@ -6097,6 +6097,13 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
   gap: 3px;
   text-align: left;
 }
+.store-levels-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
 .admin-grid-two.stores-layout {
   grid-template-columns: minmax(220px, 0.75fr) minmax(0, 1.5fr);
 }

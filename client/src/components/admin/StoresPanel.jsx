@@ -56,6 +56,9 @@ function StoresPanel({ request, canEdit }) {
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  // Stock levels (Low at / Fill to) a store copies from another store.
+  const [levelsFrom, setLevelsFrom] = useState('');
+  const [replaceLevels, setReplaceLevels] = useState(false);
 
   const load = async () => {
     try {
@@ -69,7 +72,39 @@ function StoresPanel({ request, canEdit }) {
     load();
   }, []);
 
+  const levelsNote = (levels, fromId) => {
+    if (!levels) return '';
+    const from = stores.find((entry) => entry._id === fromId)?.name || 'the other store';
+    if (!levels.copied && !levels.kept) return ` ${from} has no Low at levels to copy.`;
+    return ` Copied ${levels.copied} stock level${levels.copied === 1 ? '' : 's'} from ${from}${levels.kept ? `; kept ${levels.kept} already set here` : ''}.`;
+  };
+  const startNew = () => {
+    setEditingId('');
+    setForm(blank());
+    setLevelsFrom(stores[0]?._id || '');
+    setError('');
+    setNote('');
+  };
+  const copyLevels = async () => {
+    if (!levelsFrom) return;
+    const from = stores.find((entry) => entry._id === levelsFrom)?.name || 'that store';
+    if (replaceLevels && !window.confirm(`Replace ${form.name}'s Low at and Fill to levels with ${from}'s? Counts aren't changed.`)) return;
+    setBusy(true);
+    setError('');
+    setNote('');
+    try {
+      const { levels } = await request(`/stores/${editingId}/copy-levels`, { method: 'POST', body: { fromStoreId: levelsFrom, replace: replaceLevels } });
+      setNote(levelsNote(levels, levelsFrom).trim());
+    } catch (copyError) {
+      setError(copyError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const edit = (store) => {
+    setLevelsFrom(stores.find((entry) => entry._id !== store._id)?._id || '');
+    setReplaceLevels(false);
     setEditingId(store._id);
     setForm({ ...blank(), ...store, address: { ...blank().address, ...store.address }, owner: { ...blank().owner, ...store.owner }, hours: { ...defaultHours(), ...store.hours }, closedDates: store.closedDates || [], deliveryZips: (store.deliveryZips || []).join(', '), deliveryFee: store.deliveryFee ?? '' });
     setError('');
@@ -86,9 +121,13 @@ function StoresPanel({ request, canEdit }) {
     setBusy(true);
     setError('');
     try {
+      let copied = '';
       if (editingId) await request(`/stores/${editingId}`, { method: 'PATCH', body: form });
-      else await request('/stores', { method: 'POST', body: form });
-      setNote(`Saved ${form.name}.`);
+      else {
+        const payload = await request('/stores', { method: 'POST', body: { ...form, copyLevelsFrom: levelsFrom } });
+        copied = levelsNote(payload.levels, levelsFrom);
+      }
+      setNote(`Saved ${form.name}.${copied}`);
       setForm(null);
       setEditingId('');
       await load();
@@ -119,7 +158,7 @@ function StoresPanel({ request, canEdit }) {
         <div className="admin-panel-head">
           <h2>Stores</h2>
           {canEdit ? (
-            <button type="button" className="admin-button admin-button-primary" onClick={() => { setEditingId(''); setForm(blank()); setNote(''); }}>
+            <button type="button" className="admin-button admin-button-primary" onClick={startNew}>
               + Add store
             </button>
           ) : null}
@@ -248,6 +287,32 @@ function StoresPanel({ request, canEdit }) {
               Delivery fee
               <input type="number" min="0" max="100" step="0.01" value={form.deliveryFee} onChange={(event) => setField('deliveryFee', event.target.value)} placeholder="7.00" />
             </label>
+            {canEdit && stores.some((entry) => entry._id !== editingId) ? (
+              <>
+                <h3>Stock levels</h3>
+                <label>
+                  {editingId ? 'Copy Low at and Fill to levels from' : 'Start with the Low at and Fill to levels of'}
+                  <select value={levelsFrom} onChange={(event) => setLevelsFrom(event.target.value)}>
+                    {editingId ? null : <option value="">Don't copy (set them later)</option>}
+                    {stores.filter((entry) => entry._id !== editingId).map((entry) => (
+                      <option key={entry._id} value={entry._id}>{entry.name}</option>
+                    ))}
+                  </select>
+                  <span className="admin-muted">Only the levels that say when to make or order more are copied, never the counts. Change them per store on the Stock screen.</span>
+                </label>
+                {editingId ? (
+                  <div className="store-levels-copy">
+                    <label className="admin-inline-check">
+                      <input type="checkbox" checked={replaceLevels} onChange={(event) => setReplaceLevels(event.target.checked)} />
+                      Replace levels already set here
+                    </label>
+                    <button type="button" className="admin-button" onClick={copyLevels} disabled={busy || !levelsFrom}>
+                      Copy levels
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
             <label>
               Staff notes
               <textarea rows={3} value={form.notes} onChange={(event) => setField('notes', event.target.value)} placeholder="Parking, alarm code location, anything staff should know" />

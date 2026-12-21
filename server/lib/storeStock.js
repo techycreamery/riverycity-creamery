@@ -125,4 +125,52 @@ function reset() {
   homeCache = null;
 }
 
-module.exports = { at, homeStoreId, overlay, splitStock, ITEM_FIELDS, LINE_FIELDS, reset };
+// Copies the Low at and Fill to levels (never the counts) from one store to
+// another, for every product, ingredient and size that has them at the source.
+// Levels already set at the target stay unless replace is true.
+// Returns { copied, kept }: items (or sizes) given levels, and ones left as they were.
+const LEVEL_FIELDS = ['reorderAt', 'fillTo'];
+const hasLevels = (entry) => LEVEL_FIELDS.some((field) => entry?.[field] != null);
+async function copyLevels(fromStoreId, toStoreId, { replace = false } = {}) {
+  const [from, to] = await Promise.all([at(fromStoreId), at(toStoreId)]);
+  if (from.storeId === to.storeId) return { copied: 0, kept: 0 };
+  const [source, target] = await Promise.all([from.list(), to.list()]);
+  const targetById = new Map(target.map((item) => [item._id, item]));
+  let copied = 0;
+  let kept = 0;
+  for (const item of source) {
+    const here = targetById.get(item._id);
+    if (!here) continue;
+    const patch = {};
+    if (hasLevels(item)) {
+      if (!replace && hasLevels(here)) kept += 1;
+      else {
+        for (const field of LEVEL_FIELDS) patch[field] = item[field] ?? null;
+        copied += 1;
+      }
+    }
+    const lines = [];
+    for (const line of Array.isArray(item.sizes) ? item.sizes : []) {
+      if (!hasLevels(line)) continue;
+      const own = (here.sizes || []).find((entry) => entry.id === line.id);
+      if (!replace && hasLevels(own)) {
+        kept += 1;
+        continue;
+      }
+      lines.push({ id: line.id, reorderAt: line.reorderAt ?? null, fillTo: line.fillTo ?? null });
+      copied += 1;
+    }
+    if (lines.length) patch.sizes = lines;
+    if (Object.keys(patch).length) {
+      // Home keeps its sizes on the item: merge the levels into its own lines.
+      if (to.home && patch.sizes) {
+        const byId = new Map(patch.sizes.map((line) => [line.id, line]));
+        patch.sizes = here.sizes.map((line) => (byId.has(line.id) ? { ...line, ...byId.get(line.id) } : line));
+      }
+      await to.save(item._id, patch);
+    }
+  }
+  return { copied, kept };
+}
+
+module.exports = { at, homeStoreId, overlay, splitStock, copyLevels, ITEM_FIELDS, LINE_FIELDS, reset };
