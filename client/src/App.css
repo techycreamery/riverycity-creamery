@@ -4752,6 +4752,21 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
 .admin-dialog-head { display: flex; justify-content: space-between; align-items: center; }
 .admin-dialog-head h2 { margin: 0; }
 .admin-field { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+/* Reports → Sales → Compare stores */
+.store-compare { min-width: 0; max-width: 100%; }
+.sales-report > * { min-width: 0; }
+.store-compare-actions { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.store-compare-scroll { position: relative; overflow-x: auto; margin: 6px 0 8px; }
+.store-compare-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.store-compare-table th, .store-compare-table td { padding: 9px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid rgba(7, 58, 80, 0.1); }
+.store-compare-table th:first-child { text-align: left; font-weight: 600; color: #073a50; }
+.store-compare-table thead th { font-size: 0.78rem; font-weight: 600; color: #4b6573; text-transform: uppercase; letter-spacing: 0.03em; }
+.store-compare-table tbody tr:hover { background: rgba(7, 58, 80, 0.03); }
+.store-compare-table tfoot th, .store-compare-table tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid rgba(7, 58, 80, 0.2); }
+.store-compare-sales { display: inline-grid; grid-template-columns: 80px 84px; align-items: center; gap: 8px; text-align: right; }
+.store-compare-bar { height: 8px; border-radius: 4px; background: #0b5c80; justify-self: start; min-width: 2px; }
+.compare-up { color: #0b7a4f; }
+.compare-down { color: #a3271b; }
 .admin-segmented { display: inline-flex; border: 1px solid rgba(7, 58, 80, 0.25); border-radius: 999px; overflow: hidden; width: max-content; }
 .admin-segmented button { font: inherit; padding: 7px 18px; border: 0; background: #fff; cursor: pointer; color: #073a50; }
 .admin-segmented button.is-active { background: #073a50; color: #fff; }

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { currency, readAdminPlace, readAdminSession } from './adminApi';
+import StoreComparison from './StoreComparison';
 
 // Reports → Sales: what sold, when, and how it compares with the period before.
 // Every order that wasn't cancelled counts, on the day it was placed; sales are
@@ -158,7 +159,8 @@ export function Columns({ rows, label, value, title }) {
   );
 }
 
-function SalesPanel({ request }) {
+// onLook(placeKey): switch the back office to a store or group (Compare stores).
+function SalesPanel({ request, onLook }) {
   const [preset, setPreset] = useState('30');
   const [range, setRange] = useState(() => presetRange('30'));
   const [storeId, setStoreId] = useState('');
@@ -259,6 +261,8 @@ function SalesPanel({ request }) {
             <Tile label="Discounts given" value={currency(totals.discounts)} note={`Refunds ${currency(totals.refunds)} · Store credit ${currency(totals.storeCredit)}`} />
           </div>
 
+          {!storeId && stores.length > 1 ? <StoreComparison request={request} range={range} onLook={onLook} /> : null}
+
           <div className="admin-card">
             <div className="admin-panel-head">
               <h3>Sales by {data.series.unit}</h3>
@@ -285,18 +289,6 @@ function SalesPanel({ request }) {
               <BarList rows={data.fulfillment} value={(row) => row.sales} format={currency} extra={(row) => `${row.orders} orders`} />
               <h3>Where they ordered</h3>
               <BarList rows={data.channels} value={(row) => row.sales} format={currency} extra={(row) => `${row.orders} orders`} />
-              {!storeId && (data.rollup || []).length > 1 && data.rollup.some((row) => row.kind === 'group') ? (
-                <>
-                  <h3>Roll-up</h3>
-                  <BarList rows={data.rollup} value={(row) => row.sales} format={currency} extra={(row) => `${row.kind === 'group' ? `${row.level || 'Group'} · ` : ''}${row.orders} orders`} />
-                </>
-              ) : null}
-              {data.stores.length > 1 ? (
-                <>
-                  <h3>Stores</h3>
-                  <BarList rows={data.stores} value={(row) => row.sales} format={currency} extra={(row) => `${row.orders} orders`} />
-                </>
-              ) : null}
             </div>
           </div>
 

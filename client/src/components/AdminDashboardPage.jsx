@@ -369,7 +369,7 @@ function AdminDashboardPage() {
           {shownTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
           {shownTab === 'Rewards' ? <RewardsPanel request={request} /> : null}
           {shownTab === 'Message builder' ? <MessageBuilderPanel request={request} /> : null}
-          {shownTab === 'Sales' ? <SalesPanel request={request} /> : null}
+          {shownTab === 'Sales' ? <SalesPanel request={request} onLook={switchPlace} /> : null}
           {shownTab === 'Traffic' ? <TrafficPanel request={request} can={has} /> : null}
           {shownTab === 'A/B tests' ? <ExperimentsPanel request={request} authHeaders={authHeaders} can={has} /> : null}
           {shownTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}

@@ -2179,5 +2179,21 @@ router.get('/reports/sales.csv', can('reports.view'), handle(async (req, res) =>
   res.send(body);
 }));
 
+// ---- Reports → Sales → Compare stores (lib/storeScorecard.js) ----
+const storeScorecard = require('../lib/storeScorecard');
+router.get('/reports/stores', can('reports.view'), handle(async (req, res) => {
+  try {
+    res.json(await storeScorecard.report({ from: req.query.from, to: req.query.to, storeIds: req.scope.storeIds, place: req.scope.place }));
+  } catch (error) {
+    throw userError(error.message, error.status || 400);
+  }
+}));
+router.get('/reports/stores.csv', can('reports.view'), handle(async (req, res) => {
+  const { filename, text } = await storeScorecard.csv({ from: req.query.from, to: req.query.to, storeIds: req.scope.storeIds, place: req.scope.place });
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(text);
+}));
+
 module.exports = router;
 module.exports.syncFromOrders = syncFromOrders;
