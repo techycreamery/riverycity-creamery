@@ -40,6 +40,24 @@ const recipeForSave = (recipe) => ({
   components: (recipe.components || []).map((line) => ({ ...line, quantity: amountForSave(line.quantity) }))
 });
 const blankProduct = { type: 'product', name: '', category: '', siteFlavors: '', versions: [{ id: '', label: 'Version 1', stage: 'published' }], vi: 0, yieldQuantity: '1', yieldUnit: 'each', components: [], equipment: [], notes: '', media: [], steps: [], onHand: '' };
+// A saved recipe, as the form edits it.
+const productToForm = (item) => {
+  const versions = item.versions?.length ? item.versions : [{ id: '', label: 'Version 1', stage: 'published', ...item }];
+  const vi = Math.max(0, versions.findIndex((version) => version.id && version.id === item.publishedVersionId));
+  return {
+    type: 'product',
+    name: item.name,
+    category: item.category || '',
+    media: item.media || [],
+    onHand: item.onHand == null ? '' : String(item.onHand),
+    reorderAt: item.reorderAt == null ? '' : String(item.reorderAt),
+    fillTo: item.fillTo == null ? '' : String(item.fillTo),
+    siteFlavors: (item.siteFlavors || []).join(', '),
+    versions,
+    vi,
+    ...versionToForm(versions[vi])
+  };
+};
 const blankEquipment = { type: 'equipment', name: '', category: '', location: '', model: '', supplierId: '', supplier: '', notes: '', media: [], steps: [] };
 const TYPE_LABEL = { ingredient: 'Ingredient', product: 'Recipe', equipment: 'Equipment' };
 
@@ -200,21 +218,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
     }
     openForm(
       item.type === 'product'
-        ? {
-            type: 'product',
-            name: item.name,
-            category: item.category || '',
-            media: item.media || [],
-            onHand: item.onHand == null ? '' : String(item.onHand),
-            reorderAt: item.reorderAt == null ? '' : String(item.reorderAt),
-            fillTo: item.fillTo == null ? '' : String(item.fillTo),
-            siteFlavors: (item.siteFlavors || []).join(', '),
-            ...(() => {
-              const versions = item.versions?.length ? item.versions : [{ id: '', label: 'Version 1', stage: 'published', ...item }];
-              const vi = Math.max(0, versions.findIndex((version) => version.id && version.id === item.publishedVersionId));
-              return { versions, vi, ...versionToForm(versions[vi]) };
-            })()
-          }
+        ? productToForm(item)
         : {
             type: 'ingredient',
             name: item.name,
@@ -387,22 +391,34 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
 
   // Opens a new, unsaved recipe with everything this one has: every version,
   // pictures and steps. Website names and stock counts stay with the original.
-  const copyRecipe = () =>
-    guard(() => {
-      const taken = new Set(items.map((item) => String(item.name || '').trim().toLowerCase()));
-      const base = `${form.name} (copy)`;
-      let name = base;
-      for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `${form.name} (copy ${n})`;
-      const versions = syncVersions(form).map((version) => ({ ...version, id: '', createdAt: '' }));
-      const next = { ...form, name, siteFlavors: '', onHand: '', reorderAt: '', fillTo: '', versions, ...versionToForm(versions[form.vi]) };
-      setSelectedId('');
-      setPreview(null);
+  // Copies the recipe as saved, after any unsaved changes are saved or dropped.
+  const copyRecipe = () => {
+    const sourceId = selectedId;
+    guard(async () => {
       setError('');
-      openForm({ ...next, name: '' });
-      // Marked as changed, so leaving asks before dropping the copy.
-      setForm(next);
-      setNote(`Copied from ${form.name}. Click Add to save the copy.`);
+      try {
+        const payload = await request('/catalog');
+        const all = payload.items || [];
+        const source = all.find((item) => item._id === sourceId);
+        if (!source) throw new Error('That recipe is gone. Reload and try again.');
+        const taken = new Set(all.map((item) => String(item.name || '').trim().toLowerCase()));
+        let name = `${source.name} (copy)`;
+        for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `${source.name} (copy ${n})`;
+        const saved = productToForm(source);
+        const versions = saved.versions.map((version) => ({ ...version, id: '', createdAt: '' }));
+        const next = { ...saved, name, siteFlavors: '', onHand: '', reorderAt: '', fillTo: '', versions, ...versionToForm(versions[saved.vi]) };
+        setItems(all);
+        setSelectedId('');
+        setPreview(null);
+        openForm({ ...next, name: '' });
+        // Marked as changed, so leaving asks before dropping the copy.
+        setForm(next);
+        setNote(`Copied from ${source.name}. Click Add to save the copy.`);
+      } catch (copyError) {
+        setError(copyError.message);
+      }
     });
+  };
 
   const remove = async () => {
     if (!window.confirm(`Delete ${selected.name}?`)) return;
