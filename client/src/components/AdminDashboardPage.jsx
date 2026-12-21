@@ -115,7 +115,7 @@ function AdminDashboardPage() {
   const [focusEmail, setFocusEmail] = useState('');
 
   // Screens whose counts are one store's ("Counting at" picks it when there are several).
-  const STOCK_TABS = ['Products', 'Recipes', 'Stock', 'Production', 'Supplier orders'];
+  const STOCK_TABS = ['Products', 'Recipes', 'Stock', 'Production', 'Supplier orders', 'Equipment'];
   // Website-wide screens only make sense for the whole company.
   const COMPANY_TABS = ['Traffic', 'A/B tests'];
   const tabs = profile ? TABS.filter((tab) => (!tab.needs || has(tab.needs)) && (!place || place.all || !COMPANY_TABS.includes(tab.id))) : [];
@@ -261,7 +261,7 @@ function AdminDashboardPage() {
           ) : null}
           {scopeStores.length > 1 && STOCK_TABS.includes(shownTab) ? (
             <label className="admin-place-switcher">
-              <span className="admin-place-label">Counting at</span>
+              <span className="admin-place-label">{shownTab === 'Equipment' ? 'Store' : 'Counting at'}</span>
               <select value={countingAt} onChange={(event) => switchStockStore(event.target.value)} aria-label="Store whose stock to show">
                 {scopeStores.map((entry) => (
                   <option key={entry.id} value={entry.id}>{entry.name}</option>
@@ -378,8 +378,8 @@ function AdminDashboardPage() {
           {shownTab === 'Supplier orders' ? <SupplierOrdersPanel request={request} /> : null}
           {shownTab === 'Order Page' ? <OrderLayoutPanel request={request} /> : null}
           {shownTab === 'Production' ? <ProductionPanel request={request} onOpenOrder={openOrder} canEdit={has('production.link')} /> : null}
-          {shownTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
-          {shownTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
+          {shownTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={has('catalog.edit')} canStock={has('catalog.stock')} authHeaders={authHeaders} /> : null}
+          {shownTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={has('catalog.edit')} canStock={has('catalog.stock')} authHeaders={authHeaders} /> : null}
           {shownTab === 'Users' ? <UsersPanel request={request} authHeaders={authHeaders} users={users} groups={groups} currentUser={{ ...session.admin, role: profile?.role || role }} onChanged={loadUsers} onCompose={setDraft} rolesEditable={!place || place.all} /> : null}
           {shownTab === 'Stores' ? <StoresPanel request={request} canEdit={has('website.manage')} /> : null}
           {shownTab === 'Devices' ? <DevicesPanel request={request} currentUser={session.admin} /> : null}

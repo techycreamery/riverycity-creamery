@@ -1427,6 +1427,7 @@ router.put('/production/stock', can('production.use'), handle(async (req, res) =
   res.json({ entry });
 }));
 
+const storeEquipment = require('../lib/storeEquipment');
 router.get('/catalog', can('catalog.view'), handle(async (req, res) => {
   // Counts and levels are the "Counting at" store's; everything else is the company's.
   const storeId = await stockStore(req);
@@ -1437,9 +1438,19 @@ router.get('/catalog', can('catalog.view'), handle(async (req, res) => {
   const { counts, unmatched } = orderedCounts(items.filter((item) => item.type === 'sellable'), flavorLinks.linkOrders(allOrders, items));
   // Unavailable at the "Counting at" store only (on top of the product's own Available).
   const localOut = new Map((await localAvailability.list()).filter((entry) => entry.storeId === storeId && entry.available === false).map((entry) => [entry.productId, entry]));
+  // Equipment: what the "Counting at" store has (here), and every store in view.
+  const storeNames = await storeNamesById();
+  const equipmentAt = await storeEquipment.atStores(items, req.scope.storeIds);
+  const equipmentFields = (item) => {
+    const all = equipmentAt[item._id];
+    if (!all) return {};
+    const stores = req.scope.storeIds.map((id) => ({ id, name: storeNames[id] || '', ...all[id] })).sort((a, b) => a.name.localeCompare(b.name));
+    return { here: all[storeId], stores };
+  };
   const described = catalog.describe(items).map((item) => ({
     ...(counts.has(item._id) ? { ...item, ...counts.get(item._id) } : item),
-    ...(item.type === 'sellable' ? { localAvailable: !localOut.has(item._id), localReasonId: localOut.get(item._id)?.reasonId || '' } : {})
+    ...(item.type === 'sellable' ? { localAvailable: !localOut.has(item._id), localReasonId: localOut.get(item._id)?.reasonId || '' } : {}),
+    ...equipmentFields(item)
   }));
   res.json({
     items: described,
@@ -1452,6 +1463,18 @@ router.get('/catalog', can('catalog.view'), handle(async (req, res) => {
     orderedWithoutProduct: unmatched,
     ...(await stockStoreInfo(req, storeId))
   });
+}));
+
+// What the "Counting at" store has of one piece of equipment: has it or not,
+// how many, where it is, working or not, and a note.
+router.put('/catalog/:id/store-equipment', can('catalog.stock'), handle(async (req, res) => {
+  const storeId = await stockStore(req);
+  const item = await catalogItems.get(req.params.id);
+  try {
+    res.json({ here: await storeEquipment.save(storeId, item, req.body || {}, actorName(req)), storeId });
+  } catch (error) {
+    throw userError(error.message, error.status || 400);
+  }
 }));
 
 // Works out a draft's cost without saving it, for the live total in the form.
@@ -1536,6 +1559,8 @@ async function saveCatalogItem(req, id) {
     const { item: details, stock: own } = storeStock.splitStock(clean);
     if (Array.isArray(details.sizes)) details.sizes = details.sizes.map((line) => keepHomeStock(line, null));
     const created = await catalogItems.insert({ ...details, onHand: null, reorderAt: null, fillTo: null, createdBy: actorName(req) });
+    // Equipment added at another store isn't assumed to be at the home store too.
+    if (created.type === 'equipment') await storeEquipment.save(await storeStock.homeStoreId(), created, { has: false }, actorName(req));
     const after = await here.save(created._id, { ...own, sizes: clean.sizes });
     await stockChanged(null, after, actorName(req), 'saved', here.storeId);
     return created;
@@ -1908,6 +1933,7 @@ router.delete('/catalog/:id', can('catalog.edit'), handle(async (req, res) => {
   const users = items.filter((item) => catalog.allComponents(item).some((component) => component.itemId === req.params.id) || catalog.allEquipment(item).some((line) => line.itemId === req.params.id));
   if (users.length) throw userError(`It's used in ${users.map((item) => item.name).join(', ')}. Remove it from those first.`);
   await catalogItems.remove(req.params.id);
+  await require('../lib/storeEquipment').removeItem(req.params.id);
   await flavorPrices.reload();
   res.json({ ok: true });
 }));

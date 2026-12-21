@@ -2894,6 +2894,9 @@ textarea {
 
 .admin-topbar {
   justify-content: space-between;
+  /* Two place pickers, the bell and the name don't always fit on one line. */
+  flex-wrap: wrap;
+  row-gap: 10px;
 }
 
 .admin-topbar-actions {
@@ -4699,7 +4702,9 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
 
 .admin-inline-check { display: inline-flex !important; align-items: center; gap: 6px; font-size: 0.88rem; }
 .admin-inline-check input { width: auto !important; }
-.admin-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.admin-field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.admin-field-row > label { min-width: 0; }
+.admin-field-row input, .admin-field-row select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 
 .admin-task-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .admin-task-list li {
@@ -4889,7 +4894,7 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
 .admin-pref-table th, .admin-pref-table td { padding: 5px 18px 5px 0; text-align: left; }
 .admin-pref-table th { font-size: 0.78rem; color: #5b7480; font-weight: 700; }
 .admin-pref-table td:first-child { font-weight: 600; color: #173847; }
-.admin-field-row-3 { grid-template-columns: 1fr 1fr 1.3fr; }
+.admin-field-row-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); }
 /* Ingredients: what a weight of it measures by volume */
 .admin-conversion { margin: 0; padding: 12px 14px; border: 1px solid rgba(7, 58, 80, 0.14); border-radius: 12px; display: grid; gap: 8px; }
 .admin-conversion legend { padding: 0 6px; font-weight: 700; color: #073a50; }
@@ -6097,6 +6102,59 @@ button.admin-metric-card:hover { border-color: rgba(7, 58, 80, 0.3); }
   gap: 3px;
   text-align: left;
 }
+.equipment-here {
+  display: grid;
+  gap: 0.75rem;
+  border: 1px solid rgba(7, 58, 80, 0.14);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0;
+  min-width: 0;
+}
+
+.equipment-here legend {
+  font-weight: 700;
+  padding: 0 6px;
+  color: #073a50;
+}
+
+.equipment-here-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.4fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.equipment-here-row > label {
+  min-width: 0;
+}
+
+.equipment-here-row input,
+.equipment-here-row select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.equipment-here > .admin-button {
+  justify-self: start;
+}
+
+.equipment-stores ul {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.equipment-stores li.is-missing {
+  color: #5b7480;
+}
+
+.equipment-stores li.is-broken {
+  color: #b3261e;
+}
+
 .store-levels-copy {
   display: flex;
   flex-wrap: wrap;
@@ -7697,6 +7755,11 @@ body.size-sheet-open .cart-total-bar {
 @container (max-width: 520px) {
   .admin-recipe-line:not(.equipment-line) { grid-template-columns: 80px minmax(0, 1fr) auto auto; }
   .admin-recipe-line:not(.equipment-line) > .item-picker { grid-column: 1 / -1; }
+  /* Equipment: the choice on its own line, then Required, note and Remove, then any warning. */
+  .admin-recipe-line.equipment-line { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .admin-recipe-line.equipment-line > select { grid-column: 1 / -1; }
+  .admin-recipe-line.equipment-line > .equipment-flag { grid-column: 1 / -1; order: 10; white-space: normal; }
+  .admin-recipe-line.equipment-line > span:empty { display: none; }
 }
 
 /* Back office: the store / group switcher in the top bar */

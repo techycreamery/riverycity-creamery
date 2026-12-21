@@ -58,7 +58,14 @@ const productToForm = (item) => {
     ...versionToForm(versions[vi])
   };
 };
-const blankEquipment = { type: 'equipment', name: '', category: '', location: '', model: '', supplierId: '', supplier: '', notes: '', media: [], steps: [] };
+// What one store has of a piece of equipment, as the form edits it.
+const EQUIPMENT_STATUS = { working: 'Working', 'needs-repair': 'Needs repair', 'out-of-service': 'Out of service' };
+const blankHere = { has: true, count: '1', location: '', status: 'working', note: '' };
+const hereToForm = (here) => (here ? { has: here.has, count: String(here.count || 1), location: here.location || '', status: here.status || 'working', note: here.note || '' } : { ...blankHere });
+// "2 · Needs repair · Back wall", or "Not here".
+const hereLine = (here, notHere = 'Not here') =>
+  !here ? '' : !here.has ? notHere : [here.count > 1 ? `${here.count}` : '', here.status !== 'working' ? EQUIPMENT_STATUS[here.status] : '', here.location].filter(Boolean).join(' · ');
+const blankEquipment = { type: 'equipment', name: '', category: '', location: '', model: '', supplierId: '', supplier: '', notes: '', media: [], steps: [], here: { ...blankHere } };
 const TYPE_LABEL = { ingredient: 'Ingredient', product: 'Recipe', equipment: 'Equipment' };
 
 // dimension: one unit type ('weight'), several (['weight', 'volume']) or any (blank).
@@ -94,7 +101,7 @@ function costNote(error) {
   return `No batch cost yet: ${error}. You can still save.`;
 }
 
-function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
+function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode = 'recipes' }) {
   const equipmentMode = mode === 'equipment';
   const [items, setItems] = useState([]);
   const [units, setUnits] = useState([]);
@@ -112,6 +119,10 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
   const [showCard, setShowCard] = useState(false);
   const [usedFilter, setUsedFilter] = useState('all');
   const [sortBy, setSortBy] = useState('name');
+  // The "Counting at" store: equipment shows what it has there.
+  const [atStore, setAtStore] = useState(null);
+  const [storeCount, setStoreCount] = useState(0);
+  const [equipmentFilter, setEquipmentFilter] = useState('all');
   const previewTimer = useRef(null);
 
   const load = useCallback(async () => {
@@ -120,6 +131,8 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
       setItems(payload.items || []);
       setUnits(payload.units || []);
       setDimensions(payload.dimensions || {});
+      setAtStore(payload.stockStore || null);
+      setStoreCount((payload.stockStores || []).length);
       const supplierPayload = await request('/suppliers');
       setSupplierList(supplierPayload.suppliers || []);
     } catch (loadError) {
@@ -155,8 +168,10 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
       if (usedFilter === 'recipes' && !users.includes('product')) return false;
       if (usedFilter === 'unused' && users.length) return false;
     }
+    if (equipmentMode && equipmentFilter === 'here' && !item.here?.has) return false;
+    if (equipmentMode && equipmentFilter === 'attention' && !(item.here?.has && item.here.status !== 'working')) return false;
     const query = search.trim().toLowerCase();
-    return !query || [item.name, item.category, item.supplier, item.brand].join(' ').toLowerCase().includes(query);
+    return !query || [item.name, item.category, item.supplier, item.brand, item.model, item.here?.location].join(' ').toLowerCase().includes(query);
   });
   if (!equipmentMode) {
     const byName = (a, b) => a.name.localeCompare(b.name);
@@ -186,7 +201,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
     setForm(next);
     setBaseline(dirtyKey(next));
   };
-  const isDirty = Boolean(form) && canEdit && dirtyKey(form) !== baseline;
+  const isDirty = Boolean(form) && (canEdit || (canStock && form.type === 'equipment')) && dirtyKey(form) !== baseline;
 
   const startNew = (type) => {
     setSelectedId('');
@@ -208,6 +223,7 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
         category: item.category || '',
         location: item.location || '',
         model: item.model || '',
+        here: hereToForm(item.here),
         supplierId: item.supplierId || '',
         supplier: item.supplier || '',
         notes: item.notes || '',
@@ -367,10 +383,14 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                 quantity: amountForSave(form.quantity),
                 conversion: { amount: form.convAmount, unit: form.convUnit, equals: form.convEquals, equalsUnit: form.convEqualsUnit }
               }
-            : form;
+            : (({ here: _here, ...rest }) => rest)(form);
       const payload = selectedId
         ? await request(`/catalog/${selectedId}`, { method: 'PATCH', body })
         : await request('/catalog', { method: 'POST', body });
+      // Equipment: what this store has of it is saved for the store.
+      if (form.type === 'equipment' && canStock && form.here) {
+        await request(`/catalog/${payload.item._id}/store-equipment`, { method: 'PUT', body: form.here });
+      }
       await load();
       setSelectedId(payload.item._id);
       setBaseline(dirtyKey(form));
@@ -381,6 +401,20 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
       return false;
     }
   };
+  // For someone who can count stock but not change equipment: saves only this store's part.
+  const saveHere = async () => {
+    setError('');
+    setNote('');
+    try {
+      await request(`/catalog/${selectedId}/store-equipment`, { method: 'PUT', body: form.here });
+      await load();
+      setBaseline(dirtyKey(form));
+      setNote(`Saved for ${atStore?.name || 'this store'}.`);
+    } catch (saveError) {
+      setError(saveError.message);
+    }
+  };
+  const setHere = (changes) => setForm((current) => ({ ...current, here: { ...current.here, ...changes } }));
   const { guard, dialog: unsavedDialog } = useUnsavedChanges({ isDirty, onSave: saveForm, name: form?.name });
   const closeForm = () =>
     guard(() => {
@@ -616,6 +650,19 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
           </div>
         ) : null}
         {equipmentMode ? (
+          <div className="admin-segmented" role="group" aria-label="Show">
+            {[
+              ['all', 'All'],
+              ['here', storeCount > 1 ? 'Here' : 'We have'],
+              ['attention', 'Needs repair']
+            ].map(([id, label]) => (
+              <button key={id} type="button" className={equipmentFilter === id ? 'is-active' : ''} onClick={() => setEquipmentFilter(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {equipmentMode ? (
           <input className="admin-search" type="search" placeholder="Search name, category or location" value={search} onChange={(event) => setSearch(event.target.value)} />
         ) : (
           <div className="catalog-filter-row">
@@ -668,12 +715,14 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                   {item.type === 'product' && item.stage && item.stage !== 'published' ? <span className={`recipe-stage recipe-stage-${item.stage}`}>{STAGE_LABEL[item.stage]}</span> : null}
                 </strong>
                 <span>
-                  {item.type === 'ingredient' ? `Ingredient${item.brand ? ` · ${item.brand}` : ''}` : item.type === 'equipment' ? `Equipment${item.location ? ` · ${item.location}` : ''}` : `Recipe · makes ${item.yieldQuantity} ${item.yieldUnit}${(item.versions || []).length > 1 ? ` · ${item.versions.length} versions` : ''}`}
+                  {item.type === 'ingredient' ? `Ingredient${item.brand ? ` · ${item.brand}` : ''}` : item.type === 'equipment' ? `Equipment${item.here ? (hereLine(item.here, storeCount > 1 ? `Not at ${atStore?.name || 'this store'}` : 'Not here') ? ` · ${hereLine(item.here, storeCount > 1 ? `Not at ${atStore?.name || 'this store'}` : 'Not here')}` : '') : item.location ? ` · ${item.location}` : ''}` : `Recipe · makes ${item.yieldQuantity} ${item.yieldUnit}${(item.versions || []).length > 1 ? ` · ${item.versions.length} versions` : ''}`}
                   {item.category ? ` · ${item.category}` : ''}
                 </span>
               </span>
               <span className="admin-row-side">
-                {item.type === 'equipment' ? (
+                {item.type === 'equipment' && item.here?.has && item.here.status !== 'working' ? (
+                  <span className="admin-overdue">{EQUIPMENT_STATUS[item.here.status]}</span>
+                ) : item.type === 'equipment' ? (
                   <span>
                     {(item.steps || []).length ? `${item.steps.length} training step${item.steps.length === 1 ? '' : 's'}` : 'No training yet'}
                     {item.usedIn?.length ? ` · ${item.usedIn.length} recipe${item.usedIn.length === 1 ? '' : 's'}` : ''}
@@ -811,16 +860,10 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
 
             {form.type === 'equipment' ? (
               <>
-                <div className="admin-field-row">
-                  <label>
-                    Where it is
-                    <input value={form.location} onChange={(event) => set('location', event.target.value)} disabled={!canEdit} placeholder="Kitchen, back wall" />
-                  </label>
-                  <label>
-                    Make and model
-                    <input value={form.model} onChange={(event) => set('model', event.target.value)} disabled={!canEdit} placeholder="Emery Thompson CB-350" />
-                  </label>
-                </div>
+                <label>
+                  Make and model
+                  <input value={form.model} onChange={(event) => set('model', event.target.value)} disabled={!canEdit} placeholder="Emery Thompson CB-350" />
+                </label>
                 <label>
                   Supplier or service company
                   <select value={form.supplierId || ''} onChange={(event) => set('supplierId', event.target.value)} disabled={!canEdit}>
@@ -832,6 +875,59 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                     ))}
                   </select>
                 </label>
+                {form.here ? (
+                  <fieldset className="equipment-here">
+                    <legend>At {atStore?.name || 'this store'}</legend>
+                    <label className="admin-inline-check">
+                      <input type="checkbox" checked={form.here.has} onChange={(event) => setHere({ has: event.target.checked })} disabled={!canStock} /> {atStore?.name || 'This store'} has this
+                    </label>
+                    {form.here.has ? (
+                      <>
+                        <div className="equipment-here-row">
+                          <label>
+                            How many
+                            <input type="number" min="1" max="999" step="1" value={form.here.count} onChange={(event) => setHere({ count: event.target.value })} disabled={!canStock} />
+                          </label>
+                          <label>
+                            Where it is
+                            <input value={form.here.location} onChange={(event) => setHere({ location: event.target.value })} disabled={!canStock} placeholder="Kitchen, back wall" />
+                          </label>
+                        </div>
+                        <div className="equipment-here-row">
+                          <label>
+                            Condition
+                            <select value={form.here.status} onChange={(event) => setHere({ status: event.target.value })} disabled={!canStock}>
+                              {Object.entries(EQUIPMENT_STATUS).map(([id, label]) => (
+                                <option key={id} value={id}>{label}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Note for this store
+                            <input value={form.here.note} onChange={(event) => setHere({ note: event.target.value })} disabled={!canStock} placeholder={form.here.status === 'working' ? 'Serial number, last serviced...' : 'What’s wrong, who’s fixing it'} />
+                          </label>
+                        </div>
+                      </>
+                    ) : null}
+                    {!canEdit && canStock && selectedId ? (
+                      <button type="button" className="admin-button" onClick={saveHere}>
+                        Save for {atStore?.name || 'this store'}
+                      </button>
+                    ) : null}
+                    {storeCount > 1 && selected?.stores?.length ? (
+                      <div className="equipment-stores">
+                        <span className="admin-muted">At each store</span>
+                        <ul>
+                          {selected.stores.map((entry) => (
+                            <li key={entry.id} className={!entry.has ? 'is-missing' : entry.status !== 'working' ? 'is-broken' : ''}>
+                              <strong>{entry.name}</strong> {hereLine(entry) || 'Has it'}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </fieldset>
+                ) : null}
               </>
             ) : form.type === 'ingredient' ? (
               <>
@@ -995,7 +1091,15 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                           <input type="checkbox" checked={line.required !== false} onChange={(event) => setTool(index, { required: event.target.checked })} disabled={!canEdit} /> Required
                         </label>
                         <input value={line.note || ''} onChange={(event) => setTool(index, { note: event.target.value })} placeholder={tool ? `How it's used, e.g. "freeze 10 min"` : 'Note (optional)'} aria-label="Note" disabled={!canEdit} />
-                        {tool && !(tool.steps || []).length ? <span className="admin-muted equipment-flag">no training yet</span> : <span />}
+                        {tool?.here && !tool.here.has ? (
+                          <span className="admin-overdue equipment-flag">not at {atStore?.name || 'this store'}</span>
+                        ) : tool?.here && tool.here.status !== 'working' ? (
+                          <span className="admin-overdue equipment-flag">{EQUIPMENT_STATUS[tool.here.status].toLowerCase()} at {atStore?.name || 'this store'}</span>
+                        ) : tool && !(tool.steps || []).length ? (
+                          <span className="admin-muted equipment-flag">no training yet</span>
+                        ) : (
+                          <span />
+                        )}
                         {canEdit ? (
                           <button type="button" className="admin-link-button" onClick={() => removeTool(index)} aria-label="Remove equipment">
                             Remove
