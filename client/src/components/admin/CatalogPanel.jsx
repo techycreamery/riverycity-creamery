@@ -293,10 +293,35 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
       const versions = syncVersions(current);
       return { ...current, versions, vi: index, ...versionToForm(versions[index]) };
     });
+  // A label no other version has: "Version 3", "B copy", "B copy 2"...
+  const freeLabel = (versions, base) => {
+    const taken = new Set(versions.map((version) => String(version.label || '').trim().toLowerCase()));
+    if (!taken.has(base.toLowerCase())) return base;
+    for (let n = 2; ; n += 1) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
+  };
+  // A new, empty version (keeps how much the recipe makes).
   const newVersion = () =>
     setForm((current) => {
       const versions = syncVersions(current);
-      const copy = { ...versions[current.vi], id: '', createdAt: '', label: `Version ${versions.length + 1}`, stage: 'testing' };
+      const { yieldQuantity, yieldUnit } = versions[current.vi];
+      const blank = { id: '', createdAt: '', label: freeLabel(versions, `Version ${versions.length + 1}`), stage: 'testing', yieldQuantity, yieldUnit, components: [], equipment: [], steps: [], notes: '' };
+      return { ...current, versions: [...versions, blank], vi: versions.length, ...versionToForm(blank) };
+    });
+  // A copy of the version being edited, to try changes on.
+  const copyVersion = () =>
+    setForm((current) => {
+      const versions = syncVersions(current);
+      const source = versions[current.vi];
+      const copy = {
+        ...source,
+        id: '',
+        createdAt: '',
+        label: freeLabel(versions, `${String(source.label || 'Version').trim().slice(0, 34)} copy`),
+        stage: 'testing',
+        components: (source.components || []).map((line) => ({ ...line })),
+        equipment: (source.equipment || []).map((line) => ({ ...line })),
+        steps: (source.steps || []).map((step) => ({ ...step, media: [...(step.media || [])] }))
+      };
       return { ...current, versions: [...versions, copy], vi: versions.length, ...versionToForm(copy) };
     });
   const setVersion = (changes) => setForm((current) => ({ ...current, versions: current.versions.map((version, index) => (index === current.vi ? { ...version, ...changes } : version)) }));
@@ -358,6 +383,25 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
       setForm(null);
       setSelectedId('');
       setBaseline('');
+    });
+
+  // Opens a new, unsaved recipe with everything this one has: every version,
+  // pictures and steps. Website names and stock counts stay with the original.
+  const copyRecipe = () =>
+    guard(() => {
+      const taken = new Set(items.map((item) => String(item.name || '').trim().toLowerCase()));
+      const base = `${form.name} (copy)`;
+      let name = base;
+      for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `${form.name} (copy ${n})`;
+      const versions = syncVersions(form).map((version) => ({ ...version, id: '', createdAt: '' }));
+      const next = { ...form, name, siteFlavors: '', onHand: '', reorderAt: '', fillTo: '', versions, ...versionToForm(versions[form.vi]) };
+      setSelectedId('');
+      setPreview(null);
+      setError('');
+      openForm({ ...next, name: '' });
+      // Marked as changed, so leaving asks before dropping the copy.
+      setForm(next);
+      setNote(`Copied from ${form.name}. Click Add to save the copy.`);
     });
 
   const remove = async () => {
@@ -728,6 +772,11 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                       <option value="archived">Archived</option>
                     </select>
                   </label>
+                  {canEdit ? (
+                    <button type="button" className="admin-link-button" onClick={copyVersion}>
+                      Copy this version
+                    </button>
+                  ) : null}
                   {canEdit && form.versions.length > 1 ? (
                     <button type="button" className="admin-link-button" onClick={deleteVersion}>
                       Delete this version
@@ -1045,6 +1094,11 @@ function CatalogPanel({ request, canEdit, authHeaders, mode = 'recipes' }) {
                 <button type="button" className="admin-button" onClick={closeForm}>
                   Cancel
                 </button>
+                {selectedId && form.type === 'product' ? (
+                  <button type="button" className="admin-button" onClick={copyRecipe}>
+                    Copy recipe
+                  </button>
+                ) : null}
                 {selectedId ? (
                   <button type="button" className="admin-link-button" onClick={remove}>
                     Delete
