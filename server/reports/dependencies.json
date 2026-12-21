@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-20T15:58:28.705Z",
+  "checkedAt": "2026-12-21T15:38:54.228Z",
   "checkedWith": {
     "node": "v25.8.1",
     "npm": "11.11.1"
@@ -12,7 +12,13 @@
       "dir": "client",
       "expo": false,
       "installed": true,
-      "applied": [],
+      "applied": [
+        {
+          "name": "vite",
+          "from": "8.4.4",
+          "to": "8.4.5"
+        }
+      ],
       "packages": [
         {
           "name": "@stripe/react-stripe-js",
@@ -63,9 +69,9 @@
           "name": "vite",
           "range": "^8.4.4",
           "dev": true,
-          "current": "8.4.4",
-          "wanted": "8.4.4",
-          "latest": "8.4.4",
+          "current": "8.4.5",
+          "wanted": "8.4.5",
+          "latest": "8.4.5",
           "update": "current"
         }
       ],
@@ -468,6 +474,15 @@
       "applied": [],
       "packages": [
         {
+          "name": "@react-native-async-storage/async-storage",
+          "range": "2.2.0",
+          "dev": false,
+          "current": "2.2.0",
+          "wanted": "2.2.0",
+          "latest": "3.2.1",
+          "update": "major"
+        },
+        {
           "name": "react",
           "range": "19.3.0",
           "dev": false,
@@ -644,6 +659,20 @@
     }
   ],
   "history": [
+    {
+      "checkedAt": "2026-12-21T15:50:27.039Z",
+      "updated": false,
+      "applied": 1,
+      "vulnerabilities": 9,
+      "outdated": 7
+    },
+    {
+      "checkedAt": "2026-12-21T14:25:16.274Z",
+      "updated": true,
+      "applied": 1,
+      "vulnerabilities": 9,
+      "outdated": 6
+    },
     {
       "checkedAt": "2026-12-20T15:58:28.914Z",
       "updated": false,
