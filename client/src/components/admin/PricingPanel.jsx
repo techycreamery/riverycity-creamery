@@ -28,19 +28,38 @@ const NAMES = [
   ['product', 'The product\'s name'],
   ['category', 'Its product category, e.g. "Ice cream"'],
   ['tags', 'Its tags (use tags has "Sorbet")'],
-  ['madeHere', 'true if its category is made here']
+  ['madeHere', 'true if its category is made here'],
+  ['categoryCost', 'Average cost of this size across its product category (a base cost for the category)'],
+  ['categoryCount', 'How many products that average comes from']
 ];
+// [what it shows, what it does, what clicking it inserts]
 const HELPERS = [
-  ['roundTo(x, 0.25)', 'Nearest 25¢'],
-  ['roundUp(x, 0.5) / roundDown(x, 0.5)', 'Up or down to a step'],
-  ['endIn(x, 0.95)', 'Up to the next price ending in .95'],
-  ['min(a, b) / max(a, b)', 'The lower / higher'],
-  ['between(x, 5, 9)', 'Kept between 5 and 9'],
-  ['lookup(size, ["Pint", 7.95, "Quart", 11.95], 0)', 'Pick from a list'],
-  ['contains(product, "mint")', 'Text includes'],
-  ['size in ["Pint", "Quart"]', 'One of'],
-  ['and / or / not', 'Combine conditions']
+  ['margin(cost, 70)', 'The price that keeps 70% as margin', 'margin(cost, 70)'],
+  ['markup(cost, 200)', 'Cost plus 200%', 'markup(cost, 200)'],
+  ['endIn(x, 0.95)', 'Up to the next price ending in .95', 'endIn(cost * 3, 0.95)'],
+  ['roundTo(x, 0.25)', 'Nearest 25¢', 'roundTo(cost * 3, 0.25)'],
+  ['roundUp(x, 0.5) / roundDown(x, 0.5)', 'Up or down to a step', 'roundUp(cost * 3, 0.5)'],
+  ['min(a, b) / max(a, b)', 'The lower / higher', 'max(cost * 3, price)'],
+  ['between(x, 5, 9)', 'Kept between 5 and 9', 'between(cost * 3, 5, 9)'],
+  ['lookup(size, ["Pint", 7.95, "Quart", 11.95], 0)', 'Pick from a list', 'lookup(size, ["Pint", 7.95, "Quart", 11.95], price)'],
+  ['contains(product, "mint")', 'Text includes', 'contains(product, "mint")'],
+  ['size in ["Pint", "Quart"]', 'One of', 'size in ["Pint", "Quart"]'],
+  ['if … then … else …', 'Pick by a condition', 'if size = "Pint" then 7.95\nelse price'],
+  ['and / or / not', 'Combine conditions', ' and ']
 ];
+// Ready-made formulas to start from.
+const STARTERS = [
+  ['Markup on cost', '# Three times what it costs, ending in .95.\nendIn(cost * 3, 0.95)'],
+  ['Target margin', '# Keep 70% of the price as margin, ending in .95.\nendIn(margin(cost, 70), 0.95)'],
+  ['Category base cost', '# Every product in a category priced from the same base:\n# the average cost of this size across the category.\nendIn(categoryCost * 3, 0.95)'],
+  ['Price by size', '# A set price for each size; anything else keeps its typed price.\nlookup(size, ["Pint", 7.95, "Quart", 11.95, "Half Gallon", 19.95], price)'],
+  ['Markup, never below typed', '# Cost × 3, but never less than the typed price.\nmax(endIn(cost * 3, 0.95), price)']
+];
+// "Line 3: ..." → 3.
+const errorLine = (message) => Number(/^Line (\d+):/.exec(message || '')?.[1]) || 0;
+const VALUE_LABEL = { cost: 'cost', price: 'price', size: 'size', ounces: 'ounces', quantity: 'quantity', unit: 'unit', product: 'product', category: 'category', tags: 'tags', madehere: 'madeHere', categorycost: 'categoryCost', categorycount: 'categoryCount' };
+const valueText = (key, value) =>
+  value === null || value === undefined ? '—' : Array.isArray(value) ? (value.length ? value.join(', ') : 'none') : typeof value === 'number' && ['cost', 'price', 'categorycost'].includes(key) ? currency(value) : String(value);
 const EXAMPLE = `# A price for each size, worked out from what it costs.
 if tags has "Sorbet" then endIn(cost * 3, 0.95)
 else if size = "Pint" then max(endIn(cost * 3.5, 0.95), 7.95)
@@ -255,7 +274,41 @@ function FormulaEditor({ category, data, request, onSaved, onClose }) {
   const [preview, setPreview] = useState({ error: '', rows: [] });
   const [state, setState] = useState({ busy: false, error: '' });
   const [adding, setAdding] = useState([]);
+  const [openRow, setOpenRow] = useState(-1);
   const timer = useRef(null);
+  const textRef = useRef(null);
+
+  // Puts text where the cursor is (or over what's selected) and keeps typing there.
+  const insert = (text) => {
+    if (locked) return;
+    const el = textRef.current;
+    const value = form.formula;
+    const start = el ? el.selectionStart : value.length;
+    const end = el ? el.selectionEnd : value.length;
+    const next = value.slice(0, start) + text + value.slice(end);
+    setForm({ ...form, formula: next });
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(start + text.length, start + text.length);
+    });
+  };
+  const startFrom = (formulaText) => {
+    if (!formulaText || locked) return;
+    if (form.formula.trim() && form.formula !== EXAMPLE && form.formula !== category.formula && !window.confirm('Replace the formula you have with this one?')) return;
+    setForm({ ...form, formula: formulaText });
+  };
+  // Selects the line an error is on.
+  const goToLine = (line) => {
+    const el = textRef.current;
+    if (!el || !line) return;
+    const lines = form.formula.split('\n');
+    const start = lines.slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0);
+    el.focus();
+    el.setSelectionRange(start, start + (lines[line - 1] || '').length);
+  };
+  const problemRows = preview.rows.filter((row) => row.error).length;
+  const belowCost = preview.rows.filter((row) => row.warning).length;
   const members = data.products.filter((product) => product.pricingCategoryId === (category._id || '__none__'));
   const others = data.products.filter((product) => product.pricingCategoryId !== category._id);
 
@@ -328,18 +381,44 @@ function FormulaEditor({ category, data, request, onSaved, onClose }) {
         </label>
       </div>
       <div className="pricing-formula-body">
-        <label className="pricing-formula-text">
-          Formula
-          <textarea value={form.formula} disabled={locked} spellCheck={false} rows={Math.max(6, form.formula.split('\n').length + 1)} onChange={(event) => setForm({ ...form, formula: event.target.value })} />
-          {preview.error ? <span className="pricing-error">{preview.error}</span> : <span className="admin-muted">Looks right.</span>}
-        </label>
+        <div className="pricing-formula-text">
+          <div className="pricing-formula-top">
+            <label htmlFor={`formula-${category._id || 'new'}`}>Formula</label>
+            {!locked ? (
+              <select value="" onChange={(event) => startFrom(event.target.value)} aria-label="Start from a ready-made formula">
+                <option value="">Start from…</option>
+                {STARTERS.map(([label, text]) => (
+                  <option key={label} value={text}>{label}</option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+          <textarea id={`formula-${category._id || 'new'}`} ref={textRef} value={form.formula} disabled={locked} spellCheck={false} rows={Math.max(6, form.formula.split('\n').length + 1)} onChange={(event) => setForm({ ...form, formula: event.target.value })} />
+          {preview.error ? (
+            <span className="pricing-error">
+              {preview.error}
+              {errorLine(preview.error) ? (
+                <>
+                  {' '}
+                  <button type="button" className="admin-link-button" onClick={() => goToLine(errorLine(preview.error))}>
+                    Show me
+                  </button>
+                </>
+              ) : null}
+            </span>
+          ) : (
+            <span className="admin-muted">Looks right. Click a name or helper on the right to add it where the cursor is.</span>
+          )}
+        </div>
         <div className="pricing-help">
           <strong>You can use</strong>
           <dl>
             {NAMES.map(([name, help]) => (
               <React.Fragment key={name}>
                 <dt>
-                  <code>{name}</code>
+                  <button type="button" className="pricing-chip" onClick={() => insert(name)} disabled={locked} title={`Add ${name}`}>
+                    {name}
+                  </button>
                 </dt>
                 <dd>{help}</dd>
               </React.Fragment>
@@ -347,10 +426,12 @@ function FormulaEditor({ category, data, request, onSaved, onClose }) {
           </dl>
           <strong>Helpers</strong>
           <dl className="pricing-helpers">
-            {HELPERS.map(([name, help]) => (
+            {HELPERS.map(([name, help, text]) => (
               <React.Fragment key={name}>
                 <dt>
-                  <code>{name}</code>
+                  <button type="button" className="pricing-chip" onClick={() => insert(text)} disabled={locked} title={`Add ${text.replace('\n', ' ')}`}>
+                    {name}
+                  </button>
                 </dt>
                 <dd>{help}</dd>
               </React.Fragment>
@@ -363,17 +444,41 @@ function FormulaEditor({ category, data, request, onSaved, onClose }) {
       </div>
       <div className="pricing-preview">
         <strong>{members.length ? `Try it on its ${members.length} product${members.length === 1 ? '' : 's'}` : 'Try it (on every product)'}</strong>
+        {preview.rows.length ? (
+          <span className="admin-muted pricing-preview-summary">
+            {preview.rows.length} size{preview.rows.length === 1 ? '' : 's'} priced
+            {problemRows ? <span className="pricing-error"> · {problemRows} can’t be worked out</span> : null}
+            {belowCost ? <span className="pricing-error"> · {belowCost} below cost</span> : null}
+            {' · '}click a row to see the values it used
+          </span>
+        ) : null}
         <div className="pricing-preview-rows">
           {preview.rows.slice(0, 60).map((row, index) => (
-            <span key={index} className="pricing-preview-row">
-              <span>
-                {row.product} {row.size !== 'Each' ? row.size : ''}
-              </span>
-              <span className="admin-muted">{row.cost == null ? 'no cost' : `cost ${currency(row.cost)}`}</span>
-              <span className="admin-muted">typed {currency(row.typed)}</span>
-              {row.error ? <span className="pricing-error">{row.error}</span> : <strong>{currency(row.price)}</strong>}
-              {row.warning ? <span className="pricing-error">{row.warning}</span> : <span className="admin-muted">{row.branches}</span>}
-            </span>
+            <React.Fragment key={index}>
+              <button type="button" className={`pricing-preview-row${openRow === index ? ' is-open' : ''}`} onClick={() => setOpenRow(openRow === index ? -1 : index)} aria-expanded={openRow === index}>
+                <span>
+                  {row.product} {row.size !== 'Each' ? row.size : ''}
+                </span>
+                <span className="admin-muted">{row.cost == null ? 'no cost' : `cost ${currency(row.cost)}`}</span>
+                <span className="admin-muted">typed {currency(row.typed)}</span>
+                {row.error ? <span className="pricing-error">{row.error}</span> : <strong>{currency(row.price)}</strong>}
+                {row.warning ? <span className="pricing-error">{row.warning}</span> : <span className="admin-muted">{row.branches}</span>}
+              </button>
+              {openRow === index && row.values ? (
+                <dl className="pricing-preview-values">
+                  {Object.entries(row.values).map(([key, value]) => (
+                    <div key={key}>
+                      <dt>
+                        <button type="button" className="pricing-chip" onClick={() => insert(VALUE_LABEL[key] || key)} disabled={locked} title={`Add ${VALUE_LABEL[key] || key}`}>
+                          {VALUE_LABEL[key] || key}
+                        </button>
+                      </dt>
+                      <dd>{valueText(key, value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+            </React.Fragment>
           ))}
         </div>
       </div>

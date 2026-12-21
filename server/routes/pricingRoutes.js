@@ -82,9 +82,11 @@ router.post('/pricing/preview', can('pricing.view'), handle(async (req, res) => 
     if (productIds && !productIds.includes(item._id)) continue;
     const productCategory = ctx.productCategories.get(item.categoryId);
     for (const line of pricing.linesOf(item)) {
-      const row = { product: item.name, size: line.name, cost: line.cost ?? null, typed: Number(line.price) || 0 };
+      const values = pricing.variablesFor(item, line, { categoryName: productCategory?.name || '', categoryMode: productCategory?.mode || '', categoryCosts: ctx.categoryCosts });
+      // What each name stands for on this row, to show beside the result.
+      const row = { product: item.name, size: line.name, cost: line.cost ?? null, typed: Number(line.price) || 0, values };
       try {
-        const result = formula.priceFrom(tree, pricing.variablesFor(item, line, { categoryName: productCategory?.name || '', categoryMode: productCategory?.mode || '' }));
+        const result = formula.priceFrom(tree, values);
         row.price = pricing.applyRounding(result.price, rounding);
         row.branches = result.trace.map((entry) => `line ${entry.line}: ${entry.branch}`).join(', ');
         if (row.cost != null && row.price < row.cost) row.warning = 'Below cost';

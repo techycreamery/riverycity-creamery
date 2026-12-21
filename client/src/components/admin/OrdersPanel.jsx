@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import PaneDivider from './PaneDivider';
 import TeamThread from './TeamThread';
 import { Avatar } from './StaffPhoto';
 import NewOrderForm from './NewOrderForm';
@@ -377,6 +378,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
       </div>
 
       <div className="admin-card admin-split-detail">
+        <PaneDivider name="orders" />
         {!selected || !visible.includes(selected) ? null : (
           <>
             <div className="admin-panel-head">

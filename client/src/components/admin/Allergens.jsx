@@ -47,9 +47,9 @@ export function AllergenSummary({ allergens, notes = [], title = 'Allergens', em
       )}
       {notes.length ? (
         <ul className="admin-allergen-notes">
-          {notes.map((entry) => (
-            <li key={entry.from}>
-              <span className="admin-muted">{entry.from}:</span> {entry.note}
+          {groupAllergenNotes(notes).map((entry) => (
+            <li key={entry.note}>
+              <span className="admin-muted">{entry.from.join(', ')}:</span> {entry.note}
             </li>
           ))}
         </ul>
@@ -61,4 +61,16 @@ export function AllergenSummary({ allergens, notes = [], title = 'Allergens', em
 // One line for a recipe card: "Contains Milk, Wheat."
 export function allergenLine(allergens = []) {
   return allergens.length ? `Contains ${allergens.map((entry) => entry.name).join(', ')}.` : '';
+}
+
+// The same note from several ingredients, once: [{ note, from: [names] }].
+export function groupAllergenNotes(notes = []) {
+  const byNote = new Map();
+  for (const entry of notes) {
+    const key = String(entry.note || '').trim();
+    if (!key) continue;
+    if (!byNote.has(key)) byNote.set(key, { note: key, from: [] });
+    byNote.get(key).from.push(entry.from);
+  }
+  return [...byNote.values()];
 }

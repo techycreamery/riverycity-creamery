@@ -177,7 +177,25 @@ async function setStoreAdjustment(storeId, adjustmentPct) {
 // ---- Working prices out ----
 
 // The values a formula can use for one size of one product.
-function variablesFor(item, line, { categoryName = '', categoryMode = '' } = {}) {
+// Average cost of each size across a product category's products:
+// Map "<categoryId>|<size name>" → { cost, count }. Only sizes with a cost count.
+function categoryCostsOf(items) {
+  const sums = new Map();
+  for (const item of items) {
+    if (!item.categoryId) continue;
+    for (const line of linesOf(item)) {
+      if (line.cost == null || !Number.isFinite(Number(line.cost))) continue;
+      const key = `${item.categoryId}|${String(line.name || '').trim().toLowerCase()}`;
+      const entry = sums.get(key) || { total: 0, count: 0 };
+      entry.total += Number(line.cost);
+      entry.count += 1;
+      sums.set(key, entry);
+    }
+  }
+  return new Map([...sums].map(([key, entry]) => [key, { cost: Math.round((entry.total / entry.count) * 10000) / 10000, count: entry.count }]));
+}
+
+function variablesFor(item, line, { categoryName = '', categoryMode = '', categoryCosts = null } = {}) {
   const { UNIT_BY_ID } = require('./catalog');
   const unit = UNIT_BY_ID[line.unit];
   const ounces = unit?.dimension === 'volume' ? round2((Number(line.quantity) * unit.toBase) / 29.5735) : unit?.dimension === 'weight' ? round2((Number(line.quantity) * unit.toBase) / 28.3495) : null;
@@ -191,7 +209,9 @@ function variablesFor(item, line, { categoryName = '', categoryMode = '' } = {})
     product: item.name,
     category: categoryName,
     tags: item.tags || [],
-    madehere: categoryMode === 'made'
+    madehere: categoryMode === 'made',
+    categorycost: (item.categoryId && categoryCosts?.get(`${item.categoryId}|${String(line.name || '').trim().toLowerCase()}`)?.cost) ?? null,
+    categorycount: (item.categoryId && categoryCosts?.get(`${item.categoryId}|${String(line.name || '').trim().toLowerCase()}`)?.count) || 0
   };
 }
 
@@ -230,6 +250,7 @@ async function loadContext() {
   }
   return {
     items: described,
+    categoryCosts: categoryCostsOf(described),
     categories: cats,
     parsed,
     territories: terrs,
@@ -257,7 +278,7 @@ function priceLine(ctx, storeId, item, line) {
   const tree = ctx.parsed.get(categoryId);
   try {
     if (tree instanceof Error) throw tree;
-    const result = formula.priceFrom(tree, variablesFor(item, line, { categoryName: productCategory?.name || '', categoryMode: productCategory?.mode || '' }));
+    const result = formula.priceFrom(tree, variablesFor(item, line, { categoryName: productCategory?.name || '', categoryMode: productCategory?.mode || '', categoryCosts: ctx.categoryCosts }));
     formulaPrice = result.price;
     steps.push({ label: category.name, price: formulaPrice });
   } catch (problem) {
@@ -440,6 +461,7 @@ async function storesFor(user) {
 }
 
 module.exports = {
+  categoryCostsOf,
   BY_HAND,
   ROUNDING,
   DEFAULT_BAND,

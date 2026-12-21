@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import PaneDivider from './PaneDivider';
 import TeamThread from './TeamThread';
 import MessageHistory from './MessageHistory';
 import ListControls from './ListControls';
@@ -78,6 +79,146 @@ function StoreCredit({ request, customerKey, detail, onChanged, onError, onNote 
           Remove credit
         </button>
       </div>
+    </>
+  );
+}
+
+const EMPTY_ADDRESS = { label: '', street: '', unit: '', city: '', state: '', zip: '', instructions: '' };
+const addressLine = (address) => {
+  const cityState = [address.city, [address.state, address.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [address.street, address.unit, cityState].filter(Boolean).join(', ');
+};
+
+// A customer's addresses, each its own record: the one they're at now, others
+// they've used, and ones they've moved out of (kept so past orders still show
+// where they went). Delivery orders fill this in by themselves.
+function CustomerAddresses({ request, customerKey, detail, onChanged, onError, onNote }) {
+  const [editing, setEditing] = useState(''); // '' | 'new' | address id
+  const [form, setForm] = useState(EMPTY_ADDRESS);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setEditing('');
+    setForm(EMPTY_ADDRESS);
+  }, [customerKey]);
+  if (!detail) return <p className="admin-muted">Loading…</p>;
+  const list = detail.addresses || [];
+  const base = `/customers/${encodeURIComponent(customerKey)}/addresses`;
+  const run = async (fn, message) => {
+    setBusy(true);
+    onError('');
+    try {
+      await fn();
+      onNote(message);
+      setEditing('');
+      setForm(EMPTY_ADDRESS);
+      await onChanged();
+    } catch (error) {
+      onError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = (address) => {
+    setEditing(address ? address._id : 'new');
+    setForm(address ? { ...EMPTY_ADDRESS, ...Object.fromEntries(Object.keys(EMPTY_ADDRESS).map((key) => [key, address[key] || ''])) } : EMPTY_ADDRESS);
+  };
+  const save = (event) => {
+    event.preventDefault();
+    if (editing === 'new') run(() => request(base, { method: 'POST', body: { ...form, current: !list.some((entry) => !entry.movedOut) || form.current } }), 'Address added.');
+    else run(() => request(`${base}/${editing}`, { method: 'PATCH', body: form }), 'Address saved.');
+  };
+  const field = (key, label, extra = {}) => (
+    <label>
+      {label}
+      <input value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} {...extra} />
+    </label>
+  );
+  const editor = (
+    <form className="customer-address-form" onSubmit={save}>
+      {field('street', 'Street', { required: true, maxLength: 160, placeholder: '123 Main St' })}
+      <div className="admin-field-row">
+        {field('unit', 'Apt / unit', { maxLength: 40 })}
+        {field('label', 'Label', { maxLength: 40, placeholder: 'Home, Work…' })}
+      </div>
+      <div className="customer-address-city">
+        {field('city', 'City', { maxLength: 60 })}
+        {field('state', 'State', { maxLength: 20 })}
+        {field('zip', 'ZIP', { maxLength: 10, inputMode: 'numeric' })}
+      </div>
+      {field('instructions', 'Delivery notes', { maxLength: 300, placeholder: 'Gate code, leave at side door…' })}
+      {editing === 'new' && list.some((entry) => !entry.movedOut) ? (
+        <label className="admin-check">
+          <input type="checkbox" checked={Boolean(form.current)} onChange={(event) => setForm({ ...form, current: event.target.checked })} /> They live here now
+        </label>
+      ) : null}
+      <div className="admin-actions">
+        <button type="submit" className="admin-button" disabled={busy}>
+          {editing === 'new' ? 'Add address' : 'Save address'}
+        </button>
+        <button type="button" className="admin-link-button" onClick={() => setEditing('')}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+  return (
+    <>
+      {!list.length && editing !== 'new' ? <p className="admin-muted">No address yet. Delivery orders add theirs here.</p> : null}
+      <ul className="customer-addresses">
+        {list.map((address) => (
+          <li key={address._id} className={`customer-address${address.current ? ' is-current' : ''}${address.movedOut ? ' is-moved' : ''}`}>
+            {editing === address._id ? (
+              editor
+            ) : (
+              <>
+                <div className="customer-address-main">
+                  <strong>{addressLine(address)}</strong>
+                  {address.current ? <span className="admin-pill">Current</span> : null}
+                  {address.movedOut ? <span className="admin-pill customer-address-moved">Moved out {shortDate(address.movedOutAt)}</span> : null}
+                  {address.label ? <span className="admin-muted">{address.label}</span> : null}
+                </div>
+                {address.instructions ? <span className="admin-muted">Notes: {address.instructions}</span> : null}
+                <span className="admin-muted">
+                  {address.orderCount ? `${address.orderCount} deliver${address.orderCount === 1 ? 'y' : 'ies'} · last ${shortDate(address.lastUsedAt)}` : 'No deliveries yet'}
+                  {!address.city ? ' · city not filled in' : ''}
+                </span>
+                <div className="customer-address-actions">
+                  <button type="button" className="admin-link-button" onClick={() => open(address)} disabled={busy}>
+                    Edit
+                  </button>
+                  {!address.current ? (
+                    <button type="button" className="admin-link-button" disabled={busy} onClick={() => run(() => request(`${base}/${address._id}/current`, { method: 'POST' }), 'Marked as their current address.')}>
+                      {address.movedOut ? 'They moved back' : 'Make current'}
+                    </button>
+                  ) : null}
+                  {!address.movedOut ? (
+                    <button type="button" className="admin-link-button" disabled={busy} onClick={() => run(() => request(`${base}/${address._id}/moved-out`, { method: 'POST' }), 'Marked as moved out. Past orders keep it.')}>
+                      Moved out
+                    </button>
+                  ) : null}
+                  {!address.orderCount ? (
+                    <button
+                      type="button"
+                      className="admin-link-button admin-link-danger"
+                      disabled={busy}
+                      onClick={() => window.confirm('Delete this address?') && run(() => request(`${base}/${address._id}`, { method: 'DELETE' }), 'Address deleted.')}
+                    >
+                      Delete
+                    </button>
+                  ) : null}
+                </div>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {editing === 'new' ? (
+        editor
+      ) : (
+        <button type="button" className="admin-button" onClick={() => open(null)}>
+          {list.length && !list.some((entry) => !entry.movedOut) ? 'Add their new address' : 'Add address'}
+        </button>
+      )}
     </>
   );
 }
@@ -346,6 +487,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
         </div>
       </div>
       <div className="admin-card admin-split-detail">
+        <PaneDivider name="customers" />
         {!selected || !visible.includes(selected) ? null : (
           <>
             <div className="admin-panel-head">
@@ -376,6 +518,10 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
                   }
                 }}
               />
+            </section>
+            <section className="admin-detail-section">
+              <h3>Addresses</h3>
+              <CustomerAddresses request={request} customerKey={selectedKey} detail={detail} onChanged={() => loadDetail(selectedKey)} onError={setError} onNote={setNote} />
             </section>
             <section className="admin-detail-section">
               <h3>Store credit</h3>
@@ -527,6 +673,7 @@ function CustomersPanel({ request, onCompose, onOpenOrder, focusEmail = '', team
                       </strong>
                       <span>{order.items.map(itemLine).join(', ')}</span>
                       <span>{when(order)}</span>
+                      {order.deliveredTo ? <span className="admin-muted">Delivered to {order.deliveredTo}</span> : null}
                     </span>
                     <span className="admin-row-side">
                       <span className={`admin-pill admin-pill-${order.status.toLowerCase().replace(/\s+/g, '-')}`}>{order.statusLabel}</span>

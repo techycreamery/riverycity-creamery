@@ -7776,3 +7776,104 @@ body.size-sheet-open .cart-total-bar {
 .admin-place-row .admin-muted { font-size: 0.85rem; }
 .admin-assignment-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .admin-assignment-row select { font: inherit; padding: 6px 10px; }
+
+/* Two-pane screens: drag the line between the panes to resize the list, or
+   use the button on it to give the right pane the full width (PaneDivider.jsx). */
+.admin-split > .admin-split-detail { position: relative; }
+.pane-divider { position: absolute; top: 0; bottom: 0; left: 0; width: 0; z-index: 5; }
+.pane-divider-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -17px;
+  width: 14px;
+  cursor: col-resize;
+  touch-action: none;
+  border-radius: 7px;
+}
+.pane-divider-handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  width: 4px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 2px;
+  background: rgba(7, 58, 80, 0.16);
+  transition: background 0.15s, height 0.15s;
+}
+.pane-divider-handle:hover::after,
+.pane-divider-handle:focus-visible::after,
+body.is-resizing-panes .pane-divider-handle::after { background: #073a50; height: 72px; margin-top: -36px; }
+.pane-divider-handle:focus-visible { outline: 2px solid #073a50; outline-offset: 1px; }
+.pane-divider-toggle {
+  position: absolute;
+  top: 18px;
+  left: -24px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(7, 58, 80, 0.2);
+  background: #fff;
+  color: #073a50;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(7, 58, 80, 0.12);
+}
+.pane-divider-toggle:hover { background: #f1f6f8; }
+.admin-split[data-wide] .pane-divider-toggle { left: -14px; }
+body.is-resizing-panes { cursor: col-resize; user-select: none; }
+@media (min-width: 901px) {
+  .admin-split[data-split-width]:not(.is-single):not([data-wide]),
+  .admin-layout .admin-split[data-split-width]:not(.is-single):not([data-wide]) { grid-template-columns: var(--split-left) minmax(0, 1fr); }
+  .admin-split[data-wide]:not(.is-single),
+  .admin-layout .admin-split[data-wide]:not(.is-single) { grid-template-columns: minmax(0, 1fr); }
+  .admin-split[data-wide]:not(.is-single) > .admin-split-list { display: none; }
+}
+@media (max-width: 900px) {
+  .pane-divider { display: none; }
+}
+
+/* Pricing formula builder: names and helpers you click to add, a starter
+   picker, and preview rows that open to show the values they used. */
+.pricing-formula-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pricing-formula-top select { font: inherit; font-weight: 500; font-size: 0.85rem; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; color: #073a50; }
+.pricing-chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(7, 58, 80, 0.18);
+  background: #fff;
+  color: #073a50;
+  cursor: pointer;
+  text-align: left;
+}
+.pricing-chip:hover:not(:disabled) { background: #e8f1f5; border-color: rgba(7, 58, 80, 0.35); }
+.pricing-chip:disabled { cursor: default; opacity: 0.85; }
+.pricing-help .pricing-helpers dt { margin-top: 4px; }
+button.pricing-preview-row { width: 100%; background: none; border: 0; border-bottom: 1px solid rgba(7, 58, 80, 0.06); text-align: left; font: inherit; font-size: 0.84rem; color: inherit; cursor: pointer; border-radius: 6px; }
+button.pricing-preview-row:hover, button.pricing-preview-row.is-open { background: #f4f8fa; }
+.pricing-preview-summary { display: block; margin: 2px 0 6px; font-size: 0.84rem; }
+.pricing-preview-values { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; background: #f4f8fa; font-size: 0.82rem; }
+.pricing-preview-values > div { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.pricing-preview-values dt { margin: 0; flex: none; }
+.pricing-preview-values dd { margin: 0; color: #3f5a66; overflow-wrap: anywhere; min-width: 0; }
+
+/* Customer addresses (CustomersPanel): each its own record. */
+.customer-addresses { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.customer-address { display: grid; gap: 3px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(7, 58, 80, 0.12); background: #fff; font-size: 0.9rem; }
+.customer-address.is-current { border-color: rgba(7, 58, 80, 0.4); }
+.customer-address.is-moved { background: #f6f7f8; }
+.customer-address.is-moved .customer-address-main strong { color: #5d6f78; }
+.customer-address-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; }
+.customer-address-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 2px; }
+.customer-address-form { display: grid; gap: 10px; padding: 12px; border-radius: 10px; background: #f4f8fa; margin-bottom: 8px; }
+.customer-address-form label { display: grid; gap: 4px; font-weight: 600; font-size: 0.85rem; min-width: 0; }
+.customer-address-city { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 0.7fr) minmax(0, 1fr); gap: 10px; }
+.customer-address-form .admin-check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.customer-address-form input { width: 100%; min-width: 0; box-sizing: border-box; }
+.customer-address-moved { background: #eceff1; color: #5d6f78; text-decoration: none; }

@@ -1,4 +1,4 @@
-import { allergenLine } from './Allergens';
+import { allergenLine, groupAllergenNotes } from './Allergens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { parseAmount, formatAmount, amountForSave } from './amounts';
@@ -275,7 +275,7 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
         {!editing && allergenLine(byId.get(itemId)?.containsAllergens) ? (
           <p className="recipe-card-allergens">
             <strong>{allergenLine(byId.get(itemId).containsAllergens)}</strong>
-            {(byId.get(itemId).allergenNotes || []).map((entry) => ` ${entry.note}`).join('')}
+            {groupAllergenNotes(byId.get(itemId).allergenNotes).map((entry) => ` ${entry.note} (${entry.from.join(', ')})`).join('')}
           </p>
         ) : null}
 

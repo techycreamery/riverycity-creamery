@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import PaneDivider from './PaneDivider';
 import { takeHomeFlavorNames } from '../flavorCatalog';
 import { useTakeHomeSizeNames } from '../../lib/takeHomeSizes';
 
@@ -253,6 +254,7 @@ function RewardsPanel({ request }) {
       </div>
 
       <div className="admin-card admin-split-detail">
+        <PaneDivider name="rewards" />
         {!form ? null : (
           <form className="admin-form-card rewards-form" onSubmit={save}>
             <div className="admin-panel-head">

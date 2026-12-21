@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import PaneDivider from './PaneDivider';
 import { shortDate } from './adminApi';
 
 // Marketing → Message builder: every email and text customers get.
@@ -315,6 +316,7 @@ function MessageBuilderPanel({ request }) {
 
       {form ? (
         <form className="admin-card admin-split-detail admin-form-card messages-editor" onSubmit={save}>
+          <PaneDivider name="messages" />
           <div className="admin-panel-head">
             <h2>{builtIn ? builtIn.name : selected.id ? form.name || 'Message' : 'New message'}</h2>
             <button type="button" className="admin-button" onClick={close}>Close</button>

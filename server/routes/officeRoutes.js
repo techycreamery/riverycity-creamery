@@ -928,10 +928,12 @@ router.get('/customers/:email/detail', can('customers.manage'), handle(async (re
   const history = await messageHistory({ email, phoneKey, sent });
 
   const creditEntries = await storeCredit.entriesFor(key);
+  const addressLinks = await customerAddresses.syncFromOrders(key, theirOrders);
   res.json({
     key,
     email,
     phone,
+    addresses: await customerAddresses.listFor(key),
     storeCredit: {
       balance: creditEntries.reduce((sum, entry) => sum + Number(entry.amountCents || 0), 0) / 100,
       entries: creditEntries.slice(0, 50).map((entry) => ({ at: entry.at, amount: entry.amountCents / 100, reason: entry.reason, by: entry.by, orderId: entry.orderId, reference: entry.reference }))
@@ -963,10 +965,54 @@ router.get('/customers/:email/detail', can('customers.manage'), handle(async (re
       fulfillmentMethod: order.fulfillmentMethod,
       pickupTime: order.pickupTime || '',
       deliveryWindow: order.deliveryWindow || '',
+      deliveredTo: order.fulfillmentMethod === 'delivery' ? [order.customer?.address, order.deliveryZip].filter(Boolean).join(' ') : '',
+      addressId: addressLinks.get(String(order._id)) || null,
       items: (order.items || []).map((item) => ({ name: item.name, flavor: item.flavor, size: item.size, quantity: item.quantity }))
     })),
     history
   });
+}));
+
+// ---- A customer's addresses (lib/customerAddresses.js) ----
+const customerAddresses = require('../lib/customerAddresses');
+
+// The customer key from the URL: their email, or "phone:<digits>".
+function customerKeyOf(param) {
+  const raw = String(param || '').trim();
+  const key = raw.toLowerCase().startsWith('phone:') ? `phone:${phoneKeyOf(raw.slice(6))}` : auth.normalizeEmail(raw);
+  if (!key || key === 'phone:') throw userError('Customer not found.', 404);
+  return key;
+}
+const addressReply = async (res, key, status = 200) => res.status(status).json({ addresses: await customerAddresses.listFor(key) });
+
+router.post('/customers/:email/addresses', can('customers.manage'), handle(async (req, res) => {
+  const key = customerKeyOf(req.params.email);
+  await customerAddresses.add(key, req.body || {}, { by: actorName(req), primary: Boolean(req.body?.current) });
+  await addressReply(res, key, 201);
+}));
+
+router.patch('/customers/:email/addresses/:id', can('customers.manage'), handle(async (req, res) => {
+  const key = customerKeyOf(req.params.email);
+  await customerAddresses.edit(key, req.params.id, req.body || {}, { by: actorName(req) });
+  await addressReply(res, key);
+}));
+
+router.post('/customers/:email/addresses/:id/current', can('customers.manage'), handle(async (req, res) => {
+  const key = customerKeyOf(req.params.email);
+  await customerAddresses.makeCurrent(key, req.params.id, { by: actorName(req) });
+  await addressReply(res, key);
+}));
+
+router.post('/customers/:email/addresses/:id/moved-out', can('customers.manage'), handle(async (req, res) => {
+  const key = customerKeyOf(req.params.email);
+  await customerAddresses.moveOut(key, req.params.id, { by: actorName(req) });
+  await addressReply(res, key);
+}));
+
+router.delete('/customers/:email/addresses/:id', can('customers.manage'), handle(async (req, res) => {
+  const key = customerKeyOf(req.params.email);
+  await customerAddresses.remove(key, req.params.id);
+  await addressReply(res, key);
 }));
 
 // Adding a customer by hand (someone who called, or a regular without an account yet).

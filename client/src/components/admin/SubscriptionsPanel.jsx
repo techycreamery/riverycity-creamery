@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import PaneDivider from './PaneDivider';
 
 // Subscriptions: plans (billed by Stripe) and the customers on them.
 const money = (value) => `$${Number(value || 0).toFixed(2)}`;
@@ -376,6 +377,7 @@ export default function SubscriptionsPanel({ request, onCompose, onOpenOrder }) 
             </div>
           </div>
           <div className="admin-card admin-split-detail">
+            <PaneDivider name="subscriptions" />
             {!selected ? null : (
               <>
                 <div className="admin-panel-head">

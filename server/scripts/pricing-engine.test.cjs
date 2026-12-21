@@ -126,3 +126,26 @@ test('a broken formula falls back to the typed price and says why', async () => 
   assert.match(pint.error, /cost isn't known|No recipe|isn't known/);
   assert.equal(pint.formulaPrice, 7.95);
 });
+
+test('margin, markup and the category average cost', () => {
+  const vars = { cost: 3, size: 'Pint' };
+  assert.equal(formula.priceFrom('margin(cost, 70)', vars).price, 10);
+  assert.equal(formula.priceFrom('markup(cost, 200)', vars).price, 9);
+  assert.throws(() => formula.priceFrom('margin(cost, 100)', vars), /margin needs a %/);
+  const products = [
+    { categoryId: 'ice', sizes: [{ name: 'Pint', cost: 2 }, { name: 'Quart', cost: 4 }] },
+    { categoryId: 'ice', sizes: [{ name: 'pint', cost: 3 }, { name: 'Quart', cost: null }] },
+    { categoryId: 'cakes', sizes: [{ name: 'Pint', cost: 9 }] },
+    { sizes: [{ name: 'Pint', cost: 100 }] }
+  ];
+  const costs = pricing.categoryCostsOf(products);
+  assert.deepEqual(costs.get('ice|pint'), { cost: 2.5, count: 2 });
+  assert.deepEqual(costs.get('ice|quart'), { cost: 4, count: 1 });
+  const values = pricing.variablesFor(products[1], products[1].sizes[0], { categoryCosts: costs });
+  assert.equal(values.categorycost, 2.5);
+  assert.equal(values.categorycount, 2);
+  assert.equal(formula.priceFrom('endIn(categoryCost * 3, 0.95)', values).price, 7.95);
+  const none = pricing.variablesFor(products[3], products[3].sizes[0], { categoryCosts: costs });
+  assert.equal(none.categorycost, null);
+  assert.throws(() => formula.priceFrom('categoryCost * 3', none), /isn't known/);
+});

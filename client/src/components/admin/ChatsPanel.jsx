@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import PaneDivider from './PaneDivider';
 import { shortDate } from './adminApi';
 
 // Conversations from the "Find an order" help widget on the website.
@@ -70,6 +71,7 @@ function ChatsPanel({ request, onCompose, onOpenOrder, onRefreshOverview, stores
         </div>
       </div>
       <div className="admin-card admin-split-detail">
+        <PaneDivider name="chats" />
         {!selected ? null : (
           <>
             <div className="admin-panel-head">

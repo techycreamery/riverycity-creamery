@@ -1,4 +1,5 @@
 import ItemPicker from './ItemPicker';
+import PaneDivider from './PaneDivider';
 import { amountForSave, formatAmount } from './amounts';
 import { AllergenPicker, AllergenSummary } from './Allergens';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -746,6 +747,7 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
 
       {form || error ? (
       <div className="admin-card admin-split-detail">
+        <PaneDivider name={mode === 'equipment' ? 'equipment' : 'recipes'} />
         {!form ? null : (
           <form className="admin-form-card" onSubmit={save}>
             <div className="admin-panel-head">

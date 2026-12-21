@@ -8,6 +8,10 @@
 //   else if ounces >= 64 then endIn(cost * 3.2, 0.95)
 //   else max(cost * 3.5, price)
 //
+// margin(cost, 70) is the price that keeps 70% of it; markup(cost, 200) is
+// cost plus 200%. categoryCost is the average cost of this size across the
+// products in the same product category (a base cost for the whole category).
+//
 // Values: numbers, "text", true/false and lists. Operators: + - * / %,
 // = != < <= > >=, and, or, not, `has` (a list contains a value) and `in`
 // (a value is in a list). # starts a comment. Names are case-insensitive.
@@ -296,10 +300,24 @@ const FUNCTIONS = {
     if (otherwise === undefined) throw new FormulaError(`lookup has no entry for ${JSON.stringify(key)} and no "otherwise" value.`, line);
     return otherwise;
   },
+  // The price that keeps this much of it as margin: margin(cost, 70) = cost / 0.30.
+  margin: ([value, percent], line) => {
+    const cost = number(value, 'margin', line);
+    const pct = number(percent, 'margin', line);
+    if (!(pct >= 0 && pct < 100)) throw new FormulaError('margin needs a % from 0 up to (not including) 100, like margin(cost, 70).', line);
+    return cost / (1 - pct / 100);
+  },
+  // Cost plus this % on top: markup(cost, 200) = cost × 3.
+  markup: ([value, percent], line) => {
+    const cost = number(value, 'markup', line);
+    const pct = number(percent, 'markup', line);
+    if (!(pct >= -100)) throw new FormulaError('markup needs a % like markup(cost, 200).', line);
+    return cost * (1 + pct / 100);
+  },
   lower: ([value]) => String(value ?? '').toLowerCase(),
   contains: ([text, part]) => String(text ?? '').toLowerCase().includes(String(part ?? '').toLowerCase())
 };
-const FUNCTION_NAMES = { roundto: 'roundTo', roundup: 'roundUp', rounddown: 'roundDown', endin: 'endIn', min: 'min', max: 'max', abs: 'abs', floor: 'floor', ceil: 'ceil', between: 'between', lookup: 'lookup', lower: 'lower', contains: 'contains' };
+const FUNCTION_NAMES = { roundto: 'roundTo', roundup: 'roundUp', rounddown: 'roundDown', endin: 'endIn', min: 'min', max: 'max', abs: 'abs', floor: 'floor', ceil: 'ceil', between: 'between', lookup: 'lookup', margin: 'margin', markup: 'markup', lower: 'lower', contains: 'contains' };
 
 // Text compares without caring about upper/lower case.
 function same(a, b) {
@@ -322,7 +340,10 @@ function evaluate(tree, variables) {
       case 'name': {
         if (!vars.has(node.name)) throw new FormulaError(`Unknown name "${node.text}". You can use: ${[...vars.keys()].join(', ')}.`, node.line, node.column);
         const value = vars.get(node.name);
-        if (value === null || value === undefined) throw new FormulaError(`${node.text} isn't known for this item (e.g. no recipe cost).`, node.line, node.column);
+        if (value === null || value === undefined) {
+          if (node.name === 'categorycost') throw new FormulaError(`${node.text} isn't known: no product in this one's category has a cost for this size.`, node.line, node.column);
+          throw new FormulaError(`${node.text} isn't known for this item (e.g. no recipe cost).`, node.line, node.column);
+        }
         return value;
       }
       case 'if': {

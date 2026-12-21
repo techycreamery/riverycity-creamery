@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import PaneDivider from './PaneDivider';
 import { currency, shortDate } from './adminApi';
 import { uploadFile } from './MediaManager';
 
@@ -269,6 +270,7 @@ function ExperimentsPanel({ request, authHeaders, can = () => true }) {
 
       {form ? (
         <form className="admin-card admin-split-detail admin-form-card messages-editor" onSubmit={save}>
+          <PaneDivider name="experiments" />
           <div className="admin-panel-head">
             <h2>{form.name || 'New test'}</h2>
             <button type="button" className="admin-button" onClick={close}>Close</button>
