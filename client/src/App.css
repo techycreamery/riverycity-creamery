@@ -7922,3 +7922,14 @@ button.admin-row > .admin-row-side { max-width: 100%; margin-left: auto; }
 /* A window opened from the list side sits over the open item, not under it. */
 .admin-split-list:has(.admin-dialog-backdrop, .new-order-backdrop) { z-index: 60; }
 :where(.admin-layout) :where(select:not([class])) { font: inherit; font-weight: 400; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; color: inherit; }
+
+/* ---- Page not found ---- */
+.not-found { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 48px; align-items: center; padding: 32px 0 56px; }
+.not-found-text { display: grid; gap: 18px; justify-items: start; }
+.not-found-text h1, .not-found-text p { margin: 0; }
+.not-found-text p { font-size: 1.1rem; line-height: 1.6; max-width: 36ch; }
+.not-found-actions { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+.not-found-scene { display: block; width: 100%; height: auto; border: 3px solid #073a50; border-radius: 28px; box-shadow: 6px 6px 0 #ff8fa3; }
+@media (max-width: 800px) {
+  .not-found { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 20px 0 40px; }
+}

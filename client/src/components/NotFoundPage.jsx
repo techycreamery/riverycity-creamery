@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import DragonKnightScene from './DragonKnightScene';
 import Footer from './Footer';
 import SiteHeader from './SiteHeader';
 
@@ -18,13 +19,17 @@ function NotFoundPage({ openCart, cartCount = 0 }) {
       <main className="account-hero">
         <div className="section">
           <SiteHeader openCart={openCart} cartCount={cartCount} />
-          <div className="account-page-grid">
-            <div className="account-card">
-              <h1>We can’t find that page.</h1>
-              <p>The link may be old or mistyped. The ice cream is still here.</p>
-              <a className="button button-primary" href="/order">See the menu</a>
-              <a className="account-inline-link" href="/">Go to the home page</a>
+          <div className="not-found">
+            <div className="not-found-text">
+              <span className="eyebrow">Page not found · 404</span>
+              <h1>This page went pfft.</h1>
+              <p>Our knight looked everywhere for it. All they found was a dragon, and now the scoop is gone too.</p>
+              <div className="not-found-actions">
+                <a className="button button-primary" href="/order">Get another scoop</a>
+                <a className="account-inline-link" href="/">Go to the home page</a>
+              </div>
             </div>
+            <DragonKnightScene className="not-found-scene" />
           </div>
         </div>
       </main>
