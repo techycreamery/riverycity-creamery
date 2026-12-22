@@ -53,7 +53,7 @@ function LiveOrdersPage() {
     <main className="account-hero live-orders-page">
       <div className="section">
         <div className="checkout-bar">
-          <a className="brand" href="/">
+          <a className="brand" href="/" aria-label="Steel Barrel Creamery home">
             <img className="brand-wordmark brand-lockup" src={textLogo} alt="Steel Barrel Creamery" />
           </a>
           <a className="confirmation-menu-link" href="/order">Back to menu</a>

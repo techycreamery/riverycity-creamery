@@ -27,7 +27,7 @@ function AccountSignInPage({ openCart, cartCount = 0 }) {
           <SiteHeader openCart={openCart} cartCount={cartCount} />
           <div className="account-page-grid">
             <div className="account-card">
-              <h2>{error ? "That link didn't work" : 'Signing you in...'}</h2>
+              <h1>{error ? "That link didn't work" : 'Signing you in...'}</h1>
               {error ? (
                 <>
                   <p className="account-error">{error}</p>

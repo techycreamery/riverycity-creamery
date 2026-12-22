@@ -240,7 +240,7 @@ function RewardsPanel({ request }) {
                 <span className="admin-row-main">
                   <strong>{plan.name}</strong>
                   <span>{plan.levels.map((level) => `${level.cost} ${plan.unit} → ${level.title}`).join(' · ')}</span>
-                  <span>{numbers.members || 0} customers · {numbers.rewards || 0} rewards given</span>
+                  <span>{numbers.members || 0} customer{numbers.members === 1 ? '' : 's'} · {numbers.rewards || 0} reward{numbers.rewards === 1 ? '' : 's'} given</span>
                 </span>
                 <span className="admin-row-side">
                   <span className={`admin-pill ${status.pill}`}>{status.label}</span>

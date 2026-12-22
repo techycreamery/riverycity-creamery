@@ -286,9 +286,9 @@ function SalesPanel({ request, onLook }) {
               <h3>Sizes</h3>
               <BarList rows={data.sizes} value={(row) => row.quantity} extra={(row) => currency(row.sales)} />
               <h3>Pickup or delivery</h3>
-              <BarList rows={data.fulfillment} value={(row) => row.sales} format={currency} extra={(row) => `${row.orders} orders`} />
+              <BarList rows={data.fulfillment} value={(row) => row.sales} format={currency} extra={(row) => `${row.orders} order${row.orders === 1 ? '' : 's'}`} />
               <h3>Where they ordered</h3>
-              <BarList rows={data.channels} value={(row) => row.sales} format={currency} extra={(row) => `${row.orders} orders`} />
+              <BarList rows={data.channels} value={(row) => row.sales} format={currency} extra={(row) => `${row.orders} order${row.orders === 1 ? '' : 's'}`} />
             </div>
           </div>
 

@@ -563,7 +563,7 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
                   </p>
                 );
               })()}
-              <textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Only staff see these." />
+              <textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} aria-label="Staff notes" placeholder="Only staff see these." />
               <div className="admin-actions">
                 <button type="button" className="admin-button" onClick={saveNotes} disabled={notes === (selected.adminNotes || '')}>
                   Save notes

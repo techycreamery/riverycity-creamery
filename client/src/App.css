@@ -2401,6 +2401,7 @@ textarea {
   gap: 14px;
 }
 
+.account-card h1,
 .account-card h2 {
   margin: 0;
   color: var(--navy);
@@ -7492,7 +7493,7 @@ body.size-sheet-open .cart-total-bar {
 .variant-options { display: grid; gap: 8px; margin: 6px 0 12px; padding: 10px 12px; border-radius: 12px; background: #f4f8fa; }
 .variant-option { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .variant-option-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-@container (max-width: 720px) {
+@container (max-width: 859.98px) {
   .purchase-lines .purchase-lines-head { display: none; }
   .purchase-lines .purchase-lines-row,
   .purchase-lines.is-bought .purchase-lines-row { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px; border: 1px solid rgba(7, 58, 80, 0.12); border-radius: 12px; }
@@ -7502,7 +7503,7 @@ body.size-sheet-open .cart-total-bar {
   .purchase-lines .purchase-lines-actions { justify-content: flex-end; }
 }
 .variant-option { grid-template-columns: minmax(70px, 120px) minmax(0, 1fr) auto; }
-@container (max-width: 720px) {
+@container (max-width: 859.98px) {
   .purchase-lines [data-label] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .purchase-lines [data-label]::before { content: attr(data-label); flex-basis: 100%; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #5b7480; }
   .purchase-lines .purchase-lines-price input { flex: 1; }
@@ -7511,10 +7512,13 @@ body.size-sheet-open .cart-total-bar {
 }
 
 /* ---- Stock that keeps itself up to date ---- */
-.purchase-lines .purchase-lines-row { grid-template-columns: 40px minmax(90px, 1.2fr) 80px minmax(140px, 1.4fr) 60px minmax(70px, 0.8fr) 64px 104px 36px auto; }
-.purchase-lines.is-bought .purchase-lines-row { grid-template-columns: minmax(110px, 1.4fr) 84px 84px 52px minmax(70px, 0.8fr) 64px 104px 36px auto; }
+/* One line per size only where there's room; the narrow layout above stacks them. */
+@container (min-width: 860px) {
+  .purchase-lines .purchase-lines-row { grid-template-columns: 40px minmax(90px, 1.2fr) 80px minmax(140px, 1.4fr) 60px minmax(70px, 0.8fr) 64px 104px 36px auto; }
+  .purchase-lines.is-bought .purchase-lines-row { grid-template-columns: minmax(110px, 1.4fr) 84px 84px 52px minmax(70px, 0.8fr) 64px 104px 36px auto; }
+}
 .purchase-lines-levels { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-@container (max-width: 720px) {
+@container (max-width: 859.98px) {
   .purchase-lines .purchase-lines-levels { display: grid; grid-template-columns: 1fr 1fr; grid-column: span 2; }
   .purchase-lines .purchase-lines-levels::before { grid-column: 1 / -1; }
 }
@@ -7878,3 +7882,43 @@ button.pricing-preview-row:hover, button.pricing-preview-row.is-open { backgroun
 .customer-address-form .admin-check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .customer-address-form input { width: 100%; min-width: 0; box-sizing: border-box; }
 .customer-address-moved { background: #eceff1; color: #5d6f78; text-decoration: none; }
+
+/* ---- Back office: everything fits the screen, laptop to phone ---- */
+/* Columns may shrink below their content; :where() lets any screen's own layout win. */
+:where(.admin-layout) :where(.admin-main, .admin-card, .admin-form-card, .admin-rows, .admin-recipe, .setup-page, .users-panel, .rewards-form fieldset, .rewards-form) { grid-template-columns: minmax(0, 1fr); }
+.admin-layout fieldset { min-width: 0; }
+.admin-layout select { max-width: 100%; }
+.admin-segmented { max-width: 100%; overflow-x: auto; }
+.admin-segmented button { flex: none; white-space: nowrap; }
+/* A long right side drops under the name instead of squeezing it. */
+button.admin-row { flex-wrap: wrap; }
+button.admin-row > .admin-row-main { flex: 1 1 150px; }
+button.admin-row > .admin-row-side { max-width: 100%; margin-left: auto; }
+/* Plain text boxes match the rest; anything with its own style keeps it. */
+:where(.admin-layout) :where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [class])) { font: inherit; font-weight: 400; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; box-sizing: border-box; max-width: 100%; }
+:where(.admin-form-card .admin-field-row > label, .admin-form-card > label) > :where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [class])) { width: 100%; }
+@media (max-width: 900px) {
+  .admin-layout .admin-grid-two { grid-template-columns: minmax(0, 1fr); }
+  .admin-layout :where(.pricing-toolbar label, .sales-filter-row) { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+  .admin-layout :where(.admin-table, .admin-pref-table) { display: block; overflow-x: auto; }
+}
+/* Checkout: the help button sits on the left, off the order total. */
+@media (min-width: 901px) { .site-shell:has(.checkout-layout) .order-support-widget { right: auto; left: 20px; justify-items: start; } }
+/* The hidden checkbox behind a pill button must stay inside it. */
+.rewards-form :where(label:has(> input[type='checkbox'], > input[type='radio'])) { position: relative; }
+.rewards-form label > input[type='checkbox'], .rewards-form label > input[type='radio'] { width: auto; max-width: 100%; }
+.rewards-form .rewards-suffix { max-width: 100%; white-space: normal; flex-wrap: wrap; }
+.admin-layout :where(.pricing-panel) { grid-template-columns: minmax(0, 1fr); }
+.admin-assignment-row > *, .setup-todo li { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .admin-assignment-row { flex-wrap: wrap; }
+  .admin-layout .sales-table { display: block; overflow-x: auto; }
+}
+.admin-assignment-row select { flex: 1 1 160px; width: 0; min-width: 160px; }
+.purchase-lines .purchase-lines-row :is(input:not([type='checkbox']), select) { padding-left: 8px; padding-right: 8px; }
+:where(.admin-layout) :where(textarea:not([class])) { font: inherit; font-weight: 400; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; box-sizing: border-box; width: 100%; }
+/* A window opened from the list side sits over the open item, not under it. */
+.admin-split-list:has(.admin-dialog-backdrop, .new-order-backdrop) { z-index: 60; }
+:where(.admin-layout) :where(select:not([class])) { font: inherit; font-weight: 400; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; color: inherit; }

@@ -46,7 +46,7 @@ function SiteHeader({
 
   return (
     <div className={`topbar${mobileMenuOpen ? ' topbar-mobile-open' : ''}`}>
-      <a className="brand" href={brandHref} onClick={closeMobileMenu}>
+      <a className="brand" href={brandHref} aria-label="Steel Barrel Creamery home" onClick={closeMobileMenu}>
         <img className="brand-mark" src={pailLogo} alt="" aria-hidden="true" />
         <img className="brand-wordmark" src={textLogo} alt="Steel Barrel Creamery" />
       </a>

@@ -146,19 +146,19 @@ function CheckoutForm({
         <h2>Customer Information</h2>
         <label>
           First Name
-          <input name="firstName" value={form.firstName} onChange={handleChange} required />
+          <input name="firstName" autoComplete="given-name" value={form.firstName} onChange={handleChange} required />
         </label>
         <label>
           Last Name
-          <input name="lastName" value={form.lastName} onChange={handleChange} required />
+          <input name="lastName" autoComplete="family-name" value={form.lastName} onChange={handleChange} required />
         </label>
         <label>
           Email
-          <input type="email" name="email" value={form.email} onChange={handleChange} required />
+          <input type="email" name="email" autoComplete="email" value={form.email} onChange={handleChange} required />
         </label>
         <label>
           Phone
-          <input name="phone" value={form.phone} onChange={handleChange} required />
+          <input type="tel" name="phone" autoComplete="tel" value={form.phone} onChange={handleChange} required />
         </label>
       </section>
 
@@ -435,6 +435,7 @@ function CheckoutForm({
 
 function CheckoutPage({ onOrderComplete }) {
   const [cart, setCart] = useState(() => readCart());
+  const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   // Signed in: start with their name, email and phone.
   const [signedIn] = useState(() => readCustomerSession()?.customer || null);
   const [form, setForm] = useState({
@@ -1051,7 +1052,7 @@ function CheckoutPage({ onOrderComplete }) {
       <section className="account-hero">
         <div className="section">
           <div className="checkout-bar">
-            <a className="brand" href="/">
+            <a className="brand" href="/" aria-label="Steel Barrel Creamery home">
               <img className="brand-wordmark brand-lockup" src={textLogo} alt="Steel Barrel Creamery" />
             </a>
             <div className="checkout-links">
@@ -1100,7 +1101,7 @@ function CheckoutPage({ onOrderComplete }) {
               <div className="order-card">
                 <div className="order-card-head">
                   <h3>Order Summary</h3>
-                  <span>{cart.reduce((sum, item) => sum + item.quantity, 0)} items</span>
+                  <span>{itemCount} {itemCount === 1 ? 'item' : 'items'}</span>
                 </div>
 
                 <div className="cart-list">
@@ -1110,9 +1111,9 @@ function CheckoutPage({ onOrderComplete }) {
                         <div className="checkout-cart-item-main">
                           <img loading="lazy" decoding="async" className="checkout-cart-item-image" src={getCartItemImage(item)} alt={item.name} />
                           <div>
-                            <strong>{item.name}</strong>
+                            <strong>{item.name === 'Prepacked' && item.flavor ? item.flavor : item.name}</strong>
                             {item.size ? <p className="cart-meta">Size: {item.size}</p> : null}
-                            {item.flavor ? <p className="cart-meta">Flavor: {item.flavor}</p> : null}
+                            {item.flavor && item.name !== 'Prepacked' ? <p className="cart-meta">Flavor: {item.flavor}</p> : null}
                             {item.customizations?.prepacked?.glutenFree || item.customizations?.takeHomeScoops?.glutenFreeCookiesAndCream ? <p className="cart-meta">Gluten-free option selected</p> : null}
                             {item.customizations?.prepacked?.vegan ? <p className="cart-meta">Vegan option selected</p> : null}
                             <p>{item.quantity} x {currency(item.price)}</p>

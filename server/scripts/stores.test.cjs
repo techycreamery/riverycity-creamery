@@ -153,6 +153,11 @@ test('stores: staff orders check hours unless staff choose outside hours', async
   const allowed = await call('POST', '/api/admin/orders', { ...body, outsideHours: true }, ownerToken);
   assert.equal(allowed.status, 201, JSON.stringify(allowed.body));
   assert.equal(allowed.body.order.storeName, 'Steel Barrel Southgate');
+
+  // An order's id alone never shows it: it holds the customer's name, phone and address.
+  const open = await fetch(`http://127.0.0.1:${server.address().port}/api/orders/${allowed.body.order.id}`);
+  assert.equal(open.status, 404);
+  assert.doesNotMatch(await open.text(), /4065550123/);
 });
 
 test('stores: the last active store can\'t be switched off or removed', async () => {

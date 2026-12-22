@@ -97,18 +97,7 @@ router.post('/lookup', async (req, res) => {
   }
 });
 
-// GET /api/orders/:id
-router.get('/:id', async (req, res) => {
-  try {
-    const order = mongoose.connection.readyState === 1
-      ? await Order.findById(req.params.id)
-      : inMemoryOrders.getOrderById(req.params.id);
-
-    if (order) res.json(order);
-    else res.status(404).json({ message: 'Order not found' });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
+// There is no public GET /api/orders/:id: an order holds the customer's name, phone
+// and address. Customers use /lookup or their account; staff use /api/admin/orders.
 
 module.exports = router;

@@ -41,7 +41,7 @@ function OrderCompletePage({ order } = {}) {
       <main className="account-hero order-complete-page">
         <div className="section">
           <div className="checkout-bar">
-            <a className="brand" href="/">
+            <a className="brand" href="/" aria-label="Steel Barrel Creamery home">
               <img className="brand-wordmark brand-lockup" src={textLogo} alt="Steel Barrel Creamery" />
             </a>
             <a className="confirmation-menu-link" href="/order">Back to menu</a>
@@ -102,8 +102,8 @@ function OrderCompletePage({ order } = {}) {
                       <li key={`${item.productId || item.name}-${index}`}>
                         <img loading="lazy" decoding="async" src={getCartItemImage({ ...item, id: item.productId })} alt="" />
                         <div className="confirmation-item-copy">
-                          <strong>{item.name}</strong>
-                          {item.flavor ? <span>{item.flavor}</span> : null}
+                          <strong>{item.name === 'Prepacked' && item.flavor ? item.flavor : item.name}</strong>
+                          {item.flavor && item.name !== 'Prepacked' ? <span>{item.flavor}</span> : null}
                           {item.size ? <span>{item.size}</span> : null}
                           {item.customizations?.prepacked?.glutenFree || item.customizations?.takeHomeScoops?.glutenFreeCookiesAndCream ? <span>Gluten-free option selected</span> : null}
                           {item.customizations?.prepacked?.vegan ? <span>Vegan option selected</span> : null}

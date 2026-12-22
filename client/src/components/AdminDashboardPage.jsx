@@ -203,8 +203,25 @@ function AdminDashboardPage() {
     if (id !== activeTab && !(await confirmLeave())) return;
     setActiveTab(id);
     setNavOpen(false);
-    window.history.replaceState(null, '', `#${encodeURIComponent(id)}`);
+    // Each screen is a step the browser's Back button can return to.
+    if (id !== activeTab) window.history.pushState(null, '', `#${encodeURIComponent(id)}`);
   };
+
+  // Back, Forward, or a changed address: show that screen, unless there are unsaved changes to keep.
+  useEffect(() => {
+    const onHistory = async () => {
+      const id = readTab();
+      if (id === activeTab) return;
+      if (await confirmLeave()) {
+        setActiveTab(id);
+        setNavOpen(false);
+      } else {
+        window.history.pushState(null, '', `#${encodeURIComponent(activeTab)}`);
+      }
+    };
+    window.addEventListener('popstate', onHistory);
+    return () => window.removeEventListener('popstate', onHistory);
+  }, [activeTab]);
 
   const openOrder = (orderId) => {
     setFocusOrderId(orderId);

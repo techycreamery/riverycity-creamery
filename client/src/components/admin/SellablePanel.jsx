@@ -559,7 +559,7 @@ function SellablePanel({ request, canEdit, authHeaders }) {
           </div>
         ) : null}
         <div className="sellable-search-row">
-          <input className="admin-search" type="search" placeholder="Search name, category, SKU or supplier" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input className="admin-search" type="search" aria-label="Search name, category, SKU or supplier" placeholder="Search name, category, SKU or supplier" value={search} onChange={(event) => setSearch(event.target.value)} />
           <select value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort products">
             <option value="name">Name A–Z</option>
             <option value="ordered">Most ordered</option>

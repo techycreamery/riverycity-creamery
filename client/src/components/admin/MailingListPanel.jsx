@@ -147,7 +147,7 @@ function MailingListPanel({ request }) {
             {importFile ? `Loaded ${importFile}. Choose another…` : 'Choose a spreadsheet…'}
             <input type="file" accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={pickSheet} hidden />
           </label>
-          <textarea rows={6} value={importText} onChange={(event) => setImportText(event.target.value)} placeholder={'Jane Smith, jane@example.com, 406-555-0100'} />
+          <textarea rows={6} value={importText} onChange={(event) => setImportText(event.target.value)} aria-label="People to add, one per line" placeholder={'Jane Smith, jane@example.com, 406-555-0100'} />
           <label className="admin-inline-check">
             <input type="checkbox" checked={importSms} onChange={(event) => setImportSms(event.target.checked)} /> They agreed to texts too (only if the sheet had a text consent line they signed)
           </label>
@@ -177,7 +177,7 @@ function MailingListPanel({ request }) {
         <p className="admin-muted">
           "Email everyone" puts the list in BCC so people don't see each other's addresses. People who ticked a marketing box at checkout are added automatically.
         </p>
-        <input className="admin-search" type="search" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input className="admin-search" type="search" aria-label="Search the mailing list" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} />
         <label className="admin-inline-check">
           <input type="checkbox" checked={showUnsubscribed} onChange={(event) => setShowUnsubscribed(event.target.checked)} /> Show unsubscribed
         </label>

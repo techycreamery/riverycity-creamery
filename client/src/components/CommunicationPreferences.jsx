@@ -43,10 +43,12 @@ export default function CommunicationPreferences({ email = '', standalone = fals
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
   }
+  // The page's main heading on its own page; a section heading inside the account page.
+  const Title = standalone ? 'h1' : 'h2';
   if (unsubscribe) {
     const options = { orders: 'Order confirmations', marketing: 'Marketing emails', both: 'Both types of email' };
     return <section className="account-card communication-preferences">
-      <h2>{stopped ? 'You’re unsubscribed' : 'Unsubscribe from emails'}</h2>
+      <Title>{stopped ? 'You’re unsubscribed' : 'Unsubscribe from emails'}</Title>
       {stopped ? (
         <p role="status">{options[scope]} turned off. We saved your choice.</p>
       ) : (
@@ -69,7 +71,7 @@ export default function CommunicationPreferences({ email = '', standalone = fals
   }
   const labels = { orderEmail: 'Email order confirmations', orderSms: 'Text order confirmations', marketingEmail: 'Email me flavors, offers, and creamery news' };
   return <section className="account-card communication-preferences">
-    <h2>Communication preferences</h2>
+    <Title>Communication preferences</Title>
     <p>Choose how you hear from Steel Barrel Creamery. Marketing is optional and separate from order confirmations.</p>
     <form onSubmit={submit}>
       {preferences ? <>

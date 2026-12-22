@@ -702,10 +702,10 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
           </div>
         ) : null}
         {equipmentMode ? (
-          <input className="admin-search" type="search" placeholder="Search name, category or location" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input className="admin-search" type="search" aria-label="Search name, category or location" placeholder="Search name, category or location" value={search} onChange={(event) => setSearch(event.target.value)} />
         ) : (
           <div className="catalog-filter-row">
-            <input className="admin-search" type="search" placeholder="Search name, category or supplier" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input className="admin-search" type="search" aria-label="Search name, category or supplier" placeholder="Search name, category or supplier" value={search} onChange={(event) => setSearch(event.target.value)} />
             <select value={usedFilter} onChange={(event) => setUsedFilter(event.target.value)} aria-label="Filter by where it's used" className={usedFilter !== 'all' ? 'is-active' : ''}>
               <option value="all">All</option>
               <option value="products">Used in products</option>

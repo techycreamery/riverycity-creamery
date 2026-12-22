@@ -83,7 +83,7 @@ export function StockTable({ items, onOpen, onSaveStock }) {
             </button>
           ))}
         </div>
-        <input className="admin-search" type="search" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input className="admin-search" type="search" aria-label="Search stock" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} />
       </div>
       <p className="admin-muted inventory-hint">Type a new amount in On hand and press Enter. When something reaches 0, an "Order more" task is added to Tasks.</p>
       <div className="inventory-table-wrap">

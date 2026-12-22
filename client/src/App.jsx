@@ -36,6 +36,7 @@ const ResetPasswordPage = lazy(() => import('./components/ResetPasswordPage'));
 const RateOrderPage = lazy(() => import('./components/RateOrderPage'));
 const AdminLoginPage = lazy(() => import('./components/AdminLoginPage'));
 const AdminDashboardPage = lazy(() => import('./components/AdminDashboardPage'));
+const NotFoundPage = lazy(() => import('./components/NotFoundPage'));
 const PartyOrdersPage = lazy(() => import('./components/PartyOrdersPage'));
 const LiveOrdersPage = lazy(() => import('./components/LiveOrdersPage'));
 const AdminSetupPage = lazy(() => import('./components/AdminSetupPage'));
@@ -123,7 +124,7 @@ const PAGE_TITLES = {
   '/reset-password': 'Reset password',
   '/signup': 'Sign up',
   '/account': 'My account',
-  '/account/edit': 'Edit my account',
+  '/account/edit': 'Change your order',
   '/account/link': 'Link my account',
   '/account/signin': 'Sign in',
   '/admin/login': 'Back office sign in',
@@ -137,6 +138,7 @@ function pageTitle(pathname) {
     || (pathname.startsWith('/pay/') && 'Pay for your order')
     || (pathname.startsWith('/subscribe/') && 'Subscribe')
     || (pathname.startsWith('/schedule/') && 'Your delivery schedule')
+    || (pathname !== '/' && 'Page not found')
     || '';
   return name ? `${name} · ${SITE_NAME}` : SITE_NAME;
 }
@@ -353,9 +355,11 @@ function App() {
     [cartCount]
   );
 
-  let page = <HomePage {...sharedPageProps} />;
+  let page = <NotFoundPage {...sharedPageProps} />;
 
-  if (pathname === '/order') {
+  if (pathname === '/') {
+    page = <HomePage {...sharedPageProps} />;
+  } else if (pathname === '/order') {
     page = <OrderPage {...sharedPageProps} />;
   } else if (pathname === '/checkout') {
     // While a placed order is being changed, the cart's items belong to that order.

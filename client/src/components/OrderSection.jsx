@@ -685,6 +685,7 @@ function OrderSection({
                 className="flavor-filter-input"
                 type="search"
                 placeholder="Search products or flavors"
+                aria-label="Search products or flavors"
                 value={filterText}
                 onChange={(event) => setFilterText(event.target.value)}
               />
