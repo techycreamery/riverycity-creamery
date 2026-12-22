@@ -69,3 +69,18 @@ test('checks: street needed, ZIP must be 5 digits, no duplicates, only their own
   await addresses.remove(KEY, extra._id);
   assert.equal((await addresses.listFor(KEY)).some((entry) => entry.street === '5 Pine Ln'), false);
 });
+
+test('checkout: moved-out addresses are left out, and "street, unit" counts as the saved address', async () => {
+  const key = 'lee@example.test';
+  const saved = await addresses.add(key, { street: '7 Elm St', unit: 'Apt 3', city: 'Missoula', state: 'MT', zip: '59801' }, { primary: true });
+  const old = await addresses.add(key, { street: '1 Old Rd', zip: '59802' });
+  await addresses.moveOut(key, old._id);
+  const links = await addresses.syncFromOrders(key, [order('a1', '7 Elm St, Apt 3', '59801', '2026-04-01T10:00:00Z'), order('a2', '7 Elm St', '59801', '2026-05-01T10:00:00Z')]);
+  assert.equal(links.get('a1'), saved._id);
+  assert.equal(links.get('a2'), saved._id);
+  const picks = await addresses.forCheckout(key);
+  assert.equal(picks.length, 1);
+  assert.equal(picks[0].line, '7 Elm St, Apt 3, Missoula, MT 59801');
+  assert.equal(picks[0].current, true);
+  assert.equal((await addresses.listFor(key)).find((entry) => entry._id === saved._id).orderCount, 2);
+});

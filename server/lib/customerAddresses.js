@@ -131,6 +131,8 @@ async function syncFromOrders(customerKey, orders) {
   if (!customerKey) return new Map();
   const existing = await docs.list({ customerKey });
   const byKey = new Map(existing.map((entry) => [matchKey(entry.street, entry.zip), entry]));
+  // Checkout sends a saved address as "street, unit": that's the same place.
+  for (const entry of existing) if (entry.unit) byKey.set(matchKey(`${entry.street} ${entry.unit}`, entry.zip), entry);
   const seen = new Map(); // matchKey → { first, last, count, street, zip }
   const links = new Map();
   for (const order of orders) {
@@ -150,7 +152,22 @@ async function syncFromOrders(customerKey, orders) {
     entry.orderIds.push(String(order._id));
     seen.set(key, entry);
   }
+  // Two spellings of one saved address (with and without the unit) count together.
+  const merged = new Map();
   for (const [key, used] of seen) {
+    const target = byKey.get(key);
+    const mergeKey = target ? `id:${target._id}` : key;
+    const prior = merged.get(mergeKey);
+    if (!prior) merged.set(mergeKey, { ...used, key });
+    else {
+      prior.count += used.count;
+      prior.orderIds.push(...used.orderIds);
+      if (used.first && (!prior.first || used.first < prior.first)) prior.first = used.first;
+      if (used.last && (!prior.last || used.last > prior.last)) prior.last = used.last;
+    }
+  }
+  for (const used of merged.values()) {
+    const key = used.key;
     let doc = byKey.get(key);
     if (!doc) {
       doc = await docs.insert({ customerKey, label: '', street: used.street, unit: '', city: '', state: '', zip: used.zip, instructions: '', primary: false, movedOutAt: null, orderCount: used.count, firstUsedAt: used.first, lastUsedAt: used.last, source: 'orders', updatedBy: '' });
@@ -162,6 +179,13 @@ async function syncFromOrders(customerKey, orders) {
   return links;
 }
 
+// What a customer sees and picks at checkout: where they can still get deliveries.
+async function forCheckout(customerKey) {
+  return (await listFor(customerKey))
+    .filter((entry) => !entry.movedOut)
+    .map((entry) => ({ id: entry._id, label: entry.label, street: entry.street, unit: entry.unit, city: entry.city, state: entry.state, zip: entry.zip, instructions: entry.instructions, current: entry.current, line: line(entry) }));
+}
+
 // One line, for lists: "12 Main St, Apt 4, Missoula, MT 59801".
 function line(address) {
   if (!address) return '';
@@ -169,4 +193,4 @@ function line(address) {
   return [address.street, address.unit, cityState].filter(Boolean).join(', ');
 }
 
-module.exports = { listFor, current, add, edit, makeCurrent, moveOut, remove, syncFromOrders, matchKey, line, AddressError };
+module.exports = { forCheckout, listFor, current, add, edit, makeCurrent, moveOut, remove, syncFromOrders, matchKey, line, AddressError };

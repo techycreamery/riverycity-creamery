@@ -8,7 +8,7 @@ import { useStores, addressLine } from './storeChoice';
 import { getCartItemImage } from './cartImages';
 import { savePartyOrderOnDevice } from '../lib/partyOrders';
 import { saveOrderConfirmation } from '../lib/orderConfirmation';
-import { readCustomerSession } from './customerSession';
+import { readCustomerSession, accountRequest } from './customerSession';
 import { clearPendingCode, pendingCode } from './checkoutPerks';
 
 const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '';
@@ -125,9 +125,14 @@ function CheckoutForm({
   paymentIntentStatus,
   paymentIntentMessage,
   deliveryZipMessage,
+  savedAddresses = [],
+  savedAddressId = '',
+  onPickAddress,
   pricing
 }) {
   const partyNight = Boolean(pricing?.partyNight);
+  // Typing an address (no saved ones, or "A different address").
+  const typing = !savedAddresses.length || !savedAddresses.some((entry) => entry.id === savedAddressId);
   const freeOrder = !partyNight && paymentIntentStatus === 'free';
   const deliveryClosed = pricing ? !pricing.deliveryOpen : false;
   const stripe = useStripe();
@@ -218,10 +223,35 @@ function CheckoutForm({
           ) : null}
         </label>
         {form.fulfillmentMethod === 'delivery' ? (
-          <label>
-            Delivery address
-            <input name="address" value={form.address} onChange={handleChange} placeholder="Street address" required />
-          </label>
+          <>
+            {savedAddresses.length ? (
+              <fieldset className="store-picker saved-addresses">
+                <legend>Deliver to</legend>
+                {savedAddresses.map((entry) => (
+                  <label key={entry.id} className={`store-option${savedAddressId === entry.id ? ' is-selected' : ''}`}>
+                    <input type="radio" name="savedAddress" value={entry.id} checked={savedAddressId === entry.id} onChange={() => onPickAddress(entry)} />
+                    <span>
+                      <strong>{entry.label || (entry.current ? 'Your address' : 'Saved address')}</strong>
+                      <span>{entry.line}</span>
+                      {entry.instructions ? <span className="store-option-today">{entry.instructions}</span> : null}
+                    </span>
+                  </label>
+                ))}
+                <label className={`store-option${typing ? ' is-selected' : ''}`}>
+                  <input type="radio" name="savedAddress" value="" checked={typing} onChange={() => onPickAddress(null)} />
+                  <span>
+                    <strong>A different address</strong>
+                  </span>
+                </label>
+              </fieldset>
+            ) : null}
+            {typing ? (
+              <label>
+                Delivery address
+                <input name="address" value={form.address} onChange={handleChange} placeholder="Street address" autoComplete="street-address" required />
+              </label>
+            ) : null}
+          </>
         ) : (
           <div className="delivery-picker">
             {pickupStores.length > 1 ? (
@@ -262,7 +292,7 @@ function CheckoutForm({
             ) : null}
           </div>
         )}
-        {form.fulfillmentMethod === 'delivery' ? (
+        {form.fulfillmentMethod === 'delivery' && typing ? (
           <label>
             Delivery ZIP code
             <input
@@ -277,6 +307,8 @@ function CheckoutForm({
             />
             {deliveryZipMessage ? <span className="checkout-field-error" role="alert">{deliveryZipMessage}</span> : null}
           </label>
+        ) : form.fulfillmentMethod === 'delivery' && deliveryZipMessage ? (
+          <span className="checkout-field-error" role="alert">{deliveryZipMessage}</span>
         ) : null}
         {form.fulfillmentMethod === 'delivery' ? (
           <div className="delivery-picker">
@@ -433,6 +465,9 @@ function CheckoutPage({ onOrderComplete }) {
   // Server-priced totals: subtotal, delivery fee, discount lines and total.
   const [pricing, setPricing] = useState(null);
   const [deliveryZipMessage, setDeliveryZipMessage] = useState('');
+  // Signed in: their saved delivery addresses to pick from.
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [savedAddressId, setSavedAddressId] = useState('');
   const [codeInput, setCodeInput] = useState('');
   const [appliedCode, setAppliedCode] = useState('');
   const [codeEmail, setCodeEmail] = useState('');
@@ -779,6 +814,38 @@ function CheckoutPage({ onOrderComplete }) {
     setForm((current) => ({ ...current, [name]: event.target.type === 'checkbox' ? event.target.checked : value }));
   };
 
+  // Picking a saved address fills in the street (with the unit) and ZIP; its
+  // delivery notes go into the order notes if those are empty.
+  const pickAddress = (entry) => {
+    setSavedAddressId(entry ? entry.id : 'other');
+    setForm((current) =>
+      entry
+        ? { ...current, address: [entry.street, entry.unit].filter(Boolean).join(', '), deliveryZip: entry.zip || '', notes: current.notes || entry.instructions || '' }
+        : { ...current, address: '', deliveryZip: '' }
+    );
+  };
+
+  useEffect(() => {
+    const token = readCustomerSession()?.token;
+    if (!token) return undefined;
+    let cancelled = false;
+    accountRequest('/addresses', { token })
+      .then((payload) => {
+        if (!cancelled) setSavedAddresses((payload.addresses || []).filter((entry) => entry.street));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Delivery starts with the saved address they picked, or their current one.
+  useEffect(() => {
+    if (form.fulfillmentMethod !== 'delivery' || savedAddressId === 'other' || form.address || !savedAddresses.length) return;
+    pickAddress(savedAddresses.find((entry) => entry.id === savedAddressId) || savedAddresses.find((entry) => entry.current) || savedAddresses[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.fulfillmentMethod, form.address, savedAddresses]);
+
   // Party night: save the order without a card, keep a copy on this device, show the receipt.
   const submitPartyOrder = async () => {
     if (form.fulfillmentMethod === 'pickup' && !parseDateTimeLocal(form.pickupTime)) {
@@ -1010,6 +1077,9 @@ function CheckoutPage({ onOrderComplete }) {
                 paymentIntentStatus={paymentIntentStatus}
                 paymentIntentMessage={paymentIntentMessage}
                 deliveryZipMessage={deliveryZipMessage}
+                savedAddresses={savedAddresses}
+                savedAddressId={savedAddressId}
+                onPickAddress={pickAddress}
                 pricing={pricing}
               />
             </Elements>

@@ -213,6 +213,18 @@ router.get('/account/me', handle(async (req, res) => {
   });
 }));
 
+// ---- Saved delivery addresses, to pick from at checkout ----
+// Their delivery orders fill these in; staff can edit them (Customers > Addresses).
+router.get('/account/addresses', handle(async (req, res) => {
+  const customer = await requireCustomer(req);
+  const customerAddresses = require('../lib/customerAddresses');
+  const key = require('../lib/rewards').keysForCustomer(customer)[0];
+  if (!key) return res.json({ addresses: [] });
+  const mine = (await orders.list()).filter((order) => ownsOrder(customer, order));
+  await customerAddresses.syncFromOrders(key, mine);
+  res.json({ addresses: await customerAddresses.forCheckout(key) });
+}));
+
 // ---- Rewards: choosing a reward from the account ----
 router.post('/account/rewards/:planId/redeem', handle(async (req, res) => {
   const customer = await requireCustomer(req);
