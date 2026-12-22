@@ -1,0 +1,14 @@
+/* Marketing → Message builder: triggers in the list and "When it's sent". */
+.messages-trigger { color: #073a50; font-weight: 600; }
+.messages-when { margin: 0; display: grid; gap: 6px; }
+.messages-when div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; }
+.messages-when dt { color: #4a6573; }
+.messages-when dd { margin: 0; }
+.messages-locked { margin: 0; padding: 8px 12px; border-radius: 10px; background: #f4f8fa; }
+/* Phones and small tablets: the message sits above the list, one pane wide. */
+@media (max-width: 900px) {
+  .admin-layout .admin-split.messages-split { grid-template-columns: minmax(0, 1fr); }
+  .messages-split > .admin-split-list { position: static; max-height: none; }
+  .messages-split > .admin-split-detail { order: -1; }
+  .messages-split .pane-divider { display: none; }
+}

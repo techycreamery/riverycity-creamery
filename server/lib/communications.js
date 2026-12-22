@@ -84,9 +84,9 @@ const templates = () => require('./messageTemplates');
 async function templatedSms(message, order) {
   try {
     if (message.kind === 'sms-auto') {
-      const automation = await templates().listAutomations().then((all) => all.find((entry) => String(entry._id) === message.automationId));
-      if (!automation?.sms?.on) return null;
-      return (await templates().renderAutomation(automation, order)).sms;
+      const automation = await templates().findMessage(message.automationId);
+      if (!automation?.enabled || !automation.sms?.on) return null;
+      return (await templates().renderAutomation(automation, order, { vars: message.vars })).sms;
     }
     const id = message.kind === 'sms' ? 'order-confirmed'
       : message.kind === 'sms-reminder' ? (order.fulfillmentMethod === 'delivery' ? 'reminder-delivery' : 'reminder-pickup')
@@ -102,6 +102,13 @@ async function templatedSms(message, order) {
     if (message.kind === 'sms-auto') throw error;
     return smsBody(message, order);
   }
+}
+
+// Which built-in message a queued one is, for those staff can turn off.
+function builtInFor(message, order) {
+  if (['email', 'sms'].includes(message.kind)) return 'order-confirmed';
+  if (message.kind === 'sms-reminder') return order?.fulfillmentMethod === 'delivery' ? 'reminder-delivery' : 'reminder-pickup';
+  return '';
 }
 
 const queueing = new Set();
@@ -291,7 +298,7 @@ async function processMessage(message, db = store.current(), live = enabled(), n
   }
   if (message.expiresAt && new Date(message.expiresAt) < now) return suppress('expired');
   const profile = await db.prefs.get(message.email);
-  const blocked = isSms && !!(await db.suppressions.get(message.phone))?.blocked;
+  const blocked = isSms && !!(await db.suppressions.get(phoneNumber(message.phone) || message.phone))?.blocked;
   if (!eligible(profile, message.kind, blocked)) return suppress(blocked ? 'phone-opted-out' : 'no-consent');
   const order = message.orderId ? await db.orders.get(message.orderId) : null;
   const askingToRate = ['rate-email', 'sms-rate'].includes(message.kind);
@@ -299,15 +306,25 @@ async function processMessage(message, db = store.current(), live = enabled(), n
     // Asked after pickup or delivery, whether it was paid online or at the counter.
     if (!order || order.status !== 'Completed') return suppress('order-unavailable');
     if (await require('./ratingRequests').fullyRated(order)) return suppress('already-rated');
+  } else if (message.event && message.event !== 'order.status') {
+    // Refunds, store credit and rewards: worded from how things are now, and not
+    // sent if there's nothing left to say (the reward was claimed).
+    if (message.event === 'refund.given' && !order) return suppress('order-unavailable');
+    const { vars, skip } = await templates().eventVars(message, order);
+    if (skip) return suppress(skip);
+    message.vars = vars;
   } else if (message.automationId) {
     // Automatic messages from the builder: only while the order is still at the
     // status that sent it (a "ready" text is wrong once it's been picked up).
     if (!order) return suppress('order-unavailable');
     if (message.wantStatus && order.status !== message.wantStatus) return suppress('status-changed');
   } else if (message.orderId && (!order || order.paymentStatus !== 'succeeded')) return suppress('order-unavailable');
-  if (order && /cancel|refund/i.test(order.status || '') && !(message.automationId && message.wantStatus === order.status)) return suppress('order-cancelled');
+  if (order && message.event !== 'refund.given' && /cancel|refund/i.test(order.status || '') && !(message.automationId && message.wantStatus === order.status)) return suppress('order-cancelled');
   if (order?.paymentTestMode && process.env.NOTIFICATIONS_ALLOW_TEST !== 'true') return suppress('test-payment');
   if (['sms', 'sms-reminder', 'sms-rate'].includes(message.kind) && order.communicationConsent?.orderSms !== true) return suppress('no-consent');
+
+  const builtIn = builtInFor(message, order);
+  if (builtIn && !(await templates().builtInOn(builtIn))) return suppress('message-removed');
 
   if (isSms) {
     const body = await templatedSms(message, order);
@@ -316,13 +333,15 @@ async function processMessage(message, db = store.current(), live = enabled(), n
     const providerId = await sendSms(message.phone, body, message.category);
     return done({ status: 'accepted', body, providerId, acceptedAt: new Date(), sentAt: new Date() });
   }
-  if (message.kind === 'auto-email') {
-    const automation = (await templates().listAutomations()).find((entry) => String(entry._id) === message.automationId);
+  if (['auto-email', 'notice-email', 'auto-marketing'].includes(message.kind)) {
+    const automation = await templates().findMessage(message.automationId);
     if (!automation?.enabled || !automation.email?.on) return suppress('message-removed');
-    const words = await templates().renderAutomation(automation, order);
-    if (!live) return done({ status: 'dry-run', subject: words.subject, body: withFooter(words.text, 'orders', unsubscribeUrl(message.email, 'orders')), sentAt: now });
-    const providerId = await sendEmail(message.email, words.subject, words.text, 'orders', null,
-      (links) => (automation.email.mode === 'html' ? { html: words.html, attachments: [] } : templates().renderAutomation(automation, order, { links }).then((out) => ({ html: out.html, attachments: out.attachments }))));
+    const { vars } = message;
+    const audience = message.kind === 'auto-marketing' ? 'marketing' : 'orders';
+    const words = await templates().renderAutomation(automation, order, { vars });
+    if (!live) return done({ status: 'dry-run', subject: words.subject, body: withFooter(words.text, audience, unsubscribeUrl(message.email, audience)), sentAt: now });
+    const providerId = await sendEmail(message.email, words.subject, words.text, audience, null,
+      (links) => templates().renderAutomation(automation, order, { vars, links }).then((out) => ({ html: out.html, attachments: out.attachments })));
     return done({ status: 'accepted', subject: words.subject, providerId, acceptedAt: new Date() });
   }
   let { subject, text } = emailContent(message, order, live);
@@ -394,6 +413,14 @@ async function queueSmsCampaign({ campaignId, text }, db = store.current(), now 
   return { queued: audience.size, sendAfter, body };
 }
 
+// Reminders for unclaimed rewards: looked for once an hour, only while sending is on.
+let remindedAt = 0;
+async function remind() {
+  if (!enabled() || Date.now() - remindedAt < HOUR) return;
+  remindedAt = Date.now();
+  await templates().remindUnclaimed();
+}
+
 let running = false;
 async function tick() {
   if (running) return;
@@ -401,6 +428,7 @@ async function tick() {
   const db = store.current();
   try {
     for (const order of await db.orders.unqueued()) await queueOrder(order, db);
+    await remind();
     const live = enabled();
     for (let i = 0; i < 20; i++) {
       // A crash leaves 'sending' for manual reconciliation; never blindly retry an

@@ -197,8 +197,8 @@ function ProductionPanel({ request, onOpenOrder, canEdit = false }) {
       <div className="admin-card">
         <div className="admin-panel-head">
           <div className="info-tip-heading">
-            <h2>Production</h2>
-            <InfoTip label="About production" title="Production">
+            <h2>Schedule</h2>
+            <InfoTip label="About the schedule" title="Schedule">
               <span>Everything the orders in the schedule still need, added up. Choose <strong>Paid orders only</strong> or <strong>Paid and unpaid</strong>, then tick or untick single orders under <strong>Orders</strong>. Orders that are Ready, Out for Delivery, Completed or Cancelled aren&rsquo;t listed.</span>
               <span>
                 Type how many of each you already have made in <strong>On hand</strong>. They go to the earliest orders first, so <strong>Make by</strong> is when the first order that isn&rsquo;t covered is due.

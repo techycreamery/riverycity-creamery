@@ -44,10 +44,13 @@ function choices(input = {}) {
   return { orderEmail: input.orderEmail !== false, orderSms: input.orderSms === true, marketingEmail: input.marketingEmail === true, marketingSms: input.marketingSms === true, version: VERSION };
 }
 function eligible(profile, kind, smsBlocked = false) {
+  // A refund or store credit notice is about their own money: someone who never set
+  // preferences still gets it; anyone who turned order emails off doesn't.
+  if (kind === 'notice-email' && !profile) return true;
   if (!profile) return false;
   if (['sms', 'sms-reminder', 'sms-rate', 'sms-auto'].includes(kind)) return !!profile.orderSms && !smsBlocked;
   if (['sms-welcome', 'sms-marketing'].includes(kind)) return !!profile.marketingSms && !smsBlocked;
-  if (kind === 'marketing') return profile.marketingEmail && !!profile.verifiedAt && !profile.emailBlocked && !profile.marketingBlocked;
+  if (['marketing', 'auto-marketing'].includes(kind)) return profile.marketingEmail && !!profile.verifiedAt && !profile.emailBlocked && !profile.marketingBlocked;
   if (kind === 'access') return !profile.emailBlocked;
   return profile.orderEmail && !profile.emailBlocked;
 }

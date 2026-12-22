@@ -105,11 +105,12 @@ async function priceOrder(body = {}, options = {}) {
   }
   const wanted = options.storeId || (body.fulfillmentMethod === 'delivery' ? quote?.storeId : body.storeId);
   const storeId = flavorPrices.knownStore(wanted);
-  const priced = await flavorPrices.withStore(storeId, () => priceAt(body, options, quote));
-  return { ...priced, storeId: storeId || (await require('./storeStock').homeStoreId()) };
+  const soldAt = storeId || (await require('./storeStock').homeStoreId());
+  const priced = await flavorPrices.withStore(storeId, () => priceAt(body, { ...options, soldAt }, quote));
+  return { ...priced, storeId: soldAt };
 }
 
-async function priceAt(body, { requireDeliveryZip = true, paid = false, staff = false, existingCode = '' } = {}, quote = null) {
+async function priceAt(body, { requireDeliveryZip = true, paid = false, staff = false, existingCode = '', existingReferral = null, orderId = '', placedAt = null, soldAt = '' } = {}, quote = null) {
   const items = normalizeItems(body.items, { allowCustom: staff });
   const at = launch.now();
   // Party night: no card payments, so a paid order is never priced as a party order.
@@ -138,6 +139,7 @@ async function priceAt(body, { requireDeliveryZip = true, paid = false, staff = 
   let discountCode = '';
   let discountLines = [];
   let discountCents = 0;
+  let referral = null;
   const requestedCode = String(body.discountCode || '').trim().toUpperCase();
   const keptCode = Boolean(requestedCode) && requestedCode === String(existingCode || '').trim().toUpperCase();
   if ((partyNight || keptCode) && requestedCode === launch.PARTY_NIGHT.code) {
@@ -149,7 +151,18 @@ async function priceAt(body, { requireDeliveryZip = true, paid = false, staff = 
     discountCents = orderOff + feeCents;
   } else if (requestedCode) {
     const definition = await discounts.findCode(requestedCode);
-    if (!definition && keptCode) {
+    // Not a discount code: maybe a friend's referral code.
+    const fromFriend = definition ? null : await require('./referrals').forPricing({
+      code: requestedCode, kept: keptCode, existing: existingReferral, paid: paid && !staff,
+      chargedCents: Math.round(Number(body.total) * 100), feeCents, subtotalCents,
+      email: body.customer?.email || body.email, phone: body.customer?.phone || body.phone, storeId: soldAt, orderId, placedAt
+    });
+    if (fromFriend) {
+      discountCode = fromFriend.code;
+      discountLines = fromFriend.lines;
+      discountCents = fromFriend.cents;
+      referral = { code: fromFriend.code, benefit: fromFriend.benefit };
+    } else if (!definition && keptCode) {
       // The code was deleted since: the order simply loses it.
     } else {
       if (!definition) throw new discounts.DiscountError("That code isn't valid.");
@@ -188,6 +201,7 @@ async function priceAt(body, { requireDeliveryZip = true, paid = false, staff = 
     deliveryFee: feeCents / 100,
     needsDeliveryZip,
     discountCode,
+    referral,
     discounts: discountLines.map((line) => ({ label: line.label, amount: line.amount / 100 })),
     discountTotal: discountCents / 100,
     total: totalCents / 100,
@@ -255,6 +269,7 @@ async function normalizeOrderPayload(body = {}, { paid = false, counter = false 
       subtotal: priced.subtotal,
       deliveryFee: priced.deliveryFee,
       discountCode: priced.discountCode || undefined,
+      referral: priced.referral || undefined,
       discounts: priced.discounts,
       discountTotal: priced.discountTotal,
       total: priced.total

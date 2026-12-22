@@ -677,6 +677,18 @@ function CheckoutPage({ onOrderComplete }) {
     setAppliedCode(next);
   };
 
+  // A code can belong to certain people, so it's checked again if they change who's ordering.
+  useEffect(() => {
+    if (!appliedCode) return undefined;
+    const email = form.email.trim();
+    const phone = form.phone.trim();
+    const timer = setTimeout(() => {
+      if (email !== codeEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) setCodeEmail(email);
+      if (phone !== codePhone && phone.replace(/\D/g, '').length >= 10) setCodePhone(phone);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [appliedCode, form.email, form.phone, codeEmail, codePhone]);
+
   const removeCode = () => {
     setAppliedCode('');
     setCodeInput('');
@@ -1115,7 +1127,7 @@ function CheckoutPage({ onOrderComplete }) {
                 </div>
 
                 <form className="discount-code-form" onSubmit={applyCode}>
-                  <label htmlFor="discount-code">Discount code</label>
+                  <label htmlFor="discount-code">Discount or friend’s code</label>
                   {appliedCode && codeMessage.type === 'success' ? (
                     <div className="discount-code-applied">
                       <span>{appliedCode}</span>
@@ -1134,6 +1146,9 @@ function CheckoutPage({ onOrderComplete }) {
                       <button type="submit" className="button" disabled={!cart.length || codeMessage.type === 'loading'}>Apply</button>
                     </div>
                   )}
+                  {appliedCode && codeMessage.type === 'success' && pricing?.fromFriend ? (
+                    <p className="discount-code-message" role="status">Your friend earns a reward when your order is completed.</p>
+                  ) : null}
                   {codeMessage.text && !(appliedCode && codeMessage.type === 'success') ? (
                     <p className={`discount-code-message discount-code-message-${codeMessage.type}`} role="status">{codeMessage.text}</p>
                   ) : null}

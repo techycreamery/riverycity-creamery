@@ -83,7 +83,11 @@ async function refund(order, { amountCents, method, reason, by, customerKey }) {
   const total = refundedCents({ refunds });
   const refundStatus = total >= paidCents(order) ? 'refunded' : 'partial';
   const text = `${refundStatus === 'refunded' ? 'Refunded' : 'Partly refunded'} ${dollars(amount)} (${METHODS[method]}): ${why}`;
-  return orders.updateWithHistory(order._id, { refunds, refundedAmount: total / 100, refundStatus }, { type: 'refund', by: entry.by, text });
+  const updated = await orders.updateWithHistory(order._id, { refunds, refundedAmount: total / 100, refundStatus }, { type: 'refund', by: entry.by, text });
+  await require('./rewards').onOrderRefunded(updated);
+  // Tells the customer (Message builder → Refund). It never fails the refund.
+  await require('./messageTemplates').onRefund(updated || order, entry);
+  return updated;
 }
 
 module.exports = { refund, METHODS, refundableCents, refundedCents, paidByCard, cardRefundableCents };

@@ -26,6 +26,8 @@ publicRoutes.post('/stores/check-pickup', handle(async (req, res) => {
 }));
 
 const admin = express.Router();
+// Google Maps: keys, distances and delivery routes.
+admin.use(require('./deliveryMapRoutes'));
 
 admin.get('/stores', can(), handle(async (req, res) => {
   res.json({ stores: await stores.list() });

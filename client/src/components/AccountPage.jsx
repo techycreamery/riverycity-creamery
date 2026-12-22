@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import ReferralCode from './ReferralCode';
 import Footer from './Footer';
 import SiteHeader from './SiteHeader';
 import CommunicationPreferences from './CommunicationPreferences';
@@ -39,13 +40,14 @@ function AccountPage({ openCart, cartCount = 0 }) {
   const [credit, setCredit] = useState(null);
   const [codes, setCodes] = useState([]);
   const [rewards, setRewards] = useState([]);
+  const [referral, setReferral] = useState(null);
   const [rewardState, setRewardState] = useState({ busy: '', note: '', error: '' });
   const [photoState, setPhotoState] = useState({ busy: false, error: '' });
   const photoInput = useRef(null);
 
   useEffect(() => {
     if (!session?.token) {
-      window.location.assign('/login');
+      window.location.assign(`/login${window.location.hash === '#rewards' ? '#rewards' : ''}`);
       return;
     }
     accountRequest('/me', { token: session.token })
@@ -55,16 +57,34 @@ function AccountPage({ openCart, cartCount = 0 }) {
         setCredit(payload.storeCredit || null);
         setCodes(payload.discountCodes || []);
         setRewards(payload.rewards || []);
+        setReferral(payload.referral || null);
       })
       .catch((error) => {
         if (error.status === 401) {
           clearCustomerSession();
-          window.location.assign('/login');
+          window.location.assign(`/login${window.location.hash === '#rewards' ? '#rewards' : ''}`);
           return;
         }
         setLoadError(error.message);
       });
   }, [session]);
+
+  // Emails about rewards open /account#rewards; go there once the account has loaded.
+  useEffect(() => {
+    if (!customer || window.location.hash !== '#rewards') return undefined;
+    const go = () => document.getElementById('rewards')?.scrollIntoView({ behavior: 'instant' });
+    go();
+    // Again once photos and the rest of the page have settled, unless they've started scrolling.
+    const timer = setTimeout(go, 700);
+    const stop = () => clearTimeout(timer);
+    window.addEventListener('wheel', stop, { once: true, passive: true });
+    window.addEventListener('touchstart', stop, { once: true, passive: true });
+    return () => {
+      stop();
+      window.removeEventListener('wheel', stop);
+      window.removeEventListener('touchstart', stop);
+    };
+  }, [Boolean(customer)]);
 
   if (!session?.token || !customer) {
     return null;
@@ -316,6 +336,7 @@ function AccountPage({ openCart, cartCount = 0 }) {
 
             <section className="account-card" id="rewards">
               <h2>Rewards</h2>
+              <ReferralCode referral={referral} />
               {!rewards.length ? <p className="account-helper">No rewards running right now. Check back soon!</p> : null}
               {rewards.map((plan) => {
                 const top = plan.next?.cost || plan.levels.at(-1)?.cost || 1;

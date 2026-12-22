@@ -5,6 +5,10 @@ const flavorLinks = require('./flavorLinks');
 // calls these Recipes), 'sellable' (something we sell: ice cream, merchandise,
 // drinks; may use recipes and ingredients) and 'equipment'.
 //
+// An ingredient with supply: true is a shop supply (containers, lids, spoons,
+// napkins): bought, counted and reordered like an ingredient, but listed under
+// Stock > Supplies instead of with the recipe ingredients.
+//
 // A ingredient is bought: cost for a pack size, e.g. $14.00 per 1 gallon.
 // A product is made from ingredients and/or other products (sub-products), and
 // makes a yield, e.g. a batch makes 3 gallons, or a cake makes 1 each.
@@ -363,6 +367,7 @@ function cleanItem(input, existingItems = [], selfId = '') {
 
   if (type === 'ingredient') {
     if (!UNIT_BY_ID[input.unit]) throw new CatalogError('Choose a unit.');
+    item.supply = input.supply === true;
     item.allergens = cleanAllergens(input.allergens);
     item.allergenNote = String(input.allergenNote || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     // The cost can be left blank until it's known; anything made from it then shows "Cost incomplete".

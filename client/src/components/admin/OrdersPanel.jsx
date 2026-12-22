@@ -7,6 +7,7 @@ import MessageHistory from './MessageHistory';
 import ListControls from './ListControls';
 import TagEditor, { TagChips } from './TagEditor';
 import OrderRefunds from './OrderRefunds';
+import AddressMap from './AddressMap';
 import { emailShortcut } from '../../lib/manualEmail';
 import { orderSorts, visibleOrders } from './listOptions';
 import { currency, customerName, itemLine, shortDate, whenLabel } from './adminApi';
@@ -431,6 +432,9 @@ function OrdersPanel({ request, onCompose, onAddTask, focusOrderId, onRefreshOve
                   </>
                 ) : null}
               </p>
+              {selected.fulfillmentMethod === 'delivery' && selected.customer?.address ? (
+                <AddressMap key={`${selected._id}|${selected.customer.address}|${selected.deliveryZip}`} load={() => request(`/maps/orders/${selected._id}`)} />
+              ) : null}
               {selected.notes ? <p className="admin-muted">Customer note: {selected.notes}</p> : null}
               <div className="admin-actions">
                 <button type="button" className="admin-button" onClick={() => onCompose({ title: 'Message customer', to: to(selected), subject: `Your Steel Barrel Creamery order #${selected.reference}`, body: `Hi ${selected.customer?.firstName || 'there'}, `, orderId: selected._id, onSent: () => { load(); loadMessages(); } })}>

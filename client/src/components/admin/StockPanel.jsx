@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import SuppliesView from './SuppliesView';
 
 // Inventory > Stock: what's at or under its Low at level (or out) right now, and
 // every change: sold, made, used to make, counted, edited, back from a cancel.
 // Counts change by themselves; Low at and Fill to are set on each ingredient,
-// recipe and product (or a product's size).
+// recipe and product (or a product's size). Supplies (containers, lids, napkins)
+// have their own list here: SuppliesView.
 const REASON_FILTERS = [
   ['', 'All changes'],
   ['sale', 'Sold'],
@@ -19,7 +21,8 @@ const when = (iso) => {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 };
 
-function StockPanel({ request, onOpenOrder }) {
+function StockPanel({ request, onOpenOrder, canEdit = false, canStock = canEdit }) {
+  const [view, setView] = useState('changes');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [reason, setReason] = useState('');
@@ -42,15 +45,35 @@ function StockPanel({ request, onOpenOrder }) {
     return (data?.moves || []).filter((entry) => (!reason || entry.reason === reason) && (!words || entry.name.toLowerCase().includes(words)));
   }, [data, reason, search]);
 
+  const viewSwitch = (
+    <div className="admin-segmented" role="group" aria-label="Stock view">
+      {[['changes', 'Low and history'], ['supplies', 'Supplies']].map(([id, label]) => (
+        <button key={id} type="button" className={view === id ? 'is-active' : ''} aria-pressed={view === id} onClick={() => { setView(id); if (id === 'changes') load(); }}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (view === 'supplies') {
+    return (
+      <section className="admin-panel stock-panel">
+        {viewSwitch}
+        <SuppliesView request={request} canEdit={canEdit} canStock={canStock} />
+      </section>
+    );
+  }
+
   if (!data) return <section className="admin-panel">{error ? <p className="account-error">{error}</p> : <p className="admin-muted">Loading stock…</p>}</section>;
 
   return (
     <section className="admin-panel stock-panel">
+      {viewSwitch}
       <div className="admin-panel-header">
         <div>
           <h2>Stock</h2>
           <p className="admin-muted">
-            Counts change by themselves: sales take off what&rsquo;s sold when an order is ready, and &ldquo;Made&rdquo; in Production adds what was made and takes off what went into it. Set &ldquo;Low at&rdquo; on an ingredient, recipe or product size to get a task when it runs low.
+            Counts change by themselves: sales take off what&rsquo;s sold when an order is ready, and &ldquo;Made&rdquo; in the Schedule adds what was made and takes off what went into it. Set &ldquo;Low at&rdquo; on an ingredient, recipe or product size to get a task when it runs low.
           </p>
         </div>
         <button type="button" className="admin-button" onClick={load}>

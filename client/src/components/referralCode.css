@@ -1,0 +1,10 @@
+.referral-code { display: grid; gap: 8px; padding: 14px 16px; margin: 0 0 14px; border: 1px dashed #c97b47; border-radius: 14px; background: #fdf8ee; color: #073a50; }
+.referral-code-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.referral-code code { font-family: 'DM Mono', ui-monospace, monospace; font-size: 1.15rem; font-weight: 700; letter-spacing: 0.04em; }
+.referral-code button { font: inherit; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(7, 58, 80, 0.35); background: #fff; color: #073a50; cursor: pointer; }
+.referral-code button:hover { background: #f1f6f8; }
+.referral-code ul { margin: 0; padding-left: 18px; font-size: 0.92rem; }
+.referral-code > span { font-size: 0.9rem; }
+.referral-code > span:empty { display: none; }
+/* Links to /account#rewards stop below the sticky header. */
+#rewards { scroll-margin-top: 90px; }

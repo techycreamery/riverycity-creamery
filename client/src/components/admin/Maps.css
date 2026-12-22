@@ -1,0 +1,27 @@
+/* Google Maps in the back office: map cards and the Deliveries screen. */
+.maps-canvas { display: block; width: 100%; height: 260px; border: 1px solid rgba(12, 41, 64, 0.14); border-radius: 10px; background: #eef4f6; }
+.maps-card { display: grid; gap: 10px; margin: 10px 0; }
+.maps-card p, .maps-distance { margin: 0; }
+.maps-warning { color: #8a4b00; font-size: 0.9rem; margin: 0; }
+.deliveries-page { display: grid; gap: 16px; min-width: 0; }
+.deliveries-days { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+.deliveries-days label { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.deliveries-run { container-type: inline-size; }
+.deliveries-run h3 { margin: 0; }
+.deliveries-run .admin-panel-head { flex-wrap: wrap; }
+.deliveries-body { display: grid; gap: 16px; margin-top: 10px; }
+.deliveries-stops { list-style: none; margin: 0; padding: 0; }
+.deliveries-stops li { display: grid; grid-template-columns: 20px 30px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 12px 0; border-top: 1px solid rgba(12, 41, 64, 0.1); }
+.deliveries-stops input[type='checkbox'] { width: 18px; height: 18px; margin: 5px 0 0; }
+.deliveries-number { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #073a50; color: #fff; font-weight: 700; font-size: 0.9rem; }
+.deliveries-stops li.is-skipped .deliveries-number { background: #dfe8ec; color: #41596a; }
+.deliveries-stop, .deliveries-stop-main { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.deliveries-stop .admin-muted { margin: 0; }
+.deliveries-address { text-decoration: underline; text-underline-offset: 3px; }
+.deliveries-leg { font-size: 0.85rem; font-weight: 700; color: #0f6893; }
+.deliveries-move { display: flex; gap: 4px; }
+.deliveries-move .admin-button { padding: 6px 10px; }
+@container (min-width: 820px) {
+  .deliveries-body.has-map { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .deliveries-body.has-map .maps-canvas { height: 460px; position: sticky; top: 16px; }
+}

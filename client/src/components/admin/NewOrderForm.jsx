@@ -279,9 +279,9 @@ function NewOrderForm({ request, onClose, onCreated, editOrder = null, canRefund
       waiveDeliveryFee,
       discountCode: discountCode.trim(),
       staffDiscount: Number(staffDiscount.amount) > 0 ? { amount: Number(staffDiscount.amount), reason: staffDiscount.reason } : undefined,
-      customer: { email: customer.email }
+      customer: { email: customer.email, phone: customer.phone }
     }),
-    [items, fulfillmentMethod, deliveryZip, waiveDeliveryFee, discountCode, staffDiscount, customer.email]
+    [items, fulfillmentMethod, deliveryZip, waiveDeliveryFee, discountCode, staffDiscount, customer.email, customer.phone]
   );
 
   // Live total from the server, a moment after each change.

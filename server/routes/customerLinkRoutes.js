@@ -209,7 +209,8 @@ router.get('/account/me', handle(async (req, res) => {
     orders: mine.map((order) => accountOrder(order, auth.siteBase(req), stars[String(order._id)])),
     storeCredit: await accountCredit(customer),
     discountCodes: await accountCodes(customer),
-    rewards: await require('../lib/rewards').summaryFor(require('../lib/rewards').keysForCustomer(customer))
+    rewards: await require('../lib/rewards').summaryFor(require('../lib/rewards').keysForCustomer(customer)),
+    referral: await require('../lib/referrals').summaryFor(require('../lib/rewards').keysForCustomer(customer), { firstName: shown.firstName })
   });
 }));
 
@@ -370,7 +371,7 @@ router.post('/account/orders/:id/edit', handle(async (req, res) => {
       } catch {
         payUrl = link;
       }
-    } else if (updated.customer?.email && communications.enabled() && communications.emailConfigured('orders')) {
+    } else if (updated.customer?.email && communications.enabled() && communications.emailConfigured('orders') && (await messageTemplates.builtInOn('pay-rest'))) {
       // Words from Marketing → Message builder ("Pay the rest").
       const words = await messageTemplates.wordsFor('pay-rest', { ...(await messageTemplates.orderVars(updated)), payLink: link });
       const text = words.text;

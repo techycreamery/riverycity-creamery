@@ -160,6 +160,8 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
     // The Equipment section lists only equipment; Recipes lists recipes and ingredients.
     // Products for sale have their own sections.
     if (item.type === 'sellable') return false;
+    // Shop supplies (containers, napkins) are under Stock > Supplies.
+    if (item.supply) return false;
     if (equipmentMode !== (item.type === 'equipment')) return false;
     if (!equipmentMode && filter !== 'all' && item.type !== filter) return false;
     if (!equipmentMode && filter === 'product' && stageFilter !== 'all' && !(item.versions || []).some((version) => version.stage === stageFilter)) return false;
@@ -494,7 +496,8 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
           .filter((item) => item.type === 'product')
           .map((item) => ({ _id: item._id, name: item.name, disabled: loopsBack.has(item._id), note: loopsBack.has(item._id) ? `(uses ${form?.name || 'this recipe'})` : '' }))
       },
-      { label: 'Ingredients', items: choices.filter((item) => item.type === 'ingredient').map((item) => ({ _id: item._id, name: item.name })) }
+      { label: 'Ingredients', items: choices.filter((item) => item.type === 'ingredient' && !item.supply).map((item) => ({ _id: item._id, name: item.name })) },
+      { label: 'Supplies', items: choices.filter((item) => item.supply).map((item) => ({ _id: item._id, name: item.name })) }
   ];
   // "1 cup weighs about 227 g": a check that the conversion makes sense.
   const conversionHint = () => {
@@ -545,7 +548,7 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
         {unsavedDialog}
         {viewSwitch}
         <StockTable
-          items={items.filter((item) => item.type !== 'equipment' && item.type !== 'sellable')}
+          items={items.filter((item) => item.type !== 'equipment' && item.type !== 'sellable' && !item.supply)}
           onSaveStock={saveStock}
           onOpen={(item) => {
             setView('list');
@@ -637,7 +640,7 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
             <summary>
               {unlinkedFlavors.length} website flavor{unlinkedFlavors.length === 1 ? ' has' : 's have'} no recipe linked
             </summary>
-            <p className="admin-muted">Orders for these won&rsquo;t show a recipe or batches in Production. Add each name to a recipe&rsquo;s <strong>Sold on the website as</strong>, or name a recipe the same.</p>
+            <p className="admin-muted">Orders for these won&rsquo;t show a recipe or batches in the Schedule. Add each name to a recipe&rsquo;s <strong>Sold on the website as</strong>, or name a recipe the same.</p>
             <p>{unlinkedFlavors.join(', ')}</p>
           </details>
         ) : null}
@@ -801,7 +804,7 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
                     const names = [form.name, ...siteFlavorList(form.siteFlavors)].filter(Boolean);
                     const onSite = names.filter((name) => takeHomeFlavorNames.some((flavor) => plainName(flavor) === plainName(name)));
                     return onSite.length
-                      ? `Orders for ${onSite.join(' or ')} count toward this recipe in Production.`
+                      ? `Orders for ${onSite.join(' or ')} count toward this recipe in the Schedule.`
                       : 'No website flavor has this name. Add the name the website uses so its orders count toward this recipe.';
                   })()}
                 </span>

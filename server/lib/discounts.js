@@ -261,6 +261,7 @@ async function listCodes() {
 
 async function createCode(input) {
   const clean = validateDefinition(input);
+  if (await require('./referrals').find(clean.code)) throw new DiscountError(`${clean.code} is a customer's referral code. Choose another name.`);
   if (await findCode(clean.code)) throw new DiscountError(`A code named ${clean.code} already exists.`);
   if (connected()) return (await new DiscountCode(clean).save()).toObject();
   const saved = { _id: crypto.randomUUID(), ...clean, timesUsed: 0, createdAt: new Date(), updatedAt: new Date() };

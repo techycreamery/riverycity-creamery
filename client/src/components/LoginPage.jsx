@@ -30,7 +30,7 @@ function LoginPage({ openCart, cartCount = 0 }) {
         if (!session) throw loginError;
       }
       saveCustomerSession(session);
-      window.location.assign('/account');
+      window.location.assign(`/account${window.location.hash === '#rewards' ? '#rewards' : ''}`);
     } catch (submitError) {
       setError(submitError.message);
       setLoading(false);
@@ -54,7 +54,7 @@ function LoginPage({ openCart, cartCount = 0 }) {
             </div>
             <form className="account-card" onSubmit={handleSubmit}>
               <h2>Login</h2>
-              <GoogleSignInButton endpoint="/api/account/google" text="signin_with" divider="or sign in with email" onSession={(session) => { saveCustomerSession(session); window.location.assign('/account'); }} />
+              <GoogleSignInButton endpoint="/api/account/google" text="signin_with" divider="or sign in with email" onSession={(session) => { saveCustomerSession(session); window.location.assign(`/account${window.location.hash === '#rewards' ? '#rewards' : ''}`); }} />
               <label>
                 Email
                 <input type="email" name="email" value={form.email} onChange={handleChange} required />

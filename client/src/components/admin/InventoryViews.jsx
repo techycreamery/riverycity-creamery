@@ -9,7 +9,7 @@ const money = (value) =>
 const itemUnit = (item) => (item.type === 'product' ? item.yieldUnit : item.unit);
 
 // One editable "on hand" cell. Saves when you leave the box or press Enter.
-function OnHandCell({ item, onSave }) {
+export function OnHandCell({ item, onSave }) {
   const [value, setValue] = useState(item.onHand == null ? '' : String(item.onHand));
   const [state, setState] = useState('');
 

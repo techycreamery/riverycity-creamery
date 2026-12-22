@@ -60,6 +60,8 @@ const orderSchema = new mongoose.Schema({
   deliveryZip: { type: String, trim: true },
   deliveryFee: { type: Number, min: 0, default: 0 },
   discountCode: { type: String, trim: true },
+  // Placed with a friend's referral code (lib/referrals.js): { code, benefit }.
+  referral: { type: mongoose.Schema.Types.Mixed },
   discounts: { type: [{ _id: false, label: String, amount: Number }], default: [] },
   discountTotal: { type: Number, min: 0, default: 0 },
   total: { type: Number, required: true, min: 0 },

@@ -81,12 +81,12 @@ async function priceEdit(order, body = {}, { by = 'customer' } = {}) {
     discountCode: staff && body.discountCode !== undefined ? body.discountCode : order.discountCode,
     waiveDeliveryFee: staff && body.waiveDeliveryFee !== undefined ? body.waiveDeliveryFee === true : kept.waiveDeliveryFee,
     staffDiscount: staff && body.staffDiscount !== undefined ? body.staffDiscount : kept.staffDiscount,
-    customer: { email: order.customer?.email }
+    customer: { email: order.customer?.email, phone: order.customer?.phone }
   };
   // Priced as staff (custom lines, kept discounts, no launch-date rules); the
   // customer's custom lines were checked above.
   // Still priced at the order's own store.
-  const priced = await priceOrder(pricingBody, { staff: true, paid: true, requireDeliveryZip: fulfillmentMethod === 'delivery', existingCode: order.discountCode, storeId: order.storeId || '' });
+  const priced = await priceOrder(pricingBody, { staff: true, paid: true, requireDeliveryZip: fulfillmentMethod === 'delivery', existingCode: order.discountCode, existingReferral: order.referral || null, orderId: order._id, placedAt: order.createdAt, storeId: order.storeId || '' });
   return { priced, fulfillmentMethod };
 }
 
@@ -180,6 +180,7 @@ async function applyEdit(order, body = {}, { by = 'customer', actor, customerKey
     deliveryZip: priced.deliveryZip || undefined,
     deliveryFee: priced.deliveryFee,
     discountCode: priced.discountCode || undefined,
+    ...(order.referral || priced.referral ? { referral: priced.referral } : {}),
     discounts: priced.discounts,
     discountTotal: priced.discountTotal,
     total: priced.total

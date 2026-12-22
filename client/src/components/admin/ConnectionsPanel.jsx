@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import GoogleMapsConnection from './GoogleMapsConnection';
 
 // Connections to outside services: the ones the site already uses (Stripe,
 // SendGrid, Twilio), QuickBooks Online, and any other web API you add.
@@ -212,6 +213,8 @@ function ConnectionsPanel({ request }) {
           </div>
         )}
       </section>
+
+      <GoogleMapsConnection request={request} />
 
       <section className="admin-panel">
         <div className="admin-panel-head">

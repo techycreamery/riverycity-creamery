@@ -12,10 +12,13 @@ const EARN_HELP = {
   order: 'per completed order',
   item: 'per matching item bought',
   'first-order': 'once, on their first completed order',
-  rating: 'per product they rate after pickup'
+  rating: 'per product they rate after pickup',
+  referral: 'when a friend uses their code and that order is completed'
 };
 const newId = () => Math.random().toString(36).slice(2, 10);
-const blankEarn = (type = 'spend') => ({ id: newId(), type, amount: type === 'spend' ? '1' : '10', minSubtotal: '', category: '', productId: '', size: '', maxPerOrder: '' });
+// What a referral pays: × what the friend's order earns, or a set number; and what the friend gets off.
+const REFERRAL = { basis: 'times', firstOrderOnly: true, friendType: '', friendValue: '10' };
+const blankEarn = (type = 'spend') => ({ id: newId(), type, amount: type === 'spend' ? '1' : '10', minSubtotal: '', category: '', productId: '', size: '', maxPerOrder: '', ...(type === 'referral' ? { ...REFERRAL, amount: '3' } : {}) });
 const blankLevel = () => ({ id: newId(), cost: '100', label: '', auto: true, reward: { kind: 'credit', amount: '5', expiresDays: '60', benefit: { target: 'order', type: 'percent', value: '10', category: '', productId: '', flavor: '', size: '' } } });
 const blankPlan = () => ({
   name: '',
@@ -52,6 +55,11 @@ const TEMPLATES = [
     })
   },
   {
+    id: 'referral',
+    label: 'Refer a friend',
+    plan: () => ({ ...blankPlan(), name: 'Refer a Friend', description: 'Earn points on every order, and 3× the points on a friend’s first order when they use your code.', earn: [blankEarn('spend'), { ...blankEarn('referral'), friendType: 'percent', friendValue: '10' }] })
+  },
+  {
     id: 'raters',
     label: 'Rate and earn',
     plan: () => ({ ...blankPlan(), name: 'Flavor Critics', description: 'Rate what you tried and earn toward a free treat.', earn: [{ ...blankEarn('rating'), amount: '10', maxPerOrder: '5' }], levels: [{ ...blankLevel(), cost: '50', auto: false, reward: { kind: 'code', amount: '', expiresDays: '60', benefit: { target: 'order', type: 'amount', value: '5', category: '', productId: '', flavor: '', size: '' } } }] })
@@ -66,7 +74,7 @@ function toForm(plan) {
     ...plan,
     tags: (plan.tags || []).join(', '),
     expireAfterDays: s(plan.expireAfterDays),
-    earn: (plan.earn || []).map((rule) => ({ ...blankEarn(rule.type), ...rule, amount: String(rule.amount), minSubtotal: s(rule.minSubtotal), maxPerOrder: s(rule.maxPerOrder), category: rule.category || '', productId: rule.productId || '', size: rule.size || '' })),
+    earn: (plan.earn || []).map((rule) => ({ ...blankEarn(rule.type), ...rule, amount: String(rule.amount), minSubtotal: s(rule.minSubtotal), maxPerOrder: s(rule.maxPerOrder), category: rule.category || '', productId: rule.productId || '', size: rule.size || '', ...(rule.type === 'referral' ? { friendType: rule.friend?.type || '', friendValue: s(rule.friend?.value) || '10' } : {}) })),
     multipliers: (plan.multipliers || []).map((entry) => ({ ...entry, factor: String(entry.factor) })),
     levels: (plan.levels || []).map((level) => ({
       id: level.id,
@@ -95,6 +103,7 @@ function toBody(form) {
       amount: Number(rule.amount),
       minSubtotal: Number(rule.minSubtotal) || 0,
       maxPerOrder: Number(rule.maxPerOrder) || 0,
+      ...(rule.type === 'referral' ? { basis: rule.basis, firstOrderOnly: rule.firstOrderOnly, friend: rule.friendType ? { type: rule.friendType, value: Number(rule.friendValue) } : null } : {}),
       ...(rule.type === 'item' ? (rule.category ? { category: rule.category } : { productId: rule.productId, size: rule.size }) : {})
     })),
     multipliers: form.multipliers.map((entry) => ({ id: entry.id, days: entry.days, factor: Number(entry.factor) })),
@@ -324,23 +333,51 @@ function RewardsPanel({ request }) {
               {form.earn.map((rule, index) => (
                 <div className="rewards-line" key={rule.id}>
                   <label className="rewards-amount">
-                    {unit}
+                    {rule.type === 'referral' && rule.basis === 'times' ? 'Times' : unit}
                     <input type="number" min="0" step="any" value={rule.amount} onChange={(event) => setIn('earn', index, { amount: event.target.value })} required />
                   </label>
                   <label className="rewards-grow">
                     For
-                    <select value={rule.type} onChange={(event) => setIn('earn', index, { type: event.target.value })}>
-                      {options.earnTypes.map((type) => (
+                    <select value={rule.type} onChange={(event) => setIn('earn', index, { type: event.target.value, ...(event.target.value === 'referral' ? { ...REFERRAL, amount: '3' } : {}) })}>
+                      {options.earnTypes.filter((type) => type.id !== 'referral' || rule.type === 'referral' || !form.earn.some((entry) => entry.type === 'referral')).map((type) => (
                         <option key={type.id} value={type.id}>{type.label.replace(/^Points /, '').replace(/^Bonus /, 'A bonus ')}</option>
                       ))}
                     </select>
                     <span className="admin-muted">{EARN_HELP[rule.type]}</span>
                   </label>
-                  {rule.type === 'spend' || rule.type === 'order' ? (
+                  {['spend', 'order', 'referral'].includes(rule.type) ? (
                     <label className="rewards-amount">
                       Min. order $
                       <input type="number" min="0" step="any" value={rule.minSubtotal} onChange={(event) => setIn('earn', index, { minSubtotal: event.target.value })} placeholder="Any" />
                     </label>
+                  ) : null}
+                  {rule.type === 'referral' ? (
+                    <>
+                      <label>
+                        They earn
+                        <select value={rule.basis} onChange={(event) => setIn('earn', index, { basis: event.target.value, amount: event.target.value === 'times' ? '3' : '50' })}>
+                          <option value="times">Times the {unit} the friend’s order earns</option>
+                          <option value="flat">A set number of {unit}</option>
+                        </select>
+                      </label>
+                      <label>
+                        The friend gets
+                        <select value={rule.friendType} onChange={(event) => setIn('earn', index, { friendType: event.target.value })}>
+                          <option value="">Nothing extra</option>
+                          <option value="percent">Percent off their order</option>
+                          <option value="amount">Dollars off their order</option>
+                        </select>
+                      </label>
+                      {rule.friendType ? (
+                        <label className="rewards-amount">
+                          {rule.friendType === 'percent' ? '% off' : '$ off'}
+                          <input type="number" min="0.01" step="any" max={rule.friendType === 'percent' ? 100 : undefined} value={rule.friendValue} onChange={(event) => setIn('earn', index, { friendValue: event.target.value })} required />
+                        </label>
+                      ) : null}
+                      <label className="admin-inline-check">
+                        <input type="checkbox" checked={rule.firstOrderOnly} onChange={(event) => setIn('earn', index, { firstOrderOnly: event.target.checked })} /> Only on the friend’s first order
+                      </label>
+                    </>
                   ) : null}
                   {rule.type === 'rating' ? (
                     <label className="rewards-amount">

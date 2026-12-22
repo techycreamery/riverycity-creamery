@@ -133,7 +133,8 @@ function SellablePanel({ request, canEdit, authHeaders }) {
   const itemById = useMemo(() => Object.fromEntries(items.map((item) => [item._id, item])), [items]);
   const selected = itemById[selectedId] || null;
   const recipes = items.filter((item) => item.type === 'product');
-  const ingredients = items.filter((item) => item.type === 'ingredient');
+  const ingredients = items.filter((item) => item.type === 'ingredient' && !item.supply);
+  const supplies = items.filter((item) => item.supply);
 
   const categoryById = useMemo(() => Object.fromEntries(categories.map((entry) => [entry._id, entry])), [categories]);
   const products = items.filter((item) => item.type === 'sellable');
@@ -840,7 +841,8 @@ function SellablePanel({ request, canEdit, authHeaders }) {
                         disabled={!canEdit}
                         groups={[
                           { label: 'Recipes', items: recipes },
-                          { label: 'Ingredients', items: ingredients }
+                          { label: 'Ingredients', items: ingredients },
+                          { label: 'Supplies', items: supplies }
                         ]}
                       />
                       <input type="text" inputMode="decimal" value={line.quantity} onChange={(event) => setLine(index, { quantity: event.target.value })} aria-label="Amount" disabled={!canEdit} />

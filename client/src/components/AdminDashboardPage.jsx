@@ -36,35 +36,37 @@ import MyPhoto from './admin/MyPhoto';
 import PricingPanel from './admin/PricingPanel';
 import StockPanel from './admin/StockPanel';
 import SupplierOrdersPanel from './admin/SupplierOrdersPanel';
+import DeliveriesPanel from './admin/DeliveriesPanel';
 
 // Which tabs a person sees: those their permissions allow (null: everyone signed in).
 // Roles and their permissions are set under Settings → Users.
 const TABS = [
   { id: 'Orders', group: 'Work', needs: 'orders.view' },
+  { id: 'Deliveries', group: 'Work', needs: 'orders.view' },
   { id: 'Chats', group: 'Work', needs: 'chats.use' },
   { id: 'Tasks', group: 'Work', needs: 'tasks.use' },
   { id: 'Team Chat', group: 'Work', needs: null },
   { id: 'Messages', group: 'Work', needs: 'chats.use' },
   { id: 'Customers', group: 'Customers', needs: 'customers.manage' },
-  { id: 'Mailing List', group: 'Customers', needs: 'customers.manage' },
   { id: 'Subscriptions', group: 'Customers', needs: 'customers.manage' },
-  { id: 'Discounts', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Mailing List', group: 'Marketing', needs: 'customers.manage' },
   { id: 'Texts', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Campaigns', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Rewards', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Message builder', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Socials', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Products', group: 'Inventory', needs: 'catalog.view' },
-  { id: 'Pricing', group: 'Inventory', needs: 'pricing.view' },
   { id: 'Stock', group: 'Inventory', needs: 'catalog.view' },
   { id: 'Supplier orders', group: 'Inventory', needs: 'catalog.view' },
+  { id: 'Pricing', group: 'Pricing', needs: 'pricing.view' },
+  { id: 'Discounts', group: 'Pricing', needs: 'marketing.manage' },
   { id: 'Order Page', group: 'Website', needs: 'website.manage' },
   { id: 'Sales', group: 'Reports', needs: 'reports.view' },
   { id: 'Traffic', group: 'Reports', needs: 'reports.view' },
   { id: 'A/B tests', group: 'Reports', needs: 'reports.view' },
-  { id: 'Production', group: 'Kitchen', needs: 'production.use' },
-  { id: 'Recipes', group: 'Kitchen', needs: 'catalog.view' },
-  { id: 'Equipment', group: 'Inventory', needs: 'catalog.view' },
+  { id: 'Schedule', group: 'Production', needs: 'production.use' },
+  { id: 'Recipes', group: 'Production', needs: 'catalog.view' },
+  { id: 'Equipment', group: 'Equipment', needs: 'catalog.view' },
   { id: 'Stores', group: 'Settings', needs: null },
   { id: 'Users', group: 'Settings', needs: 'users.manage' },
   { id: 'Devices', group: 'Settings', needs: 'devices.manage' },
@@ -73,12 +75,12 @@ const TABS = [
   { id: 'Site Setup', group: 'Settings', needs: 'site.setup' },
   { id: 'Groups', group: 'Settings', needs: 'team.groups' }
 ];
-const GROUPS = ['Work', 'Customers', 'Inventory', 'Kitchen', 'Marketing', 'Website', 'Reports', 'Settings'];
+const GROUPS = ['Work', 'Customers', 'Inventory', 'Production', 'Equipment', 'Pricing', 'Marketing', 'Website', 'Reports', 'Settings'];
 
 function readTab() {
   const raw = decodeURIComponent(window.location.hash.replace('#', ''));
-  // Merchandise now lives under Products (Show: Merchandise).
-  const hash = raw === 'Merchandise' ? 'Products' : raw;
+  // Old links: Merchandise is under Products now, and Production is called Schedule.
+  const hash = { Merchandise: 'Products', Production: 'Schedule' }[raw] || raw;
   return TABS.some((tab) => tab.id === hash) ? hash : 'Orders';
 }
 
@@ -115,7 +117,7 @@ function AdminDashboardPage() {
   const [focusEmail, setFocusEmail] = useState('');
 
   // Screens whose counts are one store's ("Counting at" picks it when there are several).
-  const STOCK_TABS = ['Products', 'Recipes', 'Stock', 'Production', 'Supplier orders', 'Equipment'];
+  const STOCK_TABS = ['Products', 'Recipes', 'Stock', 'Schedule', 'Supplier orders', 'Equipment'];
   // Website-wide screens only make sense for the whole company.
   const COMPANY_TABS = ['Traffic', 'A/B tests'];
   const tabs = profile ? TABS.filter((tab) => (!tab.needs || has(tab.needs)) && (!place || place.all || !COMPANY_TABS.includes(tab.id))) : [];
@@ -181,7 +183,7 @@ function AdminDashboardPage() {
     return () => clearInterval(timer);
   }, [session, loadOverview, loadUsers, loadChatUnread]);
 
-  // Switching the stock store reloads too (Products, Stock, Production all follow it).
+  // Switching the stock store reloads too (Products, Stock, Schedule all follow it).
   const switchStockStore = async (id) => {
     if (!id || id === countingAt) return;
     if (!(await confirmLeave())) return;
@@ -367,6 +369,7 @@ function AdminDashboardPage() {
           {shownTab === 'Discounts' ? <AdminDiscountsPanel authHeaders={authHeaders} /> : null}
           {shownTab === 'Texts' ? <AdminSmsPanel authHeaders={authHeaders} /> : null}
           {shownTab === 'Campaigns' ? <CampaignsPanel request={request} /> : null}
+          {shownTab === 'Deliveries' ? <DeliveriesPanel request={request} onOpenOrder={openOrder} /> : null}
           {shownTab === 'Rewards' ? <RewardsPanel request={request} /> : null}
           {shownTab === 'Message builder' ? <MessageBuilderPanel request={request} /> : null}
           {shownTab === 'Sales' ? <SalesPanel request={request} onLook={switchPlace} /> : null}
@@ -374,10 +377,10 @@ function AdminDashboardPage() {
           {shownTab === 'A/B tests' ? <ExperimentsPanel request={request} authHeaders={authHeaders} can={has} /> : null}
           {shownTab === 'Products' ? <SellablePanel key="products" request={request} canEdit={has('catalog.edit')} authHeaders={authHeaders} /> : null}
           {shownTab === 'Pricing' ? <PricingPanel request={request} /> : null}
-          {shownTab === 'Stock' ? <StockPanel request={request} onOpenOrder={openOrder} /> : null}
+          {shownTab === 'Stock' ? <StockPanel request={request} onOpenOrder={openOrder} canEdit={has('catalog.edit')} canStock={has('catalog.stock')} /> : null}
           {shownTab === 'Supplier orders' ? <SupplierOrdersPanel request={request} /> : null}
           {shownTab === 'Order Page' ? <OrderLayoutPanel request={request} /> : null}
-          {shownTab === 'Production' ? <ProductionPanel request={request} onOpenOrder={openOrder} canEdit={has('production.link')} /> : null}
+          {shownTab === 'Schedule' ? <ProductionPanel request={request} onOpenOrder={openOrder} canEdit={has('production.link')} /> : null}
           {shownTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={has('catalog.edit')} canStock={has('catalog.stock')} authHeaders={authHeaders} /> : null}
           {shownTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={has('catalog.edit')} canStock={has('catalog.stock')} authHeaders={authHeaders} /> : null}
           {shownTab === 'Users' ? <UsersPanel request={request} authHeaders={authHeaders} users={users} groups={groups} currentUser={{ ...session.admin, role: profile?.role || role }} onChanged={loadUsers} onCompose={setDraft} rolesEditable={!place || place.all} /> : null}

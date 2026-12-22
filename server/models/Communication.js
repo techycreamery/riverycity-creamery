@@ -20,6 +20,8 @@ const Message = mongoose.model('CommunicationMessage', new mongoose.Schema({
   category: String, campaignId: String, body: String, reason: String,
   // Automatic messages from the message builder: which one, and the order status it was for.
   automationId: String, wantStatus: String,
+  // What triggered it, who for (rewards key) and the details it's worded from (refund amount, plan…).
+  event: String, customerKey: String, data: mongoose.Schema.Types.Mixed,
   sendAfter: Date, expiresAt: Date, sentAt: Date,
   status: { type: String, default: 'queued' }, providerId: String,
   error: String, acceptedAt: Date, deliveryStatus: String,

@@ -4,6 +4,8 @@ import TeamThread from './TeamThread';
 import MessageHistory from './MessageHistory';
 import ListControls from './ListControls';
 import TagEditor, { TagChips } from './TagEditor';
+import AddressMap from './AddressMap';
+import ReferralCode from '../ReferralCode';
 import { customerSorts, fullName, visibleCustomers } from './listOptions';
 import { currency, itemLine, pickupLabel, shortDate } from './adminApi';
 
@@ -94,10 +96,12 @@ const addressLine = (address) => {
 // where they went). Delivery orders fill this in by themselves.
 function CustomerAddresses({ request, customerKey, detail, onChanged, onError, onNote }) {
   const [editing, setEditing] = useState(''); // '' | 'new' | address id
+  const [mapFor, setMapFor] = useState(''); // address id whose map is open
   const [form, setForm] = useState(EMPTY_ADDRESS);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setEditing('');
+    setMapFor('');
     setForm(EMPTY_ADDRESS);
   }, [customerKey]);
   if (!detail) return <p className="admin-muted">Loading…</p>;
@@ -182,7 +186,11 @@ function CustomerAddresses({ request, customerKey, detail, onChanged, onError, o
                   {address.orderCount ? `${address.orderCount} deliver${address.orderCount === 1 ? 'y' : 'ies'} · last ${shortDate(address.lastUsedAt)}` : 'No deliveries yet'}
                   {!address.city ? ' · city not filled in' : ''}
                 </span>
+                {mapFor === address._id ? <AddressMap key={addressLine(address)} load={() => request('/maps/address', { method: 'POST', body: { address: addressLine(address) } })} /> : null}
                 <div className="customer-address-actions">
+                  <button type="button" className="admin-link-button" aria-expanded={mapFor === address._id} onClick={() => setMapFor(mapFor === address._id ? '' : address._id)}>
+                    {mapFor === address._id ? 'Hide map' : 'Show on map'}
+                  </button>
                   <button type="button" className="admin-link-button" onClick={() => open(address)} disabled={busy}>
                     Edit
                   </button>
@@ -226,6 +234,7 @@ function CustomerAddresses({ request, customerKey, detail, onChanged, onError, o
 // Rewards balances in each plan, recent activity, and adding or taking away points.
 function CustomerRewards({ request, customer, onError, onNote, onChanged }) {
   const [plans, setPlans] = useState(null);
+  const [referral, setReferral] = useState(null);
   const [form, setForm] = useState({ planId: '', points: '', reason: '' });
   const [busy, setBusy] = useState(false);
   const who = { email: customer.email || '', phone: customer.phone || '' };
@@ -233,8 +242,13 @@ function CustomerRewards({ request, customer, onError, onNote, onChanged }) {
   useEffect(() => {
     let current = true;
     setPlans(null);
+    setReferral(null);
     request(`/rewards/customer?${query}`)
-      .then((payload) => current && setPlans(payload.rewards || []))
+      .then((payload) => {
+        if (!current) return;
+        setPlans(payload.rewards || []);
+        setReferral(payload.referral || null);
+      })
       .catch(() => current && setPlans([]));
     return () => {
       current = false;
@@ -263,6 +277,7 @@ function CustomerRewards({ request, customer, onError, onNote, onChanged }) {
   };
   return (
     <>
+      <ReferralCode referral={referral} staff />
       {plans.map((plan) => (
         <div key={plan.planId} className="customer-reward">
           <p>

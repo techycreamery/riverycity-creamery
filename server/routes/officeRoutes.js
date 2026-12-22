@@ -405,7 +405,7 @@ function staffPricingBody(body) {
     discountCode: body.discountCode,
     staffDiscount: body.staffDiscount,
     waiveDeliveryFee: body.waiveDeliveryFee === true,
-    customer: { email: body.customer?.email }
+    customer: { email: body.customer?.email, phone: body.customer?.phone }
   };
 }
 
@@ -525,6 +525,7 @@ router.post('/orders', can('orders.manage'), handle(async (req, res) => {
     subtotal: priced.subtotal,
     deliveryFee: priced.deliveryFee,
     discountCode: priced.discountCode || undefined,
+    referral: priced.referral || undefined,
     discounts: priced.discounts,
     discountTotal: priced.discountTotal,
     total: priced.total,
@@ -1067,7 +1068,9 @@ router.post('/customers/:email/store-credit', can('customers.manage'), handle(as
   if (!key || key === 'phone:') throw userError('Customer not found.', 404);
   const reason = String(req.body?.reason || '').trim();
   if (!reason) throw userError('Add a reason, like "Sorry about the melted pint".');
-  await storeCredit.add(key, { amountCents: toCents(req.body?.amount), reason, by: actorName(req) });
+  const credit = await storeCredit.add(key, { amountCents: toCents(req.body?.amount), reason, by: actorName(req) });
+  // Tells the customer about credit they were given (not corrections down).
+  await require('../lib/messageTemplates').onStoreCredit(credit);
   res.json({ balance: (await storeCredit.balanceCents(key)) / 100 });
 }));
 
@@ -2122,7 +2125,11 @@ function rewardKeys(query = {}) {
 router.get('/rewards/customer', can('customers.manage'), handle(async (req, res) => {
   const keys = rewardKeys(req.query);
   if (!keys.length) throw userError('This customer has no email or phone number.');
-  res.json({ rewards: await rewards.summaryFor(keys, { staff: true }), customerKey: keys[0] });
+  const person = req.query.email ? await customers.findByEmail(auth.normalizeEmail(req.query.email)) : null;
+  res.json({
+    rewards: await rewards.summaryFor(keys, { staff: true }), customerKey: keys[0],
+    referral: await require('../lib/referrals').summaryFor(keys, { firstName: req.query.firstName || person?.firstName })
+  });
 }));
 router.post('/rewards/:id/adjust', can('customers.manage'), handle(async (req, res) => {
   const keys = rewardKeys(req.body || {});
@@ -2159,6 +2166,7 @@ async function messageSample() {
   return list.find((order) => order.items?.length) || { _id: 'sample000000', customer: { firstName: 'Sam', lastName: 'Sample', email: 'sam@example.com' }, items: [], total: 12.5, status: 'Ready', fulfillmentMethod: 'pickup' };
 }
 async function previewBuiltIn(template, order) {
+  if (template.event) return previewAutomation(template, order);
   const vars = { ...(await messageTemplates.orderVars(order, { manageLink: `${process.env.PUBLIC_SITE_URL || ''}/account` })), code: '482913', max: Number(process.env.SMS_MARKETING_MAX_PER_MONTH) || 4 };
   if (['signin-link', 'signin-code', 'password-reset'].includes(template.id)) vars.link = `${process.env.PUBLIC_SITE_URL || 'https://steelbarrelcreamery.com'}/account/signin?token=…`;
   if (template.id === 'pay-rest') vars.payLink = vars.payLink || `${process.env.PUBLIC_SITE_URL || 'https://steelbarrelcreamery.com'}/pay/…`;
@@ -2180,10 +2188,19 @@ async function previewBuiltIn(template, order) {
   if (template.sms) out.sms = messageTemplates.smsWithOptOut(messageTemplates.fill(template.sms.text, vars), { welcome: template.id === 'sms-welcome' });
   return out;
 }
+// An event message (built in or staff made), with typical details filled in.
+async function previewAutomation(draft, order) {
+  const vars = await messageTemplates.sampleVars(draft.event, order, { manageLink: `${process.env.PUBLIC_SITE_URL || ''}/account` });
+  const out = await messageTemplates.renderAutomation(draft, order, { vars });
+  return { subject: out.subject, html: messageTemplates.inlineImages(out.html, out.attachments), sms: out.sms };
+}
 async function recentAutoMessages(limit = 40) {
   const db = require('../lib/communicationStore').current();
   const list = await db.messages.list({}, 600);
-  const names = Object.fromEntries((await messageTemplates.listAutomations()).map((entry) => [String(entry._id), entry.name]));
+  const names = Object.fromEntries([
+    ...(await messageTemplates.listAutomations()).map((entry) => [String(entry._id), entry.name]),
+    ...Object.entries(messageTemplates.BUILT_IN).map(([id, entry]) => [`built:${id}`, entry.name])
+  ]);
   return list.filter((message) => message.automationId).slice(0, limit).map((message) => ({
     name: names[message.automationId] || 'Removed message', orderRef: String(message.orderId || '').slice(-6).toUpperCase(),
     kind: message.kind === 'sms-auto' ? 'Text' : 'Email', to: message.kind === 'sms-auto' ? message.phone : message.email,
@@ -2193,9 +2210,10 @@ async function recentAutoMessages(limit = 40) {
 router.get('/message-builder', can('marketing.manage'), handle(async (req, res) => {
   const sample = await messageSample();
   res.json({
-    builtIn: await messageTemplates.listBuiltIns(), automations: await messageTemplates.listAutomations(),
+    builtIn: await messageTemplates.listBuiltIns(), automations: (await messageTemplates.listAutomations()).map(messageTemplates.describeAutomation),
+    events: messageTemplates.EVENTS,
     statuses: orders.STATUSES.map((status) => ({ value: status, label: orders.STATUS_LABELS?.[status] || status })),
-    links: messageTemplates.LINKS, vars: messageTemplates.ORDER_VARS, recent: await recentAutoMessages(),
+    recent: await recentAutoMessages(),
     sample: { ref: orders.reference(sample), name: sample.customer?.firstName || '' }, live: process.env.NOTIFICATIONS_ENABLED === 'true'
   });
 }));
@@ -2206,10 +2224,10 @@ router.delete('/message-builder/built-in/:id', can('marketing.manage'), handle(a
   res.json({ message: await messageTemplates.resetBuiltIn(req.params.id) });
 }));
 router.post('/message-builder/auto', can('marketing.manage'), handle(async (req, res) => {
-  res.json({ automation: await messageTemplates.saveAutomation('', req.body || {}, actorName(req)) });
+  res.json({ automation: messageTemplates.describeAutomation(await messageTemplates.saveAutomation('', req.body || {}, actorName(req))) });
 }));
 router.put('/message-builder/auto/:id', can('marketing.manage'), handle(async (req, res) => {
-  res.json({ automation: await messageTemplates.saveAutomation(req.params.id, req.body || {}, actorName(req)) });
+  res.json({ automation: messageTemplates.describeAutomation(await messageTemplates.saveAutomation(req.params.id, req.body || {}, actorName(req))) });
 }));
 router.delete('/message-builder/auto/:id', can('marketing.manage'), handle(async (req, res) => {
   res.json(await messageTemplates.removeAutomation(req.params.id));
@@ -2220,8 +2238,7 @@ router.post('/message-builder/preview', can('marketing.manage'), handle(async (r
   const body = req.body || {};
   if (body.automation) {
     const draft = { ...body.automation, email: { on: false, ...(body.automation.email || {}) }, sms: { on: false, ...(body.automation.sms || {}) } };
-    const out = await messageTemplates.renderAutomation(draft, order, { manageLink: `${process.env.PUBLIC_SITE_URL || ''}/account` });
-    return res.json({ subject: out.subject, html: messageTemplates.inlineImages(out.html, out.attachments), sms: out.sms });
+    return res.json(await previewAutomation(draft, order));
   }
   const template = await messageTemplates.getBuiltIn(body.builtIn);
   if (!template) throw userError('That message was not found.', 404);

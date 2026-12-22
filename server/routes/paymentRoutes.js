@@ -68,6 +68,7 @@ router.post('/price-cart', async (req, res) => {
       deliveryFee: priced.deliveryFee,
       needsDeliveryZip: priced.needsDeliveryZip,
       discountCode: priced.discountCode,
+      fromFriend: Boolean(priced.referral),
       discounts: priced.discounts,
       discountTotal: priced.discountTotal,
       total: priced.total,
