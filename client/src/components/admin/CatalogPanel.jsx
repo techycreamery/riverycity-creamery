@@ -5,6 +5,8 @@ import { AllergenPicker, AllergenSummary } from './Allergens';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MediaManager from './MediaManager';
 import RecipeCard from './RecipeCard';
+import StepUses from './StepUses';
+import { newLineId, stepUses, withLineIds } from '../../lib/recipeSteps';
 import InfoTip from './InfoTip';
 import { useUnsavedChanges } from './UnsavedChanges';
 import { StockTable, SuppliersView } from './InventoryViews';
@@ -27,9 +29,9 @@ const RECIPE_FIELDS = ['yieldQuantity', 'yieldUnit', 'components', 'equipment', 
 const versionToForm = (version) => ({
   yieldQuantity: formatAmount(version.yieldQuantity ?? 1, version.yieldUnit || 'each'),
   yieldUnit: version.yieldUnit || 'each',
-  components: (version.components || []).map((component) => ({ ...component, quantity: formatAmount(component.quantity, component.unit) })),
+  components: withLineIds(version.components || []).map((component) => ({ ...component, quantity: formatAmount(component.quantity, component.unit) })),
   equipment: (version.equipment || []).map((line) => ({ ...line })),
-  steps: version.steps || [],
+  steps: (version.steps || []).map((step) => (step.uses ? { ...step, uses: step.uses.map((use) => ({ ...use, quantity: formatAmount(use.quantity, use.unit) })) } : step)),
   notes: version.notes || ''
 });
 // Writes the version being edited back into the list of versions.
@@ -38,9 +40,14 @@ const syncVersions = (form) => form.versions.map((version, index) => (index === 
 const recipeForSave = (recipe) => ({
   ...recipe,
   yieldQuantity: amountForSave(recipe.yieldQuantity),
-  components: (recipe.components || []).map((line) => ({ ...line, quantity: amountForSave(line.quantity) }))
+  components: (recipe.components || []).map((line) => ({ ...line, quantity: amountForSave(line.quantity) })),
+  steps: (recipe.steps || []).map((step) => (step.uses ? { ...step, uses: step.uses.map((use) => ({ ...use, quantity: amountForSave(use.quantity ?? '') })) } : step))
 });
-const blankProduct = { type: 'product', name: '', category: '', siteFlavors: '', versions: [{ id: '', label: 'Version 1', stage: 'published' }], vi: 0, yieldQuantity: '1', yieldUnit: 'each', components: [], equipment: [], notes: '', media: [], steps: [], onHand: '' };
+const blankProduct = { type: 'product', name: '', category: '', siteFlavors: '', versions: [{ id: '', label: 'Version 1', stage: 'published' }], vi: 0, yieldQuantity: '1', yieldUnit: 'each', components: [], equipment: [], notes: '', media: [], steps: [], onHand: '', ...blankConversion };
+const conversionToForm = (conversion) =>
+  conversion
+    ? { convAmount: conversion.amountText || String(conversion.amount), convUnit: conversion.unit, convEquals: conversion.equalsText || String(conversion.equals), convEqualsUnit: conversion.equalsUnit }
+    : blankConversion;
 // A saved recipe, as the form edits it.
 const productToForm = (item) => {
   const versions = item.versions?.length ? item.versions : [{ id: '', label: 'Version 1', stage: 'published', ...item }];
@@ -54,6 +61,7 @@ const productToForm = (item) => {
     reorderAt: item.reorderAt == null ? '' : String(item.reorderAt),
     fillTo: item.fillTo == null ? '' : String(item.fillTo),
     siteFlavors: (item.siteFlavors || []).join(', '),
+    ...conversionToForm(item.conversion),
     versions,
     vi,
     ...versionToForm(versions[vi])
@@ -308,7 +316,7 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
     setForm((current) => ({ ...current, equipment: current.equipment.map((line, i) => (i === index ? { ...line, ...changes } : line)) }));
   const addTool = () => setForm((current) => ({ ...current, equipment: [...(current.equipment || []), { itemId: '', required: true, note: '' }] }));
   const removeTool = (index) => setForm((current) => ({ ...current, equipment: current.equipment.filter((_, i) => i !== index) }));
-  const addLine = () => setForm((current) => ({ ...current, components: [...current.components, { itemId: '', quantity: '1', unit: '' }] }));
+  const addLine = () => setForm((current) => ({ ...current, components: [...current.components, { id: newLineId(), itemId: '', quantity: '1', unit: '', divided: false }] }));
 
   // Versions of a recipe: switch, copy into a new test version, publish, archive, delete.
   const switchVersion = (index) =>
@@ -379,7 +387,7 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
     try {
       const body =
         form.type === 'product'
-          ? { ...recipeForSave(form), versions: syncVersions(form).map(recipeForSave) }
+          ? { ...recipeForSave(form), versions: syncVersions(form).map(recipeForSave), conversion: { amount: form.convAmount, unit: form.convUnit, equals: form.convEquals, equalsUnit: form.convEqualsUnit } }
           : form.type === 'ingredient'
             ? {
                 ...form,
@@ -515,6 +523,30 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
     return `That's about ${round(perCup)} g per cup, or ${round(perTbsp)} g per tablespoon.`;
   };
 
+  // What a weight of it measures by volume (ingredients, and recipes used in others).
+  const conversionFields = (ownUnit) =>
+    unitById[ownUnit]?.dimension !== 'count' ? (
+                  <fieldset className="admin-conversion">
+                    <legend>Weight and volume</legend>
+                    <p className="admin-muted">
+                      What a weight of it measures by volume, so recipes can use either. For example 60 g = 56 ml, or 1/3 cup = 250 g. Leave blank if recipes only use {unitById[ownUnit]?.dimension === 'weight' ? 'weight' : 'volume'}.
+                    </p>
+                    <div className="admin-conversion-row">
+                      <input type="text" inputMode="decimal" value={form.convAmount} placeholder="60" onChange={(event) => set('convAmount', event.target.value)} aria-label="Conversion amount" disabled={!canEdit} />
+                      <UnitSelect units={units} dimensions={dimensions} value={form.convUnit} onChange={(value) => set('convUnit', value)} dimension={['weight', 'volume']} ariaLabel="Conversion unit" />
+                      <span className="admin-conversion-equals">=</span>
+                      <input type="text" inputMode="decimal" value={form.convEquals} placeholder="56" onChange={(event) => set('convEquals', event.target.value)} aria-label="Converts to amount" disabled={!canEdit} />
+                      <UnitSelect units={units} dimensions={dimensions} value={form.convEqualsUnit} onChange={(value) => set('convEqualsUnit', value)} dimension={['weight', 'volume']} ariaLabel="Converts to unit" />
+                      {canEdit && (form.convAmount || form.convEquals) ? (
+                        <button type="button" className="admin-link-button" onClick={() => setForm((current) => ({ ...current, ...blankConversion }))}>
+                          Clear
+                        </button>
+                      ) : null}
+                    </div>
+                    {conversionHint() ? <p className="admin-conversion-hint">{conversionHint()}</p> : null}
+                  </fieldset>
+                ) : null;
+
   const ingredientCostLabel = () => {
     const cost = Number(form.cost);
     const quantity = Number(form.quantity);
@@ -527,6 +559,9 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
     setItems((current) => current.map((entry) => (entry._id === item._id ? payload.item : entry)));
     return payload;
   };
+
+  const usableLines = form?.type === 'product' ? form.components.filter((line) => line.itemId) : [];
+  const formUses = form?.type === 'product' ? stepUses(usableLines, form.steps || [], (line) => itemById[line.itemId]) : [];
 
   const viewSwitch = (
     <div className="admin-segmented inventory-views" role="tablist" aria-label="Recipes view">
@@ -775,6 +810,7 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
                 itemId={selectedId}
                 canEdit={canEdit}
                 request={request}
+                onItemsChanged={load}
                 onSaved={(saved) => {
                   // The card saved this recipe: show the saved version in the editor too.
                   const vi = form.vi || 0;
@@ -951,27 +987,7 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
                   </label>
                 </div>
                 <p className="admin-cost-callout">{ingredientCostLabel() || 'Enter a cost to see the cost per unit.'}</p>
-                {unitById[form.unit]?.dimension !== 'count' ? (
-                  <fieldset className="admin-conversion">
-                    <legend>Weight and volume</legend>
-                    <p className="admin-muted">
-                      What a weight of it measures by volume, so recipes can use either. For example 60 g = 56 ml, or 1/3 cup = 250 g. Leave blank if recipes only use {unitById[form.unit]?.dimension === 'weight' ? 'weight' : 'volume'}.
-                    </p>
-                    <div className="admin-conversion-row">
-                      <input type="text" inputMode="decimal" value={form.convAmount} placeholder="60" onChange={(event) => set('convAmount', event.target.value)} aria-label="Conversion amount" disabled={!canEdit} />
-                      <UnitSelect units={units} dimensions={dimensions} value={form.convUnit} onChange={(value) => set('convUnit', value)} dimension={['weight', 'volume']} ariaLabel="Conversion unit" />
-                      <span className="admin-conversion-equals">=</span>
-                      <input type="text" inputMode="decimal" value={form.convEquals} placeholder="56" onChange={(event) => set('convEquals', event.target.value)} aria-label="Converts to amount" disabled={!canEdit} />
-                      <UnitSelect units={units} dimensions={dimensions} value={form.convEqualsUnit} onChange={(value) => set('convEqualsUnit', value)} dimension={['weight', 'volume']} ariaLabel="Converts to unit" />
-                      {canEdit && (form.convAmount || form.convEquals) ? (
-                        <button type="button" className="admin-link-button" onClick={() => setForm((current) => ({ ...current, ...blankConversion }))}>
-                          Clear
-                        </button>
-                      ) : null}
-                    </div>
-                    {conversionHint() ? <p className="admin-conversion-hint">{conversionHint()}</p> : null}
-                  </fieldset>
-                ) : null}
+                {conversionFields(form.unit)}
                 <AllergenPicker value={form.allergens || []} note={form.allergenNote || ''} onChange={(next) => set('allergens', next)} onNoteChange={(next) => set('allergenNote', next)} canEdit={canEdit} />
                 <div className="admin-field-row">
                   <label>
@@ -1023,6 +1039,8 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
                   </label>
                 </div>
 
+                {conversionFields(form.yieldUnit)}
+
                 <label>
                   On hand ({form.yieldUnit})
                   <input type="number" min="0" step="any" value={form.onHand} onChange={(event) => set('onHand', event.target.value)} disabled={!canEdit} placeholder="Not tracked" />
@@ -1057,11 +1075,16 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
                         <input type="text" inputMode="decimal" placeholder="1/8" title="Whole numbers, decimals or fractions: 2, 0.5, 1/8, 1 1/2" value={line.quantity} onChange={(event) => setLine(index, { quantity: event.target.value })} aria-label="Amount" disabled={!canEdit} />
                         <UnitSelect units={units} dimensions={dimensions} value={line.unit} onChange={(value) => setLine(index, { unit: value })} dimension={dimension} ariaLabel="Unit" />
                         <span className="admin-recipe-cost">{lineCost == null ? '' : money(lineCost)}</span>
-                        {canEdit ? (
-                          <button type="button" className="admin-link-button" onClick={() => removeLine(index)} aria-label="Remove line">
-                            Remove
-                          </button>
-                        ) : null}
+                        <span className="recipe-line-end">
+                          <label className="admin-inline-check recipe-line-divided" title="It goes in more than once">
+                            <input type="checkbox" checked={Boolean(line.divided)} onChange={(event) => setLine(index, { divided: event.target.checked })} disabled={!canEdit} /> Divided
+                          </label>
+                          {canEdit ? (
+                            <button type="button" className="admin-link-button" onClick={() => removeLine(index)} aria-label="Remove line">
+                              Remove
+                            </button>
+                          ) : null}
+                        </span>
                       </div>
                     );
                   })}
@@ -1182,6 +1205,9 @@ function CatalogPanel({ request, canEdit, canStock = canEdit, authHeaders, mode 
                       placeholder={form.type === 'equipment' ? 'e.g. Turn the dasher switch on before adding the mix' : 'What to do in this step'}
                       aria-label={`Step ${index + 1}`}
                     />
+                    {form.type === 'product' && canEdit ? (
+                      <StepUses uses={step.uses} guess={formUses[index]} lines={usableLines} itemOf={(line) => itemById[line.itemId]} stepNumber={index + 1} onChange={(next) => setStep(index, { uses: next })} />
+                    ) : null}
                     <MediaManager
                       media={step.media || []}
                       onChange={(next) => setStep(index, { media: next })}

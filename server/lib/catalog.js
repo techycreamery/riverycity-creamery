@@ -55,7 +55,7 @@ const positive = (value) => Number.isFinite(amount(value)) && amount(value) > 0;
 class CatalogError extends Error {}
 
 // ---- Weight and volume ----
-// An ingredient can say what a weight of it measures by volume (60 g = 56 ml, or
+// An ingredient or a recipe can say what a weight of it measures by volume (60 g = 56 ml, or
 // 1/3 cup = 250 g), so recipes can use it either way. Saved as written; used as
 // grams per millilitre.
 function cleanConversion(input) {
@@ -71,9 +71,9 @@ function cleanConversion(input) {
   return { amount: round(amount(input.amount), 4), amountText: String(input.amount).trim().slice(0, 20), unit: first.id, equals: round(amount(input.equals), 4), equalsText: String(input.equals).trim().slice(0, 20), equalsUnit: second.id };
 }
 
-// Grams per millilitre, from an ingredient's conversion (or null).
+// Grams per millilitre, from an ingredient's or recipe's conversion (or null).
 function gramsPerMl(item) {
-  const conversion = item && item.type === 'ingredient' ? item.conversion : null;
+  const conversion = item && (item.type === 'ingredient' || item.type === 'product') ? item.conversion : null;
   if (!conversion) return null;
   const first = UNIT_BY_ID[conversion.unit];
   const second = UNIT_BY_ID[conversion.equalsUnit];
@@ -110,7 +110,7 @@ function checkLineUnit(used, unit) {
   const allowed = lineDimensions(used);
   if (allowed.length && !allowed.includes(unit.dimension)) {
     const own = DIMENSION_LABELS[allowed[0]].toLowerCase();
-    const hint = used.type === 'ingredient' && ['weight', 'volume'].includes(allowed[0]) ? ' (or add a weight and volume conversion to it)' : '';
+    const hint = used.type !== 'sellable' && ['weight', 'volume'].includes(allowed[0]) ? ' (or add a weight and volume conversion to it)' : '';
     throw new CatalogError(`${used.name} is measured by ${own}, so use a ${own} unit for it${hint}.`);
   }
 }
@@ -387,6 +387,8 @@ function cleanItem(input, existingItems = [], selfId = '') {
   // Only products for sale have a price; recipes are costed, not sold.
   item.price = type === 'product' || input.price === '' || input.price == null ? null : round(Math.max(0, Number(input.price) || 0), 2);
   if (type === 'product') {
+    // What a weight of it measures by volume, so other recipes can use either.
+    item.conversion = cleanConversion(input.conversion);
     // The website flavor names this recipe is sold as (besides its own name).
     item.siteFlavors = flavorLinks.cleanSiteFlavors(input.siteFlavors);
     const clash = flavorLinks.linkClash(item.siteFlavors, existingItems, selfId);
@@ -523,9 +525,45 @@ function cleanRecipe(input, byId, selfId, label, cleanSteps) {
       if (!unit) throw new CatalogError(`Choose a unit for ${used.name}.`);
       checkLineUnit(used, unit);
       if (!positive(component.quantity)) throw new CatalogError(`Enter how much ${used.name} it uses.`);
-      return { itemId: used._id, quantity: round(amount(component.quantity), 4), unit: unit.id };
+      // divided: the recipe card says so, because it goes in more than once.
+      return { id: component.id, itemId: used._id, quantity: round(amount(component.quantity), 4), unit: unit.id, divided: component.divided === true };
     });
+  nameLines(item.components);
+  // What each step uses, by ingredient line. A blank amount is all that's left of it.
+  const lineById = new Map(item.components.map((line) => [line.id, line]));
+  const inputSteps = (Array.isArray(input.steps) ? input.steps : []).slice(0, 100).filter((step) => String(step?.text || '').trim() || media.cleanList(step?.media, { training: true }).length);
+  item.steps = item.steps.map((step, index) => {
+    const seenLines = new Set();
+    const uses = (Array.isArray(inputSteps[index]?.uses) ? inputSteps[index].uses : [])
+      .filter((use) => lineById.has(use?.lineId) && !seenLines.has(use.lineId) && seenLines.add(use.lineId))
+      .map((use) => {
+        const used = byId.get(lineById.get(use.lineId).itemId);
+        if (use.quantity === '' || use.quantity == null) return { lineId: use.lineId, quantity: null, unit: '' };
+        if (!positive(use.quantity)) throw new CatalogError(`Step ${index + 1}: enter how much ${used.name} it uses, or leave it blank for all that's left.`);
+        const unit = UNIT_BY_ID[use.unit];
+        if (!unit || inUsedBase(1, unit, used) == null) throw new CatalogError(`Step ${index + 1}: choose a unit ${used.name} can be measured in.`);
+        return { lineId: use.lineId, quantity: round(amount(use.quantity), 4), unit: unit.id };
+      });
+    return uses.length ? { ...step, uses } : step;
+  });
   return item;
+}
+
+// Every ingredient line has an id its steps can point at. Lines saved before
+// there were ids get l1, l2... (client/src/lib/recipeSteps.js does the same).
+function nameLines(lines) {
+  const taken = new Set();
+  lines.forEach((line) => {
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(String(line.id || '')) || taken.has(line.id)) line.id = '';
+    else taken.add(line.id);
+  });
+  lines.forEach((line, index) => {
+    if (line.id) return;
+    let n = index + 1;
+    while (taken.has(`l${n}`)) n += 1;
+    line.id = `l${n}`;
+    taken.add(line.id);
+  });
 }
 
 // Every item a recipe uses, in any of its versions.
@@ -574,7 +612,7 @@ function computeCosts(items) {
         let lineCost = null;
         const baseAmount = unit && usedItem ? inUsedBase(component.quantity, unit, usedItem) : null;
         if (used.error) error = error || `${usedItem ? usedItem.name : 'An item'}: ${used.error}`;
-        else if (baseAmount == null) error = error || `${usedItem.name}: unit doesn't match${usedItem.type === 'ingredient' ? ' (add a weight and volume conversion to it)' : ''}`;
+        else if (baseAmount == null) error = error || `${usedItem.name}: unit doesn't match${usedItem.type !== 'sellable' ? ' (add a weight and volume conversion to it)' : ''}`;
         else {
           lineCost = baseAmount * used.costPerBase;
           total += lineCost;
@@ -617,7 +655,7 @@ function withCosts(item, results, items) {
     .map((other) => ({ _id: other._id, name: other.name, required: allEquipment(other).find((line) => line.itemId === item._id)?.required }));
   if (item.type === 'equipment') return { ...item, dimension: '', unitCost: null, costError: '', usedIn };
   const out = { ...item, dimension: result.dimension || UNIT_BY_ID[unit]?.dimension || '', lineDimensions: lineDimensions(item), unitCost, costError: result.error || '', usedIn };
-  if (item.type === 'ingredient' && gramsPerMl(item)) out.gramsPerMl = round(gramsPerMl(item), 4);
+  if (gramsPerMl(item)) out.gramsPerMl = round(gramsPerMl(item), 4);
   if (item.type === 'sellable' && item.sizes?.length) {
     // Each purchase line costs its share of the recipe.
     const recipe = items.find((entry) => entry._id === item.recipeId);
@@ -675,4 +713,4 @@ function createsLoop(items, id, draft) {
   return Boolean(result && result.error && result.error.includes('Loop:'));
 }
 
-module.exports = { cleanLevels, cleanOptions, variantName, ALLERGENS, allergenMap, BUILT_IN_ICONS, cleanPurchaseLines, gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };
+module.exports = { cleanConversion, cleanLevels, cleanOptions, variantName, ALLERGENS, allergenMap, BUILT_IN_ICONS, cleanPurchaseLines, gramsPerMl, inUsedBase, lineDimensions, SELLABLE_KINDS, allComponents, allEquipment, STAGES, cleanOnHand, UNITS, UNIT_BY_ID, DIMENSION_LABELS, CatalogError, cleanItem, computeCosts, costIn, describe, createsLoop };

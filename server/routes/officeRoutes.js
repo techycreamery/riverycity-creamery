@@ -1562,6 +1562,8 @@ async function saveCatalogItem(req, id) {
   const items = await catalogItems.list();
   const body = await withCategory(req.body || {});
   // A form that doesn't send the pricing category keeps the one it had.
+  // Likewise a recipe's weight and volume conversion.
+  if (body.type === 'product' && body.conversion === undefined && id) body.conversion = items.find((item) => item._id === id)?.conversion || null;
   if (body.pricingCategoryId === undefined && id) body.pricingCategoryId = items.find((item) => item._id === id)?.pricingCategoryId || '';
   if (body.type === 'sellable' && body.available === false && body.unavailableReasonId) {
     const reasons = await require('../lib/unavailableReasons').list();
@@ -1863,6 +1865,23 @@ router.patch('/catalog/:id', can('catalog.edit'), handle(async (req, res) => {
   await flavorPrices.reload();
   const items = await catalogItems.list();
   res.json({ item: catalog.describe(items).find((item) => item._id === saved._id) });
+}));
+
+// Just the weight and volume conversion of an ingredient or recipe (from a recipe card).
+router.patch('/catalog/:id/conversion', can('catalog.edit'), handle(async (req, res) => {
+  const current = await catalogItems.get(req.params.id);
+  if (!current || !['ingredient', 'product'].includes(current.type)) throw userError('Item not found.', 404);
+  let conversion;
+  try {
+    conversion = catalog.cleanConversion(req.body?.conversion);
+  } catch (error) {
+    catalogFail(error);
+  }
+  if (!conversion) throw userError('Enter both amounts for the weight and volume conversion.');
+  await catalogItems.update(current._id, { conversion, updatedBy: actorName(req) });
+  await flavorPrices.reload();
+  const items = await (await storeStock.at(await stockStore(req))).list();
+  res.json({ item: catalog.describe(items).find((item) => item._id === current._id) });
 }));
 
 // Renames a product tag on every product that has it (case doesn't matter),

@@ -2,6 +2,8 @@ import { allergenLine, groupAllergenNotes } from './Allergens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { parseAmount, formatAmount, amountForSave } from './amounts';
+import StepUses, { FactorForm } from './StepUses';
+import { UNITS, convert, dimensionOf as unitKind, lineProgress, newLineId, overused, spoonUnit, stepUses, withLineIds } from '../../lib/recipeSteps';
 
 const STAGE = { published: 'Published', testing: 'Testing', archived: 'Archived' };
 const PRESETS = [0.5, 1, 2, 3, 4];
@@ -63,17 +65,44 @@ export function cardFormFor(item) {
 const draftFrom = (form) => ({
   yieldQuantity: String(form.yieldQuantity ?? '1'),
   yieldUnit: form.yieldUnit || 'each',
-  components: (form.components || []).map((line) => ({ itemId: line.itemId, unit: line.unit, quantity: String(line.quantity ?? '') })),
-  steps: (form.steps || []).map((step) => ({ ...step, text: step.text || '' })),
+  components: withLineIds(form.components || []).map((line) => ({ id: line.id, itemId: line.itemId, unit: line.unit, quantity: String(line.quantity ?? ''), divided: Boolean(line.divided) })),
+  steps: (form.steps || []).map((step) => ({ ...step, text: step.text || '', uses: (step.uses || []).map((use) => ({ ...use, quantity: String(use.quantity ?? '') })) })),
   notes: form.notes || ''
 });
 const versionForSave = (version) => ({
   ...version,
   yieldQuantity: amountForSave(version.yieldQuantity),
-  components: (version.components || []).map((line) => ({ ...line, quantity: amountForSave(line.quantity) }))
+  components: (version.components || []).map((line) => ({ ...line, quantity: amountForSave(line.quantity) })),
+  steps: (version.steps || []).map((step) => ({ ...step, uses: (step.uses || []).map((use) => ({ ...use, quantity: amountForSave(use.quantity ?? '') })) }))
 });
 
-function RecipeCard({ form: startForm, items: startItems, onClose: close, startFull = false, startFactor = 1, itemId = startForm?._id, canEdit = false, request, onSaved }) {
+// Steps checked off on this device, so closing the card mid-batch doesn't lose
+// your place. Kept 3 days, and dropped if the recipe changes.
+const PROGRESS_KEY = 'sb_recipe_progress';
+const PROGRESS_MS = 3 * 24 * 3600 * 1000;
+function readProgress() {
+  try {
+    const all = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
+    return Object.fromEntries(Object.entries(all).filter(([, entry]) => Date.now() - entry.at < PROGRESS_MS));
+  } catch {
+    return {};
+  }
+}
+function writeProgress(key, entry) {
+  try {
+    const all = readProgress();
+    if (entry) all[key] = { ...entry, at: Date.now() };
+    else delete all[key];
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(all));
+  } catch {
+    // private mode: progress lasts while the card is open
+  }
+}
+const signatureOf = (form) => JSON.stringify([withLineIds(form.components || []).map((line) => [line.id, line.itemId, String(line.quantity), line.unit]), (form.steps || []).map((step) => [step.text, step.uses || []])]);
+const progressKey = (form, itemId) => (itemId ? `${itemId}:${form.versions?.[form.vi]?.id || ''}` : '');
+const NO_PROGRESS = { done: [], checked: {} };
+
+function RecipeCard({ form: startForm, items: startItems, onClose: close, startFull = false, startFactor = 1, itemId = startForm?._id, canEdit = false, request, onSaved, onItemsChanged }) {
   // What the card shows: the recipe as opened, then as last saved from the card.
   const [form, setForm] = useState(startForm);
   const [items, setItems] = useState(startItems);
@@ -130,6 +159,10 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
         category: form.category || '',
         media: form.media || [],
         onHand: form.onHand ?? '',
+        reorderAt: form.reorderAt ?? '',
+        fillTo: form.fillTo ?? '',
+        // Opened from the editor, its unsaved conversion fields; otherwise the saved one.
+        ...(form.convAmount !== undefined ? { conversion: { amount: form.convAmount, unit: form.convUnit, equals: form.convEquals, equalsUnit: form.convEqualsUnit } } : {}),
         siteFlavors: form.siteFlavors ?? [],
         versions
       };
@@ -149,14 +182,20 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
     }
   };
 
-  const [factor, setFactor] = useState(startFactor);
+  const saveKey = progressKey(form, itemId);
+  const signature = signatureOf(form);
+  const [progress, setProgress] = useState(() => {
+    const saved = readProgress()[progressKey(startForm, itemId)];
+    return saved && (startFactor === 1 || saved.factor === startFactor) ? saved : { ...NO_PROGRESS, signature };
+  });
+  const [factor, setFactor] = useState(progress.signature === signature && progress.done.length ? progress.factor || startFactor : startFactor);
   const [full, setFull] = useState(startFull);
   // A recipe used in this one, opened on top of this card.
   const [sub, setSub] = useState(null);
   const subOpen = useRef(false);
   subOpen.current = Boolean(sub);
   const closeSub = useCallback(() => setSub(null), []);
-  const [custom, setCustom] = useState(PRESETS.includes(startFactor) ? '' : scaledText(startFactor));
+  const [custom, setCustom] = useState(PRESETS.includes(factor) ? '' : scaledText(factor));
   const scale = (amount, unit) => {
     const value = parseAmount(amount);
     return Number.isFinite(value) ? scaledText(value * factor, unit) : amount;
@@ -164,7 +203,7 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
   const pickCustom = (text) => {
     setCustom(text);
     const value = parseAmount(text);
-    if (Number.isFinite(value) && value > 0) setFactor(value);
+    if (Number.isFinite(value) && value > 0) changeFactor(value);
   };
   useEffect(() => {
     document.body.classList.add('recipe-card-open');
@@ -179,7 +218,7 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
 
   const byId = new Map(items.map((item) => [item._id, item]));
   const version = form.versions?.[form.vi];
-  const ingredients = (form.components || []).filter((line) => line.itemId);
+  const ingredients = withLineIds(form.components || []).filter((line) => line.itemId);
   const unitById = new Map(units.map((unit) => [unit.id, unit]));
   // The unit types a line can use: its own, or weight and volume both for an
   // ingredient with a conversion.
@@ -200,9 +239,68 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
   const tools = (form.equipment || []).filter((line) => line.itemId);
   const steps = (form.steps || []).filter((step) => String(step.text || '').trim() || (step.media || []).length);
 
+  // ---- Making it: steps checked off, and what's left of each ingredient ----
+  const itemOf = (line) => byId.get(line.itemId);
+  const { done, checked } = progress.signature === signature ? progress : NO_PROGRESS;
+  const doneSteps = new Set(done);
+  const uses = stepUses(ingredients, steps, itemOf);
+  const left = lineProgress(ingredients, uses, doneSteps);
+  const tooMuch = new Set(overused(ingredients, uses).map((line) => line.id));
+  const track = (next) => {
+    setProgress({ ...next, signature, factor });
+    if (saveKey) writeProgress(saveKey, next.done.length || Object.keys(next.checked).length ? { ...next, signature, factor } : null);
+  };
+  const toggleStep = (index) => {
+    // The step's ingredients go back to following the steps.
+    const nextChecked = { ...checked };
+    uses[index].forEach((use) => delete nextChecked[use.lineId]);
+    track({ done: doneSteps.has(index) ? done.filter((step) => step !== index) : [...done, index], checked: nextChecked });
+  };
+  const isUsed = (line) => checked[line.id] ?? left[line.id].state === 'done';
+  const changeFactor = (value) => {
+    setFactor(value);
+    if (saveKey && (done.length || Object.keys(checked).length)) writeProgress(saveKey, { done, checked, signature, factor: value });
+  };
+
+  // ---- Units: as written, all by weight, all by volume, or one line at a time ----
+  const [unitView, setUnitView] = useState('written');
+  const [lineUnits, setLineUnits] = useState({});
+  const [needsFactor, setNeedsFactor] = useState(null); // { lineId, unit }
+  const unitFor = (line) => {
+    if (lineUnits[line.id]) return lineUnits[line.id];
+    if (unitKind(line.unit) === 'count' || unitView === 'written') return line.unit;
+    if (unitView === 'weight') return unitKind(line.unit) === 'weight' ? line.unit : 'g';
+    return unitKind(line.unit) === 'volume' ? line.unit : spoonUnit(parseAmount(line.quantity) * factor, line.unit, itemOf(line)) || line.unit;
+  };
+  // An amount of a line (in its own unit), scaled and in the unit it's shown in.
+  const shown = (line, value = parseAmount(line.quantity)) => {
+    const unit = unitFor(line);
+    const converted = convert(value * factor, line.unit, unit, itemOf(line));
+    if (converted == null) return { text: Number.isFinite(value) ? scaledText(value * factor, line.unit) : line.quantity, unit: line.unit };
+    return { text: scaledText(converted, unit), unit };
+  };
+  const say = (line, value) => {
+    const amount = shown(line, value);
+    return `${amount.text} ${amount.unit}`;
+  };
+  const cannotConvert = unitView === 'written' ? [] : ingredients.filter((line) => !lineUnits[line.id] && unitKind(line.unit) !== 'count' && unitKind(line.unit) !== unitView && convert(1, line.unit, unitView === 'weight' ? 'g' : 'cup', itemOf(line)) == null);
+  const pickUnit = (line, unit) => {
+    if (convert(1, line.unit, unit, itemOf(line)) == null) return setNeedsFactor({ lineId: line.id, unit });
+    setNeedsFactor(null);
+    return setLineUnits((current) => ({ ...current, [line.id]: unit }));
+  };
+  const saveFactor = async (line, unit, conversion) => {
+    const payload = await request(`/catalog/${line.itemId}/conversion`, { method: 'PATCH', body: { conversion } });
+    setItems((current) => current.map((item) => (item._id === payload.item._id ? payload.item : item)));
+    setLineUnits((current) => ({ ...current, [line.id]: unit }));
+    setNeedsFactor(null);
+    onItemsChanged?.();
+  };
+  const draftUses = editing ? stepUses(draft.components.filter((line) => line.itemId), draft.steps, itemOf) : [];
+
   return createPortal(
     <div className="admin-dialog-backdrop recipe-card-backdrop" role="presentation" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      {sub ? <RecipeCard form={cardFormFor(sub)} items={items} onClose={closeSub} startFull={full} startFactor={factor} canEdit={canEdit} request={request} onSaved={(saved) => setItems((current) => current.map((item) => (item._id === saved._id ? saved : item)))} /> : null}
+      {sub ? <RecipeCard form={cardFormFor(sub)} items={items} onClose={closeSub} startFull={full} startFactor={factor} canEdit={canEdit} request={request} onItemsChanged={onItemsChanged} onSaved={(saved) => setItems((current) => current.map((item) => (item._id === saved._id ? saved : item)))} /> : null}
       <article className={`recipe-card${full ? ' is-full' : ''}${sub ? ' is-behind' : ''}${editing ? ' is-editing' : ''}`} role="dialog" aria-modal="true" aria-label={`${form.name} recipe`} onClick={(event) => event.stopPropagation()}>
         <header className="recipe-card-head">
           <div>
@@ -227,7 +325,7 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
             <div className="recipe-card-scale" role="group" aria-label="Scale the recipe">
               <span>Scale</span>
               {PRESETS.map((value) => (
-                <button key={value} type="button" className={factor === value ? 'is-active' : ''} aria-pressed={factor === value} onClick={() => { setFactor(value); setCustom(''); }}>
+                <button key={value} type="button" className={factor === value ? 'is-active' : ''} aria-pressed={factor === value} onClick={() => { changeFactor(value); setCustom(''); }}>
                   {value === 0.5 ? '½' : value}×
                 </button>
               ))}
@@ -280,7 +378,22 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
         ) : null}
 
         <section className="recipe-card-section">
-          <h3>Ingredients</h3>
+          <div className="recipe-card-tools">
+            <h3>Ingredients</h3>
+            {editing || !ingredients.length ? null : (
+              <label>
+                Show amounts
+                <select value={unitView} onChange={(event) => { setUnitView(event.target.value); setLineUnits({}); setNeedsFactor(null); }}>
+                  <option value="written">As written</option>
+                  <option value="weight">By weight (g)</option>
+                  <option value="volume">By volume (cups, tbsp, tsp)</option>
+                </select>
+              </label>
+            )}
+          </div>
+          {!editing && cannotConvert.length ? (
+            <p className="admin-muted">No conversion yet for {cannotConvert.map((line) => itemOf(line)?.name || 'a missing item').join(', ')}, so {cannotConvert.length === 1 ? 'it stays' : 'they stay'} as written.{canEdit ? ' Change its unit below to add one.' : ''}</p>
+          ) : null}
           {editing ? (
             <div className="recipe-card-edit-list">
               {draft.components.map((line, index) => (
@@ -302,23 +415,40 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
                       <option key={item._id} value={item._id}>{item.name}{item.type === 'product' ? ' (recipe)' : ''}</option>
                     ))}
                   </select>
+                  <label className="admin-inline-check recipe-line-divided" title="It goes in more than once">
+                    <input type="checkbox" checked={line.divided} onChange={(event) => setLine(index, { divided: event.target.checked })} /> Divided
+                  </label>
                   <button type="button" className="admin-link-button" onClick={() => move('components', index, -1)} aria-label="Move up" disabled={!index}>↑</button>
                   <button type="button" className="admin-link-button" onClick={() => move('components', index, 1)} aria-label="Move down" disabled={index === draft.components.length - 1}>↓</button>
                   <button type="button" className="admin-link-button" onClick={() => setDraft((current) => ({ ...current, components: current.components.filter((_, i) => i !== index) }))} aria-label="Remove this line">✕</button>
                 </div>
               ))}
-              <button type="button" className="admin-button" onClick={() => setDraft((current) => ({ ...current, components: [...current.components, { itemId: '', quantity: '', unit: 'g' }] }))}>+ Add ingredient</button>
+              <button type="button" className="admin-button" onClick={() => setDraft((current) => ({ ...current, components: [...current.components, { id: newLineId(), itemId: '', quantity: '', unit: 'g', divided: false }] }))}>+ Add ingredient</button>
             </div>
           ) : ingredients.length ? (
             <ul className="recipe-card-ingredients">
               {ingredients.map((line, index) => {
                 const item = byId.get(line.itemId);
+                const used = isUsed(line);
+                const amount = shown(line);
+                const now = left[line.id];
+                const using = uses.flatMap((list, step) => list.filter((use) => use.lineId === line.id && use.quantity !== 0).map((use) => ({ ...use, step })));
+                const divided = line.divided || using.length > 1;
                 return (
-                  <li key={`${line.itemId}-${index}`}>
+                  <li key={`${line.itemId}-${index}`} className={used ? 'is-done' : ''}>
+                    <input type="checkbox" checked={used} onChange={() => track({ done, checked: { ...checked, [line.id]: !used } })} aria-label={`${item?.name || 'Ingredient'} used`} />
                     <span className={`recipe-card-amount${factor !== 1 ? ' recipe-card-scaled' : ''}`}>
-                      {scale(line.quantity, line.unit)} {line.unit}
+                      <span className="recipe-card-value">{amount.text}</span>{' '}
+                      {UNITS[line.unit] && unitKind(line.unit) !== 'count' ? (
+                        <select value={amount.unit} onChange={(event) => pickUnit(line, event.target.value)} aria-label={`Unit for ${item?.name || 'this ingredient'}`} title="Change the unit">
+                          {Object.keys(UNITS).filter((unit) => unitKind(unit) !== 'count').map((unit) => (
+                            <option key={unit} value={unit}>{unit}</option>
+                          ))}
+                        </select>
+                      ) : line.unit}
+                      {amount.unit !== line.unit ? <span className="recipe-card-as-written">{scale(line.quantity, line.unit)} {line.unit}</span> : null}
                     </span>
-                    <span>
+                    <span className="recipe-card-name">
                       {item?.type === 'product' ? (
                         <button type="button" className="recipe-card-sublink" onClick={() => setSub(item)} title={`View the ${item.name} recipe`}>
                           {item.name}
@@ -328,7 +458,20 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
                       )}
                       {item?.type === 'product' ? <em className="recipe-card-sub"> (recipe)</em> : null}
                       {item?.brand ? <em className="recipe-card-sub"> · {item.brand}</em> : null}
+                      {divided ? <span className="recipe-card-divided">, divided</span> : null}
+                      {divided && using.length > 1 ? (
+                        <span className="recipe-card-split">{using.map((use) => `${use.quantity == null ? 'some' : say(line, use.quantity)} in step ${use.step + 1}`).join(', ')}</span>
+                      ) : null}
+                      {tooMuch.has(line.id) ? <span className="recipe-card-split account-error">The steps use more than this.</span> : null}
+                      {!used && now.state === 'some' ? <span className="recipe-card-left">{now.left == null ? 'Some used' : `${say(line, now.left)} left`}</span> : null}
                     </span>
+                    {needsFactor?.lineId === line.id && item ? (
+                      canEdit && request ? (
+                        <FactorForm key={needsFactor.unit} item={item} unit={unitKind(line.unit) === 'volume' ? line.unit : needsFactor.unit} onSave={(conversion) => saveFactor(line, needsFactor.unit, conversion)} onCancel={() => setNeedsFactor(null)} />
+                      ) : (
+                        <p className="recipe-factor">{item.name} needs a weight and volume conversion first. Ask an owner or manager to add it.</p>
+                      )
+                    ) : null}
                   </li>
                 );
               })}
@@ -354,7 +497,15 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
         ) : null}
 
         <section className="recipe-card-section">
-          <h3>Instructions</h3>
+          <div className="recipe-card-tools">
+            <h3>Instructions</h3>
+            {!editing && steps.length && (done.length || Object.keys(checked).length) ? (
+              <span className="admin-muted" role="status">
+                {done.length} of {steps.length} done ·{' '}
+                <button type="button" className="admin-link-button" onClick={() => track(NO_PROGRESS)}>Start over</button>
+              </span>
+            ) : null}
+          </div>
           {editing ? (
             <div className="recipe-card-edit-list">
               {draft.steps.map((step, index) => (
@@ -364,6 +515,7 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
                   <button type="button" className="admin-link-button" onClick={() => move('steps', index, -1)} aria-label="Move up" disabled={!index}>↑</button>
                   <button type="button" className="admin-link-button" onClick={() => move('steps', index, 1)} aria-label="Move down" disabled={index === draft.steps.length - 1}>↓</button>
                   <button type="button" className="admin-link-button" onClick={() => setDraft((current) => ({ ...current, steps: current.steps.filter((_, i) => i !== index) }))} aria-label="Remove this step">✕</button>
+                  <StepUses uses={step.uses} guess={draftUses[index]} lines={draft.components.filter((line) => line.itemId)} itemOf={itemOf} stepNumber={index + 1} onChange={(next) => setDraft((current) => ({ ...current, steps: current.steps.map((entry, i) => (i === index ? { ...entry, uses: next } : entry)) }))} />
                 </div>
               ))}
               <button type="button" className="admin-button" onClick={() => setDraft((current) => ({ ...current, steps: [...current.steps, { text: '', media: [] }] }))}>+ Add step</button>
@@ -371,8 +523,19 @@ function RecipeCard({ form: startForm, items: startItems, onClose: close, startF
           ) : steps.length ? (
             <ol className="recipe-card-steps">
               {steps.map((step, index) => (
-                <li key={index}>
-                  <p>{scaleStep(step.text, factor)}</p>
+                <li key={index} className={doneSteps.has(index) ? 'is-done' : ''}>
+                  <label className="recipe-card-check">
+                    <input type="checkbox" checked={doneSteps.has(index)} onChange={() => toggleStep(index)} aria-label={`Step ${index + 1} done`} />
+                    <p className="recipe-card-step-text">{scaleStep(step.text, factor)}</p>
+                  </label>
+                  {uses[index].some((use) => use.quantity !== 0) ? (
+                    <p className="recipe-card-uses">
+                      {uses[index].filter((use) => use.quantity !== 0).map((use, position) => {
+                        const line = ingredients.find((entry) => entry.id === use.lineId);
+                        return <React.Fragment key={use.lineId}>{position ? ' · ' : 'Uses '}<strong>{use.quantity == null ? 'some' : say(line, use.quantity)}</strong> {itemOf(line)?.name || 'missing item'}</React.Fragment>;
+                      })}
+                    </p>
+                  ) : null}
                   {(step.media || []).some((entry) => entry.type === 'image') ? (
                     <div className="recipe-card-photos">
                       {step.media

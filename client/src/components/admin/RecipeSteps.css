@@ -1,0 +1,44 @@
+/* What a step uses (editing) */
+.step-uses { display: grid; gap: 6px; flex-basis: 100%; min-width: 0; }
+.step-uses .admin-muted { margin: 0; }
+.step-uses-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 110px auto; gap: 6px; align-items: center; }
+.step-uses-name { font-weight: 600; overflow-wrap: anywhere; }
+.step-uses input, .step-uses select { width: 100%; min-width: 0; font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; }
+.step-uses { grid-template-columns: minmax(0, 1fr); }
+.step-uses .step-uses-add { width: 100%; max-width: 300px; justify-self: start; }
+.admin-conversion { min-width: 0; }
+.recipe-card .recipe-card-edit-list { grid-template-columns: minmax(0, 1fr); }
+.recipe-card .recipe-card-edit-step { flex-wrap: wrap; padding-bottom: 8px; }
+.recipe-card-edit-step textarea { flex: 1 1 200px; }
+.recipe-card-edit-step .step-uses { padding-left: 28px; box-sizing: border-box; }
+.recipe-line-divided { white-space: nowrap; }
+.recipe-line-end { display: grid; gap: 4px; justify-items: start; }
+
+/* The card: units, checklist, what's left */
+.recipe-card-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
+.recipe-card-tools h3 { margin: 0; }
+.recipe-card-tools label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; font-weight: 600; color: #3e6e8c; }
+.recipe-card-tools select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(7, 58, 80, 0.25); background: #fff; color: #073a50; }
+.recipe-card .recipe-card-ingredients { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.recipe-card .recipe-card-ingredients li { grid-template-columns: auto 7.6em minmax(0, 1fr); align-items: start; }
+.recipe-card-ingredients input[type='checkbox'], .recipe-card-check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: #073a50; flex-shrink: 0; }
+.recipe-card .recipe-card-amount { white-space: nowrap; text-align: left; }
+.recipe-card-amount select { font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1px dashed rgba(7, 58, 80, 0.45); padding: 0 2px; cursor: pointer; width: auto; min-width: 0; max-width: 4.4em; min-height: 0; field-sizing: content; appearance: none; border-radius: 0; text-align: left; }
+.recipe-card-as-written { display: block; font-weight: 400; font-size: 0.82em; color: #5b7480; }
+.recipe-card-divided { font-style: italic; color: #a14a1f; }
+.recipe-card-split { display: block; font-size: 0.85em; color: #5b7480; }
+.recipe-card-left { display: block; width: fit-content; margin-top: 2px; padding: 1px 9px; border-radius: 999px; background: #ffe8b8; color: #6b4600; font-size: 0.85em; font-weight: 700; }
+.recipe-card-ingredients li.is-done, .recipe-card-steps li.is-done { color: #6d7f88; }
+.recipe-card-ingredients li.is-done .recipe-card-name, .recipe-card-ingredients li.is-done .recipe-card-value, .recipe-card-steps li.is-done .recipe-card-step-text { text-decoration: line-through; }
+.recipe-card-ingredients li.is-done .recipe-card-sublink, .recipe-card-ingredients li.is-done .recipe-card-scaled, .recipe-card-steps li.is-done .recipe-card-scaled { color: inherit; }
+.recipe-card-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.recipe-card-check p { flex: 1; min-width: 0; }
+.recipe-card-uses { margin: 6px 0 0 32px; padding: 0; font-size: 0.88em; color: #3e6e8c; }
+.recipe-card-uses strong { color: #073a50; }
+.recipe-factor { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #eef6fa; }
+.recipe-factor label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; }
+.recipe-factor input { width: 5em; font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(7, 58, 80, 0.25); }
+.recipe-factor small, .recipe-factor .account-error { flex-basis: 100%; margin: 0; }
+@media (max-width: 640px) { .step-uses-row { grid-template-columns: minmax(0, 1fr) auto; } .step-uses-name { grid-column: 1 / -1; } }
+@media print { .recipe-card-tools label, .recipe-card-tools button, .recipe-factor { display: none; } .recipe-card-amount select { appearance: none; border: 0; } }
+@media (max-width: 640px) { .inventory-views { max-width: 100%; overflow-x: auto; } .inventory-page { min-width: 0; grid-template-columns: minmax(0, 1fr); } }
