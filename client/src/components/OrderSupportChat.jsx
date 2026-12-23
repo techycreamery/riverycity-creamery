@@ -113,7 +113,7 @@ function OrderSupportChat({ hidden = false }) {
   return (
     <div className={`order-support-widget${open ? ' order-support-widget-open' : ''}`}>
       {open ? (
-        <section className="order-support-panel" aria-label="Order support assistant">
+        <section className="order-support-panel" aria-label="Order support assistant" onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}>
           <div className="order-support-panel-header">
             <div>
               <span className="eyebrow">Order Help</span>

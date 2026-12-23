@@ -1,0 +1,118 @@
+/* Cookie banner and settings, accessibility options, and what those options do.
+   Loaded last. Text sizes are set on <html> by lib/displaySettings.js. */
+
+/* ---- Keyboard ---- */
+.skip-links { position: absolute; left: 8px; top: 8px; z-index: 1300; display: flex; gap: 8px; }
+.skip-links button { position: absolute; left: -9999px; padding: 12px 18px; border: 2px solid #073a50; border-radius: 10px; background: #fff; color: #073a50; font: 700 1rem var(--sb-sans); white-space: nowrap; cursor: pointer; }
+.skip-links button:focus { position: static; }
+.site-shell :is(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible { outline: 3px solid #073a50; outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+.site-shell :is(.footer, .cart-total-bar, .offer-banner) :is(a, button):focus-visible { outline-color: #f2c14e; box-shadow: none; }
+.site-shell [role="dialog"]:focus, .site-shell h1:focus { outline: none; }
+.mobile-nav-links:not(.mobile-nav-links-open) { visibility: hidden; }
+
+/* ---- Small contrast fixes ---- */
+.account-divider { color: #4f5f6b; }
+.cake-builder-drawer :is(.cake-size-button-active, .cake-sauce-button-active, .cake-shape-button-active) span { color: #073a50; }
+.legal-body a { text-decoration: underline; }
+
+/* ---- Header button, carousel pause ---- */
+.access-nav-button { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--navy); cursor: pointer; }
+.access-nav-button:hover { background: var(--sb-frost); }
+.jh-carousel-pause { display: block; margin: 12px 0 0 auto; padding: 6px 14px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: var(--sb-navy); font: 500 0.85rem var(--sb-mono); cursor: pointer; }
+
+/* ---- Cookie banner ---- */
+.cookie-banner { position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; display: flex; align-items: center; justify-content: center; gap: 14px 28px; padding: 16px 24px; background: #fff; border-top: 2px solid #073a50; box-shadow: 0 -8px 24px rgba(7, 58, 80, 0.14); color: #13303f; }
+.cookie-banner p { margin: 0; max-width: 62ch; line-height: 1.45; font-size: 0.95rem; }
+.cookie-banner a, .choice-more a { color: #0b5a79; text-decoration: underline; }
+.cookie-banner .choice-actions { margin: 0; flex-wrap: nowrap; }
+.site-shell { padding-bottom: var(--cookie-banner, 0px); }
+.cart-total-bar { bottom: calc(22px + var(--cookie-banner, 0px)); }
+.order-support-widget { bottom: calc(20px + var(--cookie-banner, 0px)); }
+.choice-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.choice-button { min-height: 44px; padding: 10px 18px; border: 2px solid #073a50; border-radius: 10px; background: #fff; color: #073a50; font: 700 0.95rem var(--sb-sans); white-space: nowrap; cursor: pointer; }
+.choice-button:hover { background: #073a50; color: #fff; }
+.choice-link { min-height: 44px; padding: 10px 6px; border: 0; background: none; color: #0b5a79; font: 600 0.95rem var(--sb-sans); text-decoration: underline; cursor: pointer; }
+@media (max-width: 860px) {
+  .cookie-banner { display: block; padding: 14px 16px; }
+  .cookie-banner .choice-actions { margin-top: 12px; }
+  .cookie-banner .choice-button { flex: 1; padding: 10px 8px; }
+}
+
+/* ---- Cookie settings and accessibility options windows ---- */
+.choice-backdrop { position: fixed; inset: 0; z-index: 1250; display: grid; place-items: center; padding: 16px; background: rgba(7, 30, 42, 0.5); overflow-y: auto; }
+.choice-dialog { width: min(540px, 100%); padding: 22px 24px; border-radius: 18px; background: #fff; color: #13303f; text-align: left; }
+.choice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.choice-head h2 { margin: 0; font-size: 1.5rem; }
+.choice-signal { padding: 12px 14px; border-radius: 10px; background: #e3f1f7; }
+.choice-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 0; padding: 14px 0; border-top: 1px solid rgba(7, 58, 80, 0.16); font-size: 1rem; text-transform: none; letter-spacing: normal; }
+.choice-row > span:first-child { display: grid; gap: 3px; }
+.choice-row > span:first-child > span { color: #40596a; font-size: 0.92rem; font-weight: 400; line-height: 1.4; }
+label.choice-row { cursor: pointer; }
+.choice-row em { font-style: normal; font-size: 0.85rem; white-space: nowrap; }
+.choice-switch { display: grid; justify-items: center; gap: 4px; flex-shrink: 0; }
+.choice-switch input { width: 24px; height: 24px; margin: 0; accent-color: #073a50; }
+.choice-more { margin: 16px 0 0; }
+.choice-head + .choice-row, .choice-head + .display-controls { margin-top: 14px; }
+.display-controls { display: grid; }
+.display-easy { white-space: normal; background: #073a50; color: #fff; }
+.display-easy:hover { background: #0f6893; }
+.display-sizes { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 16px 0 14px; padding: 0; border: 0; }
+.display-sizes legend { padding: 0 0 6px; font-weight: 700; }
+.display-sizes label { display: inline-flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; }
+.display-sizes input { width: 20px; height: 20px; margin: 0; accent-color: #073a50; }
+.legal-body .display-controls { max-width: 540px; margin: 16px 0; }
+.cookie-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.cookie-table caption { padding: 4px 0 8px; text-align: left; font-weight: 700; color: #073a50; }
+.cookie-table th, .cookie-table td { padding: 10px 12px 10px 0; border-top: 1px solid rgba(7, 58, 80, 0.18); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.cookie-table th:last-child, .cookie-table td:last-child { width: 9.5em; padding-right: 0; }
+
+/* ---- Footer ---- */
+.footer-legal button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-decoration: underline; cursor: pointer; }
+
+/* ---- Option: plain font ---- */
+.view-font { --sb-serif: Verdana, Arial, sans-serif; --sb-sans: Verdana, Arial, sans-serif; --sb-mono: Verdana, Arial, sans-serif; }
+.view-font .site-shell :is(h1, h2, h3, p, a, button, label, input, select, textarea, li, span, strong, td, th, legend) { font-family: Verdana, Arial, sans-serif; letter-spacing: normal; text-transform: none; }
+.view-font .site-shell :is(p, li, td) { line-height: 1.7; }
+
+/* ---- Option: underline links ---- */
+.view-links .site-shell a { text-decoration: underline; text-underline-offset: 0.18em; }
+
+/* ---- Option: stop motion ---- */
+.view-still, .view-still .site-shell, .view-still .site-shell :is(*, *::before, *::after) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+
+/* ---- Option: high contrast ---- */
+.view-contrast { --ink: #000; --navy: #000; --river: #000; --text: #000; --sb-navy: #000; --sb-steel: #000; --sb-cream: #fff; --sb-frost: #fff; --mist: #fff; --paper: #fff; --sand: #fff; --sb-blush: #fff; }
+.view-contrast body { background: #fff; color: #000; }
+.view-contrast .site-shell :is(section, main, header, footer, article, aside, fieldset, form, div, ul, ol, table):not(.choice-backdrop, .size-sheet-backdrop, .jh-hero-media, .flavor-showcase-image-frame) { background-color: #fff; background-image: none; border-color: #000; box-shadow: none; }
+.view-contrast .site-shell :is(h1, h2, h3, h4, p, li, label, legend, span, strong, em, small, a, td, th, dt, dd, div) { color: #000; opacity: 1; }
+.view-contrast .site-shell .sb-mark::before, .view-contrast .site-shell .sb-band { display: none; }
+.view-contrast .site-shell :is(input, select, textarea) { background-color: #fff; color: #000; border: 2px solid #000; }
+.view-contrast .site-shell ::placeholder { color: #444; opacity: 1; }
+.view-contrast .site-shell :is(button, .button, .jh-button) { background: #000; color: #fff; border: 2px solid #000; box-shadow: none; }
+.view-contrast .site-shell :is(button, .button, .jh-button) :is(span, strong, em, p) { color: inherit; background: none; }
+.view-contrast .site-shell :is(button, .button, .jh-button):is(:hover, [aria-pressed="false"]:hover) { background: #fff; color: #000; }
+.view-contrast .site-shell :is(.cart-nav-button, .access-nav-button, .mobile-menu-button, .account-nav-button, .choice-link, .footer-legal button, .cart-close, .mobile-nav-trigger, .cart-backdrop, .jh-carousel-pause, .choice-button:not(.display-easy), .cake-size-button, .cake-shape-button, .cake-sauce-button, .flavor-filter-button, .flavor-filter-pill, .delivery-calendar-day) { background: #fff; color: #000; }
+.view-contrast .site-shell :is(.cart-nav-button, .access-nav-button, .choice-link, .footer-legal button, .mobile-nav-trigger, .account-nav-button) { border-color: transparent; }
+.view-contrast .site-shell .cart-backdrop { background: rgba(0, 0, 0, 0.6); border: 0; }
+.view-contrast .site-shell :is([class*="-active"], [class*="-selected"], [aria-pressed="true"]):is(button) { background: #000; color: #fff; }
+.view-contrast .site-shell button:disabled { background: #fff; color: #555; border-style: dashed; }
+.view-contrast .site-shell .cart-count-badge { background: #000; color: #fff; }
+.view-contrast .site-shell :is(.cart-total-bar, .offer-banner) { border: 3px solid #000; }
+.view-contrast .site-shell :is(.account-error, .checkout-field-error, .order-message-error) { font-weight: 700; text-decoration: underline; }
+.view-contrast .site-shell .order-support-widget { background: transparent; }
+.view-contrast .site-shell :is(.out-of-stock-badge, .holiday-frame-tag) { background: #000; color: #fff; }
+
+/* ---- Option: larger text. Long words wrap instead of pushing the page sideways. ---- */
+.view-large .site-shell :is(h1, h2, h3, h4, p, a, li, td, th, label, legend, strong, span, button) { overflow-wrap: anywhere; }
+.view-large .site-shell :is(form, fieldset, section, article, div, label, input, select, textarea) { min-width: 0; }
+.view-large .choice-actions, .view-large .cookie-banner .choice-actions { flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .view-large .site-shell h1 { font-size: clamp(1.5rem, 8vw, 3rem); }
+  .view-large .site-shell h2 { font-size: clamp(1.3rem, 6.6vw, 2.4rem); }
+}
+.view-large .delivery-calendar-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.view-large .delivery-calendar-day { width: 100%; min-width: 0; padding-left: 0; padding-right: 0; }
+.view-large .delivery-calendar-weekday { font-size: 0.7rem; }
+
+/* The email address is long: keep it inside the footer box on phones. */
+.footer-panel a[href^="mailto:"] { letter-spacing: 0; overflow-wrap: anywhere; }

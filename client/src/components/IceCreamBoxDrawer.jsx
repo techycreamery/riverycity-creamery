@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { orderableFlavorNames } from './flavorCatalog';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 const boxOptions = [
   { name: 'Classic Box', servings: '4 - 6 guests', price: 24.95 },
@@ -76,8 +77,16 @@ function IceCreamBoxDrawer({ open, withCart, onClose, onAddBox, initialBox }) {
     });
   };
 
+  const dialogRef = useDialogFocus(open, onClose);
+
   return (
-    <aside
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Build ice cream boxes"
+      inert={!open}
       className={`cake-builder-drawer${open ? ' cake-builder-drawer-open' : ''}${
         open && withCart ? ' cake-builder-drawer-with-cart' : ''
       }`}
@@ -160,7 +169,7 @@ function IceCreamBoxDrawer({ open, withCart, onClose, onAddBox, initialBox }) {
           {initialBox ? 'Save Ice Cream Box' : 'Add Ice Cream Box'}
         </button>
       </div>
-    </aside>
+    </div>
   );
 }
 

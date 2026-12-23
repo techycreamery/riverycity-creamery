@@ -2,7 +2,9 @@
 //
 // Traffic: the site sends small events (a page view, adding to the cart, starting
 // checkout, an order placed) with a random visitor id kept in the browser. No
-// names, emails or IP addresses are stored. Google Analytics can run alongside:
+// names, emails or IP addresses are stored. People who haven't allowed counting
+// cookies send no ids (`anon`): their page views and orders count, but they can't
+// be counted as visitors or visits, or take part in A/B tests. Google Analytics can run alongside:
 // its measurement id is set under Traffic and the site loads Google's tag, unless
 // the browser asks not to be tracked (Global Privacy Control).
 //
@@ -212,10 +214,11 @@ async function record(input = {}, { userAgent = '', ip = '' } = {}) {
   if (BOT.test(userAgent)) return { ok: true, skipped: 'bot' };
   const settings = await getSettings();
   if (!settings.tracking) return { ok: true, skipped: 'off' };
-  const visitor = id(input.visitor);
-  const session = id(input.session);
+  const anon = input.anon === true;
+  const visitor = anon ? '' : id(input.visitor);
+  const session = anon ? '' : id(input.session);
   const type = KINDS[input.type] ? input.type : '';
-  if (!visitor || !session || !type) return { ok: false };
+  if (!type || (!anon && (!visitor || !session)) || (anon && type === 'exposure')) return { ok: false };
   const ipKey = crypto.createHash('sha256').update(String(ip)).digest('hex').slice(0, 16);
   if (rateLimited(ipKey)) return { ok: false, skipped: 'busy' };
   const now = new Date();
@@ -224,8 +227,11 @@ async function record(input = {}, { userAgent = '', ip = '' } = {}) {
     path: short(String(input.path || '/').split('?')[0], 120),
     device: /mobi|android|iphone|ipad/i.test(userAgent) ? 'Phone' : 'Computer'
   };
-  if (input.newSession) Object.assign(doc, sourceOf(input), { landing: true });
-  if (input.x && typeof input.x === 'object') {
+  if (anon) doc.anon = true;
+  // They allowed counting part-way through a page that was already counted.
+  if (input.upgraded === true && type === 'view') doc.upgraded = true;
+  if (!anon && input.newSession) Object.assign(doc, sourceOf(input), { landing: true });
+  if (!anon && input.x && typeof input.x === 'object') {
     doc.x = Object.fromEntries(Object.entries(input.x).slice(0, 10).filter(([key, value]) => /^[a-z0-9-]{8,40}$/i.test(key) && /^[a-d]$/.test(String(value))).map(([key, value]) => [key, String(value)]));
   }
   if (type === 'purchase') {
@@ -248,7 +254,12 @@ async function eventsBetween(from, to) {
   return chunks.flat();
 }
 
-function funnel(list) {
+// Events with a visitor id, and how many page views to count (once per page).
+const known = (list) => list.filter((event) => !event.anon);
+const viewCount = (list) => list.filter((event) => event.type === 'view' && !event.upgraded).length;
+
+function funnel(everyone) {
+  const list = known(everyone);
   const visitors = (type) => new Set(list.filter((event) => event.type === type).map((event) => event.visitor)).size;
   const all = new Set(list.map((event) => event.visitor)).size;
   return { visitors: all, cart: visitors('cart'), checkout: visitors('checkout'), purchase: visitors('purchase') };
@@ -262,17 +273,18 @@ async function trafficReport({ from, to } = {}) {
   if (length > 366) throw fail('Choose up to a year at a time.');
   const list = await eventsBetween(start, end);
   const previousList = await eventsBetween(addDays(start, -length), addDays(start, -1));
-  const summary = (items) => {
+  const summary = (everything) => {
+    const items = known(everything);
     const views = items.filter((event) => event.type === 'view');
     const sessions = new Set(items.map((event) => event.session)).size;
-    const orders = items.filter((event) => event.type === 'purchase');
+    const orders = everything.filter((event) => event.type === 'purchase');
     const sessionViews = {};
     for (const event of views) sessionViews[event.session] = (sessionViews[event.session] || 0) + 1;
     const bounced = Object.values(sessionViews).filter((count) => count === 1).length;
-    const purchasers = new Set(orders.map((event) => event.visitor)).size;
+    const purchasers = new Set(known(orders).map((event) => event.visitor)).size;
     const visitors = new Set(items.map((event) => event.visitor)).size;
     return {
-      visitors, sessions, views: views.length, orders: orders.length, revenue: round(orders.reduce((sum, event) => sum + Number(event.value || 0), 0)),
+      visitors, sessions, views: viewCount(everything), anonViews: viewCount(everything.filter((event) => event.anon)), orders: orders.length, revenue: round(orders.reduce((sum, event) => sum + Number(event.value || 0), 0)),
       conversion: visitors ? Math.round((purchasers / visitors) * 1000) / 10 : 0,
       bounce: sessions ? Math.round((bounced / sessions) * 100) : 0,
       pagesPerSession: sessions ? Math.round((views.length / sessions) * 10) / 10 : 0
@@ -281,21 +293,23 @@ async function trafficReport({ from, to } = {}) {
   const byDay = [];
   for (let day = start; day <= end; day = addDays(day, 1)) {
     const items = list.filter((event) => event.day === day);
-    byDay.push({ start: day, visitors: new Set(items.map((event) => event.visitor)).size, views: items.filter((event) => event.type === 'view').length, orders: items.filter((event) => event.type === 'purchase').length });
+    byDay.push({ start: day, visitors: new Set(known(items).map((event) => event.visitor)).size, views: viewCount(items), orders: items.filter((event) => event.type === 'purchase').length });
   }
-  const count = (items, keyOf, limit = 10) => {
+  const count = (items, keyOf, limit = 10, byViews = false) => {
     const map = new Map();
     for (const event of items) {
       const key = keyOf(event);
       if (!key) continue;
       const entry = map.get(key) || { label: key, sessions: new Set(), visitors: new Set(), views: 0 };
-      entry.sessions.add(event.session);
-      entry.visitors.add(event.visitor);
-      entry.views += event.type === 'view' ? 1 : 0;
+      if (!event.anon) {
+        entry.sessions.add(event.session);
+        entry.visitors.add(event.visitor);
+      }
+      entry.views += event.type === 'view' && !event.upgraded ? 1 : 0;
       map.set(key, entry);
     }
     return [...map.values()].map((entry) => ({ label: entry.label, sessions: entry.sessions.size, visitors: entry.visitors.size, views: entry.views }))
-      .sort((a, b) => b.sessions - a.sessions || b.views - a.views).slice(0, limit);
+      .sort((a, b) => (byViews ? b.views - a.views : b.sessions - a.sessions || b.views - a.views)).slice(0, limit);
   };
   const landings = list.filter((event) => event.landing);
   // Orders by where the visit came from (the session's first page).
@@ -311,9 +325,9 @@ async function trafficReport({ from, to } = {}) {
     funnel: funnel(list),
     sources,
     campaigns: count(landings.filter((event) => event.campaign), (event) => `${event.campaign} (${event.source})`),
-    pages: count(list.filter((event) => event.type === 'view'), (event) => event.path, 12),
+    pages: count(list.filter((event) => event.type === 'view'), (event) => event.path, 12, true),
     landingPages: count(landings, (event) => event.path, 8),
-    devices: count(list, (event) => event.device)
+    devices: count(known(list), (event) => event.device)
   };
 }
 

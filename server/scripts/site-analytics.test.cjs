@@ -49,6 +49,25 @@ test('events in: bots, bad ids and repeat purchases are skipped', async () => {
   assert.deepEqual(report.devices.map((row) => row.label).sort(), ['Computer', 'Phone']);
 });
 
+test('people who have not allowed counting: views and orders count, visitors do not', async () => {
+  const before = await analytics.trafficReport({});
+  assert.equal((await analytics.record({ type: 'view', anon: true, path: '/about', x: { 'experiment-1': 'b' } }, browser)).ok, true);
+  assert.equal((await analytics.record({ type: 'view', path: '/about' }, browser)).ok, false);
+  assert.equal((await analytics.record({ type: 'exposure', anon: true, experiment: 'experiment-1' }, browser)).ok, false);
+  await analytics.record({ type: 'purchase', anon: true, orderId: 'order-anon', value: 10 }, browser);
+  // Allowed after the page was counted: a visitor now, but not a second page view.
+  await analytics.record({ type: 'view', anon: true, path: '/about' }, browser);
+  await analytics.record({ type: 'view', upgraded: true, visitor: visit(3), session: session(3), newSession: true, path: '/about' }, browser);
+  const after = await analytics.trafficReport({});
+  assert.equal(after.totals.views, before.totals.views + 2);
+  assert.equal(after.totals.anonViews, 2);
+  assert.equal(after.totals.visitors, before.totals.visitors + 1);
+  assert.equal(after.totals.sessions, before.totals.sessions + 1);
+  assert.equal(after.totals.orders, before.totals.orders + 1);
+  assert.equal(after.funnel.purchase, before.funnel.purchase);
+  assert.equal(after.pages.find((row) => row.label === '/about').views, 2);
+});
+
 test('settings: Google Analytics id is checked', async () => {
   await assert.rejects(analytics.saveSettings({ gaId: 'UA-123' }), /G-ABC123XYZ.*GTM-ABC1234/);
   assert.equal((await analytics.saveSettings({ gaId: 'g-abc123xyz' })).gaId, 'G-ABC123XYZ');

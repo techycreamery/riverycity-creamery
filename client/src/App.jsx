@@ -3,6 +3,10 @@ import { readOrderEdit } from './components/orderEdit';
 import { rememberCodeFromUrl } from './components/checkoutPerks';
 import './App.css';
 import './brand.css';
+import './access.css';
+import CookieNotice from './components/CookieNotice';
+import DisplayOptions from './components/DisplayOptions';
+import { openDisplayOptions } from './lib/displaySettings';
 import HomePage from './components/HomePage';
 import OrderPage from './components/OrderPage';
 import CartDrawer from './components/CartDrawer';
@@ -21,6 +25,8 @@ import { trackPageView, trackAddToCart, trackCheckout } from './lib/siteAnalytic
 // (imported by checkout) off the other pages.
 const AboutPage = lazy(() => import('./components/AboutPage'));
 const PrivacyPolicyPage = lazy(() => import('./components/LegalPages').then((module) => ({ default: module.PrivacyPolicyPage })));
+const CookiePolicyPage = lazy(() => import('./components/PolicyPages').then((module) => ({ default: module.CookiePolicyPage })));
+const AccessibilityPage = lazy(() => import('./components/PolicyPages').then((module) => ({ default: module.AccessibilityPage })));
 const TermsPage = lazy(() => import('./components/LegalPages').then((module) => ({ default: module.TermsPage })));
 const ScoopShopsPage = lazy(() => import('./components/ScoopShopsPage'));
 const CheckoutPage = lazy(() => import('./components/CheckoutPage'));
@@ -116,6 +122,9 @@ const PAGE_TITLES = {
   '/scoop-shops': 'Scoop shops',
   '/privacy': 'Privacy policy',
   '/privacy-policy': 'Privacy policy',
+  '/cookies': 'Cookie policy',
+  '/cookie-policy': 'Cookie policy',
+  '/accessibility': 'Accessibility',
   '/terms': 'Terms & conditions',
   '/terms-and-conditions': 'Terms & conditions',
   '/about': 'About us',
@@ -365,7 +374,7 @@ function App() {
     // While a placed order is being changed, the cart's items belong to that order.
     page = readOrderEdit() ? <OrderEditPage {...sharedPageProps} /> : <CheckoutPage onOrderComplete={showOrderComplete} />;
   } else if (pathname === '/communication-preferences') {
-    page = <main className="account-hero"><div className="section"><CommunicationPreferences standalone /></div></main>;
+    page = <div className="account-hero"><div className="section"><CommunicationPreferences standalone /></div></div>;
   } else if (pathname === '/live-orders') {
     page = <LiveOrdersPage />;
   } else if (pathname === '/party-orders') {
@@ -376,6 +385,10 @@ function App() {
     page = <ScoopShopsPage {...sharedPageProps} />;
   } else if (pathname === '/privacy' || pathname === '/privacy-policy') {
     page = <PrivacyPolicyPage {...sharedPageProps} />;
+  } else if (pathname === '/cookies' || pathname === '/cookie-policy') {
+    page = <CookiePolicyPage {...sharedPageProps} />;
+  } else if (pathname === '/accessibility') {
+    page = <AccessibilityPage {...sharedPageProps} />;
   } else if (pathname === '/terms' || pathname === '/terms-and-conditions') {
     page = <TermsPage {...sharedPageProps} />;
   } else if (pathname === '/about') {
@@ -410,10 +423,34 @@ function App() {
     page = <SchedulePage {...sharedPageProps} token={decodeURIComponent(pathname.slice(10))} />;
   }
 
+  const customerPage = !/^\/(admin|staff|live-orders|party-orders)(\/|$)/.test(pathname);
+  const anyDrawerOpen = cartOpen || cakeBuilderOpen || scoopsDrawerOpen || boxDrawerOpen || sandwichesDrawerOpen || drinksFloatsDrawerOpen || partyBoxDrawerOpen;
+  // Past the menu, to the page's heading.
+  const skipToContent = () => {
+    const heading = document.querySelector('main h1');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus();
+  };
+
   return (
     <div className="site-shell">
+      {customerPage ? (
+        <div className="skip-links">
+          <button type="button" onClick={skipToContent}>Skip to main content</button>
+          <button type="button" onClick={openDisplayOptions}>Accessibility options</button>
+        </div>
+      ) : null}
+      {customerPage ? <CookieNotice hidden={anyDrawerOpen} /> : null}
       <OfferBanner pathname={pathname} />
-      <Suspense fallback={<main className="section page-loading" aria-busy="true" />}>{page}</Suspense>
+      {customerPage ? (
+        <main>
+          <Suspense fallback={<div className="section page-loading" aria-busy="true" />}>{page}</Suspense>
+        </main>
+      ) : (
+        <Suspense fallback={<main className="section page-loading" aria-busy="true" />}>{page}</Suspense>
+      )}
+      {customerPage ? <DisplayOptions /> : null}
       {cartOpen || cakeBuilderOpen || scoopsDrawerOpen || boxDrawerOpen || sandwichesDrawerOpen || drinksFloatsDrawerOpen || partyBoxDrawerOpen ? (
         <button
           type="button"

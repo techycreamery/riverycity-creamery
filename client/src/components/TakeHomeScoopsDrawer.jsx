@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { orderableFlavorNames } from './flavorCatalog';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 const scoopSizeOptions = [
   { name: 'Kids', count: 1, price: 5.0 },
@@ -136,8 +137,16 @@ function TakeHomeScoopsDrawer({ open, withCart, onClose, onAddScoops, initialSco
     });
   };
 
+  const dialogRef = useDialogFocus(open, onClose);
+
   return (
-    <aside
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Build take home scoops"
+      inert={!open}
       className={`cake-builder-drawer${open ? ' cake-builder-drawer-open' : ''}${
         open && withCart ? ' cake-builder-drawer-with-cart' : ''
       }`}
@@ -370,7 +379,7 @@ function TakeHomeScoopsDrawer({ open, withCart, onClose, onAddScoops, initialSco
           {initialScoops ? 'Save Scoops' : 'Add Scoops'}
         </button>
       </div>
-    </aside>
+    </div>
   );
 }
 

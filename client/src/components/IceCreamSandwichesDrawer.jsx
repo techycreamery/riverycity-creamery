@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 const sandwichFlavorOptions = [
   'Vanilla',
@@ -62,8 +63,16 @@ function IceCreamSandwichesDrawer({ open, withCart, onClose, onAddSandwiches, in
     });
   };
 
+  const dialogRef = useDialogFocus(open, onClose);
+
   return (
-    <aside
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Build ice cream sandwiches"
+      inert={!open}
       className={`cake-builder-drawer${open ? ' cake-builder-drawer-open' : ''}${
         open && withCart ? ' cake-builder-drawer-with-cart' : ''
       }`}
@@ -105,7 +114,7 @@ function IceCreamSandwichesDrawer({ open, withCart, onClose, onAddSandwiches, in
           {initialSandwiches ? 'Save Sandwiches' : 'Add Sandwiches'}
         </button>
       </div>
-    </aside>
+    </div>
   );
 }
 

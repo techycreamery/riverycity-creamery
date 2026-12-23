@@ -2,6 +2,7 @@ import iceCreamSandwichesImage from '../assets/ice_cream_sandwiches.jpg';
 import waffleConesImage from '../assets/waffle_cones.jpg';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSlot } from '../lib/siteAnalytics';
+import { useDialogFocus } from '../lib/useDialogFocus';
 // Generic Steel Barrel tub, for flavors without their own photo.
 import ccImage from '../assets/containers/vanilla_sweet_cream.png';
 import cookiesCreamImage from '../assets/cookes_cream_top.jpg';
@@ -410,6 +411,7 @@ function OrderSection({
   const [veganSelections, setVeganSelections] = useState({});
   // The flavor (or pack) whose size sheet is open.
   const [sizeSheet, setSizeSheet] = useState(null);
+  const sizeSheetRef = useDialogFocus(Boolean(sizeSheet), () => setSizeSheet(null));
   // Pint, Quart, Half Gallon... from the server's price list.
   const takeHomeSizes = useTakeHomeSizes();
 
@@ -734,17 +736,6 @@ function OrderSection({
                     <div
                       className={`flavor-showcase-image-frame flavor-showcase-image-frame-${paletteIndex}${product.kind === 'take-home' ? ' take-home-image-frame' : ''}${product.id === 'ice-cream-cake' ? ' cake-image-frame' : ''}${product.holidayFlavor ? ' holiday-image-frame' : ''}${isDrawerBuilderProduct(product) ? ' builder-image-frame builder-image-frame-clickable' : ''}${soldOut ? ' out-of-stock-frame' : ''}`}
                       onClick={isDrawerBuilderProduct(product) ? () => addShowcaseProduct(product) : undefined}
-                      onKeyDown={isDrawerBuilderProduct(product)
-                        ? (event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
-                              addShowcaseProduct(product);
-                            }
-                          }
-                        : undefined}
-                      role={isDrawerBuilderProduct(product) ? 'button' : undefined}
-                      tabIndex={isDrawerBuilderProduct(product) ? 0 : undefined}
-                      aria-label={isDrawerBuilderProduct(product) ? `Build ${product.title}` : undefined}
                     >
                       {productImages.carousel ? (
                         <PhotoCarousel photos={productImages.carousel} alt={product.title} />
@@ -785,11 +776,11 @@ function OrderSection({
                       {soldOut ? <span className="out-of-stock-badge">{flavorUnavailableReason(product.name)}</span> : null}
                       {soldOut || product.kind === 'take-home' || product.id === 'ice-cream-sandwiches' || product.id === 'homemade-waffle-cones' ? null : product.id === 'ice-cream-cake' || product.id === 'take-home-scoops' || product.id === 'party-box' || product.id === 'affogato' || product.id === 'drinks-floats' ? (
                         <button type="button" className="flavor-image-add-button" onClick={(event) => { event.stopPropagation(); addShowcaseProduct(product); }}>
-                          Build
+                          Build<span className="sr-only"> {product.title}</span>
                         </button>
                       ) : (
                         <button type="button" className="flavor-image-add-button" onClick={() => addShowcaseProduct(product)}>
-                          Add
+                          Add<span className="sr-only"> {product.title}</span>
                         </button>
                       )}
                     </div>
@@ -841,7 +832,7 @@ function OrderSection({
 
         {sizeSheet ? (
           <div className="size-sheet-backdrop" onClick={() => setSizeSheet(null)}>
-            <div className="size-sheet" role="dialog" aria-modal="true" aria-label={`Choose a size for ${sizeSheet.name}`} onClick={(event) => event.stopPropagation()}>
+            <div ref={sizeSheetRef} tabIndex={-1} className="size-sheet" role="dialog" aria-modal="true" aria-label={`Choose a size for ${sizeSheet.name}`} onClick={(event) => event.stopPropagation()}>
               <button type="button" className="size-sheet-close" onClick={() => setSizeSheet(null)} aria-label="Close">
                 ×
               </button>
@@ -849,7 +840,7 @@ function OrderSection({
                 <img src={sizeSheet.sheetImage || getContainerImage(sizeSheet.name) || getScoopImage(sizeSheet.name)} alt={sizeSheet.sheetImage ? sizeSheet.title : `${sizeSheet.name} container`} className={`size-sheet-tub${sizeSheet.sheetImage ? ' size-sheet-photo' : ''}`} />
                 <div>
                   <span className="flavor-showcase-badge">{sizeSheet.badge || sizeSheet.quickFilter}</span>
-                  <h3>{sizeSheet.title || sizeSheet.name}</h3>
+                  <h3 aria-level={2}>{sizeSheet.title || sizeSheet.name}</h3>
                   <p>{sizeSheet.kind === 'take-home' ? flavorDescription(sizeSheet.name) : sizeSheet.description}</p>
                 </div>
               </div>

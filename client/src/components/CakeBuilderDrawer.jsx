@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import roundCakeIcon from '../assets/round_cake_icon.svg';
 import sheetCakeIcon from '../assets/sheet_cake_icon.svg';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 const cakeSizes = [
   { name: '7 Inch Cake', servings: '4 - 6 servings', price: 28.95 },
@@ -120,8 +121,16 @@ function CakeBuilderDrawer({ open, withCart, onClose, onAddCake, initialShape, i
     });
   };
 
+  const dialogRef = useDialogFocus(open, onClose);
+
   return (
-    <aside
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Build your cake"
+      inert={!open}
       className={`cake-builder-drawer${open ? ' cake-builder-drawer-open' : ''}${
         open && withCart ? ' cake-builder-drawer-with-cart' : ''
       }`}
@@ -318,7 +327,7 @@ function CakeBuilderDrawer({ open, withCart, onClose, onAddCake, initialShape, i
           {initialCake ? 'Save Cake' : 'Add Cake To Cart'}
         </button>
       </div>
-    </aside>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import Footer from './Footer';
 import SiteHeader from './SiteHeader';
+import { openCookieSettings } from '../lib/cookieConsent';
 
 // Privacy Policy (/privacy) and Terms & Conditions (/terms).
 // Keep these in step with how the site actually works: what checkout collects,
@@ -14,7 +15,7 @@ const SITE = 'steelbarrelcreamery.com';
 const UPDATED = 'December 14, 2026';
 const SMS_MAX = 4;
 
-function LegalShell({ eyebrow, title, intro, children, openCart, cartCount }) {
+export function LegalShell({ updated = UPDATED, eyebrow, title, intro, children, openCart, cartCount }) {
   return (
     <>
       <section className="order-hero">
@@ -27,18 +28,18 @@ function LegalShell({ eyebrow, title, intro, children, openCart, cartCount }) {
           </div>
         </div>
       </section>
-      <main className="section legal-page">
+      <div className="section legal-page">
         <article className="legal-body">
-          <p className="legal-updated">Last updated: {UPDATED}</p>
+          <p className="legal-updated">Last updated: {updated}</p>
           {children}
         </article>
-      </main>
+      </div>
       <Footer />
     </>
   );
 }
 
-const Contact = () => (
+export const Contact = () => (
   <p>
     {BRAND} ({COMPANY})
     <br />
@@ -55,6 +56,7 @@ export function PrivacyPolicyPage({ openCart, cartCount = 0 }) {
     <LegalShell
       eyebrow="Legal"
       title="Privacy Policy"
+      updated="December 22, 2026"
       intro={`How ${BRAND} collects, uses and protects your information.`}
       openCart={openCart}
       cartCount={cartCount}
@@ -113,7 +115,21 @@ export function PrivacyPolicyPage({ openCart, cartCount = 0 }) {
       <h3>Information collected automatically</h3>
       <p>
         Like most websites, our servers record basic technical information such as your IP address, browser type and the pages you request. Your shopping cart and login
-        are saved in your browser's local storage so they're still there when you come back. We don't use advertising cookies or sell browsing data.
+        are saved in your browser's local storage so they're still there when you come back. Our fonts load from Google, which receives your IP address to deliver them.
+      </p>
+      <p>
+        We count page views, items added to carts and orders placed. Only if you allow it, we also keep a random ID in your browser so we can tell visits apart, and
+        load Google Analytics, which sets cookies and collects details such as the pages you view, your device and your approximate location. You can say no and still
+        use the whole site. Our <a href="/cookies">Cookie Policy</a> lists every cookie, and{' '}
+        <button type="button" className="choice-link" onClick={openCookieSettings}>Cookie settings</button> changes your choice anytime. We don't use advertising
+        cookies or sell browsing data.
+      </p>
+
+      <h3>Global Privacy Control and Do Not Track</h3>
+      <p>
+        If your browser sends a Global Privacy Control signal, we treat it as a no to all optional cookies and don't load Google Analytics. There is no agreed standard
+        for the older "Do Not Track" setting, so we don't respond to it. Google, if you allow Google Analytics, may recognize your browser over time and across other
+        websites that use its services; we keep its advertising features switched off.
       </p>
 
       <h2>How we use your information</h2>
@@ -149,7 +165,8 @@ export function PrivacyPolicyPage({ openCart, cartCount = 0 }) {
           <strong>Twilio and SendGrid</strong>, to deliver our text messages and emails.
         </li>
         <li>
-          <strong>Google</strong>, only if you choose Sign in with Google, to confirm who you are.
+          <strong>Google</strong>, to confirm who you are if you choose Sign in with Google, to find delivery addresses and plan delivery routes, and, only if you
+          allow it, to count visits with Google Analytics.
         </li>
         <li>
           <strong>Website hosting and database providers</strong>, to run the site and store order records.
@@ -168,6 +185,9 @@ export function PrivacyPolicyPage({ openCart, cartCount = 0 }) {
         </li>
         <li>
           <strong>Emails:</strong> use the unsubscribe link in any marketing email.
+        </li>
+        <li>
+          <strong>Cookies:</strong> allow or refuse optional cookies in Cookie settings, at the bottom of every page.
         </li>
         <li>
           <strong>Preferences:</strong> change your email and text choices anytime from your account or the link in our messages.

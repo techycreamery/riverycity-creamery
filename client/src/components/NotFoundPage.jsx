@@ -16,7 +16,7 @@ function NotFoundPage({ openCart, cartCount = 0 }) {
 
   return (
     <>
-      <main className="account-hero">
+      <div className="account-hero">
         <div className="section">
           <SiteHeader openCart={openCart} cartCount={cartCount} />
           <div className="not-found">
@@ -32,7 +32,7 @@ function NotFoundPage({ openCart, cartCount = 0 }) {
             <DragonKnightScene className="not-found-scene" />
           </div>
         </div>
-      </main>
+      </div>
       <Footer />
     </>
   );

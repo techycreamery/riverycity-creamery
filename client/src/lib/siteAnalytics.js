@@ -1,14 +1,15 @@
 // Website traffic and A/B tests, on the site's side.
 //
-// - A random visitor id (kept in this browser) and a visit id (new after 30
-//   minutes away). No names or emails are sent.
+// - Only for people who allowed it (./cookieConsent.js): a random visitor id (kept
+//   in this browser) and a visit id (new after 30 minutes away). No names or emails.
+//   Everyone else's events carry no id, nothing is saved in their browser, and they
+//   see the site without A/B test versions.
 // - Events: page views, add to cart, start checkout, order placed, and which
 //   A/B test version someone saw. They go to our own server (Reports → Traffic)
-//   and, when a Google Analytics id is set, to Google too.
-// - Nothing is tracked on back-office or staff pages, or when the browser sends
-//   Global Privacy Control (then Google's tag isn't loaded either; our own count
-//   still sees the visit, with no ids kept between visits).
+//   and, when a Google Analytics id is set and the person allowed it, to Google.
+// - Nothing is tracked on back-office or staff pages.
 import { useEffect, useState } from 'react';
+import { allows, onConsentChange } from './cookieConsent';
 
 const VISITOR_KEY = 'sb_vid';
 const SESSION_KEY = 'sb_sid';
@@ -30,7 +31,8 @@ let configPromise = null;
 const listeners = new Set();
 
 const randomId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
-const privacy = () => navigator.globalPrivacyControl === true;
+// Decided once per page load, so a test version never swaps in while someone reads.
+const inTests = allows('visits');
 const staffPage = () => /^\/(admin|live-orders|party-orders)(\/|$)/.test(window.location.pathname);
 
 function storage(kind) {
@@ -42,11 +44,6 @@ function storage(kind) {
 }
 
 function visitorId() {
-  if (privacy()) {
-    // No lasting id: one per page load, so visits are counted but not linked.
-    window.__sbVid = window.__sbVid || randomId();
-    return window.__sbVid;
-  }
   const store = storage('local');
   let id = store?.getItem(VISITOR_KEY);
   if (!id) {
@@ -108,6 +105,7 @@ function assignmentFor(experiment) {
 // The versions this visitor is in, for every event.
 function activeAssignments() {
   const out = {};
+  if (!inTests) return out;
   for (const experiment of config?.experiments || []) out[experiment.id] = assignmentFor(experiment);
   return out;
 }
@@ -116,12 +114,12 @@ function activeAssignments() {
 function send(type, data = {}) {
   if (staffPage()) return;
   if (config && config.tracking === false) return;
-  const session = sessionId();
   const params = new URLSearchParams(window.location.search);
-  const body = {
-    type, visitor: visitorId(), session: session.id, path: window.location.pathname, x: activeAssignments(), ...data
-  };
-  if (session.fresh) {
+  const session = allows('visits') ? sessionId() : null;
+  const body = session
+    ? { type, visitor: visitorId(), session: session.id, path: window.location.pathname, x: activeAssignments(), ...data }
+    : { type, anon: true, path: window.location.pathname, ...data };
+  if (session?.fresh) {
     Object.assign(body, {
       newSession: true, referrer: document.referrer || '',
       utmSource: params.get('utm_source') || '', utmMedium: params.get('utm_medium') || '', utmCampaign: params.get('utm_campaign') || ''
@@ -143,7 +141,7 @@ const tagManager = () => /^GTM-/.test(window.__sbGa || '');
 // { event, ...details } (shop events under `ecommerce`, as GA4 tags expect),
 // for the container's triggers to pick up.
 function googleEvent(name, params = {}) {
-  if (!window.__sbGa) return;
+  if (!window.__sbGa || !allows('google')) return;
   if (tagManager()) {
     const { items, currency, value, transaction_id: transactionId, ...rest } = params;
     const shop = currency !== undefined;
@@ -158,19 +156,21 @@ function googleEvent(name, params = {}) {
   if (window.gtag) window.gtag('event', name, params);
 }
 function loadGoogle(id) {
-  if (!id || privacy() || staffPage() || window.__sbGa) return;
+  if (!id || !allows('google') || staffPage() || window.__sbGa) return;
   window.__sbGa = id;
   window.dataLayer = window.dataLayer || [];
   const script = document.createElement('script');
   script.async = true;
+  window.gtag = function gtagShim() {
+    // eslint-disable-next-line prefer-rest-params
+    window.dataLayer.push(arguments);
+  };
+  // Visit counts only: nothing for advertising, whatever is set up on Google's side.
+  window.gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
   if (/^GTM-/.test(id)) {
     window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
     script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(id)}`;
   } else {
-    window.gtag = function gtagShim() {
-      // eslint-disable-next-line prefer-rest-params
-      window.dataLayer.push(arguments);
-    };
     window.gtag('js', new Date());
     // Page views are sent by us on each page change (the site doesn't reload between pages).
     window.gtag('config', id, { send_page_view: false });
@@ -200,11 +200,22 @@ export function loadSiteConfig() {
 }
 
 // Call on every page change.
+const googlePageView = () => googleEvent('page_view', { page_path: window.location.pathname, page_location: window.location.href, page_title: document.title });
 export async function trackPageView() {
   await loadSiteConfig();
   send('view');
-  googleEvent('page_view', { page_path: window.location.pathname, page_location: window.location.href, page_title: document.title });
+  googlePageView();
 }
+// Someone just made or changed their cookie choice: start with the page they're on.
+onConsentChange((now, before) => {
+  loadSiteConfig().then(() => {
+    if (now.visits && !before.visits) send('view', { upgraded: true });
+    if (now.google && !before.google) {
+      loadGoogle(config.gaId);
+      googlePageView();
+    }
+  });
+});
 export function trackAddToCart(item = {}) {
   loadSiteConfig().then(() => {
     send('cart', { item: [item.flavor, item.size || item.name].filter(Boolean).join(' ') });
@@ -260,6 +271,7 @@ export function useSlot(slot, fallback) {
 }
 function resolve(slot, fallback, source = config) {
   const experiment = source?.experiments?.find((entry) => entry.slot === slot);
+  if (experiment && !inTests) return { value: fallback, ready: true };
   if (experiment) {
     const chosen = assignmentFor(experiment);
     const variant = experiment.variants.find((entry) => entry.id === chosen);

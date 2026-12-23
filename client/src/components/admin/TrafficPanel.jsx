@@ -281,7 +281,7 @@ function GoogleReport({ request, range, onConnect }) {
           <BarList rows={data.devices.map((row) => ({ ...row, label: DEVICE_NAMES[row.label] || row.label }))} value={(row) => row.value} extra={() => 'users'} />
         </div>
       </div>
-      <p className="admin-muted">From Google Analytics, property {data.propertyId}. Updated every 10 minutes; Google can take a day to finish counting. Google doesn't see visitors who block it, so its numbers run lower than the site's own count.</p>
+      <p className="admin-muted">From Google Analytics, property {data.propertyId}. Updated every 10 minutes; Google can take a day to finish counting. Google only sees visitors who accepted its cookies and don't block it, so its numbers run lower than the site's own count.</p>
     </>
   );
 }
@@ -347,7 +347,7 @@ function TrafficPanel({ request, can = () => true }) {
           ) : <span className="admin-muted">{niceDay(range[0])}{range[0] !== range[1] ? ` – ${niceDay(range[1])}` : ''}</span>}
           {loading ? <span className="admin-muted">Loading…</span> : null}
         </div>
-        {view === 'site' ? <p className="admin-muted">Counted from when this was switched on. Staff pages and search-engine robots aren't counted. A visitor is one browser; a visit ends after 30 minutes away.</p> : null}
+        {view === 'site' ? <p className="admin-muted">Counted from when this was switched on. Staff pages and search-engine robots aren't counted. A visitor is one browser that allowed counting cookies; a visit ends after 30 minutes away.{totals?.anonViews ? ` ${totals.anonViews.toLocaleString()} page view${totals.anonViews === 1 ? '' : 's'} came from people who haven't allowed them: those are in page views and orders, but not in visitors or visits.` : ''}</p> : null}
         {error ? <p className="account-error">{error}</p> : null}
       </div>
 

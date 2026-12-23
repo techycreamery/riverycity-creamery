@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { RivetBand } from './BrandBits';
+import { openCookieSettings } from '../lib/cookieConsent';
+import { openDisplayOptions } from '../lib/displaySettings';
 
 function Footer() {
   const year = new Date().getFullYear();
@@ -45,6 +47,16 @@ function Footer() {
             <a href="/privacy">Privacy Policy</a>
             <span aria-hidden="true"> · </span>
             <a href="/terms">Terms &amp; Conditions</a>
+          </p>
+          <p className="footer-legal">
+            <a href="/cookies">Cookie Policy</a>
+            <span aria-hidden="true"> · </span>
+            <button type="button" onClick={openCookieSettings}>Cookie Settings</button>
+          </p>
+          <p className="footer-legal">
+            <a href="/accessibility">Accessibility</a>
+            <span aria-hidden="true"> · </span>
+            <button type="button" onClick={openDisplayOptions}>Easy-to-see Version</button>
           </p>
         </div>
       </div>

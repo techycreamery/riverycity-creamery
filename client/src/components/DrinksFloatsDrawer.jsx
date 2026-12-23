@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 const categoryOptions = [
   { name: 'Drink', price: 3.5, size: 'Bottle' },
@@ -84,8 +85,16 @@ function DrinksFloatsDrawer({ open, withCart, onClose, onAddDrinksFloats, initia
     });
   };
 
+  const dialogRef = useDialogFocus(open, onClose);
+
   return (
-    <aside
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Build drinks and floats"
+      inert={!open}
       className={`cake-builder-drawer${open ? ' cake-builder-drawer-open' : ''}${
         open && withCart ? ' cake-builder-drawer-with-cart' : ''
       }`}
@@ -147,7 +156,7 @@ function DrinksFloatsDrawer({ open, withCart, onClose, onAddDrinksFloats, initia
           {initialItem ? 'Save Drinks and Floats' : 'Add Drinks and Floats'}
         </button>
       </div>
-    </aside>
+    </div>
   );
 }
 

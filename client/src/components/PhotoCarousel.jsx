@@ -22,8 +22,8 @@ function PhotoCarousel({ photos, alt }) {
   };
 
   return (
-    <div className="photo-carousel" aria-roledescription="carousel" aria-label={`${alt} pictures`}>
-      <div className="photo-carousel-strip" ref={stripRef} onScroll={onScroll}>
+    <div className="photo-carousel" role="group" aria-roledescription="carousel" aria-label={`${alt} pictures`}>
+      <div className="photo-carousel-strip" ref={stripRef} onScroll={onScroll} tabIndex={0} role="group" aria-label={`${alt} pictures, scroll sideways`}>
         {photos.map(({ src, cutout }, photoIndex) => (
           <img
             key={src}

@@ -22,6 +22,7 @@ import pistachioScoop from '../assets/scoops/pistachio_scoop.png';
 import mooseTracksScoop from '../assets/scoops/moose_tracks_scoop.png';
 import { getContainerImage } from './containerImages';
 import { flavorUnavailableReason, isOutOfStockFlavor } from './hiddenProducts';
+import { prefersStill, useDisplay } from '../lib/displaySettings';
 
 const prepackagedHref = '/order?filter=Prepackaged';
 
@@ -80,7 +81,7 @@ function FlavorTile({ flavor, className, openCart, price }) {
   };
   const href = `/order?filter=Prepackaged`;
   return (
-    <article className={`jh-product ${className}`} role="listitem">
+    <div className={`jh-product ${className}`} role="listitem">
       <a className={`jh-product-tile ${flavor.tileClass || ''}`} href={href} onClick={add} aria-label={soldOut ? `${flavor.name} (${flavorUnavailableReason(flavor.name).toLowerCase()})` : `Add a pint of ${flavor.name} to your cart`}>
         <img loading="lazy" decoding="async" src={flavor.image} alt="" />
         <span className="jh-plus" aria-hidden="true">+</span>
@@ -92,7 +93,7 @@ function FlavorTile({ flavor, className, openCart, price }) {
       </h3>
       <p>{flavor.copy}</p>
       {price ? <span className="jh-price">{price}</span> : null}
-    </article>
+    </div>
   );
 }
 
@@ -249,6 +250,8 @@ function Carousel({ label, autoPlay = false, interval = 3500, children }) {
   const pausedRef = useRef(false);
   const [edges, setEdges] = useState({ atStart: true, atEnd: false, progress: 0, share: 1 });
 
+  const [stopped, setStopped] = useState(false);
+  const { still } = useDisplay();
   const updateEdges = useCallback(() => {
     const track = trackRef.current;
     if (!track) {
@@ -307,7 +310,7 @@ function Carousel({ label, autoPlay = false, interval = 3500, children }) {
   }, [updateEdges]);
 
   useEffect(() => {
-    if (!autoPlay || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!autoPlay || stopped || still || prefersStill()) {
       return undefined;
     }
     const timer = window.setInterval(() => {
@@ -316,7 +319,7 @@ function Carousel({ label, autoPlay = false, interval = 3500, children }) {
       }
     }, interval);
     return () => window.clearInterval(timer);
-  }, [autoPlay, interval, scroll]);
+  }, [autoPlay, interval, scroll, stopped, still]);
 
   const pause = () => {
     pausedRef.current = true;
@@ -349,6 +352,11 @@ function Carousel({ label, autoPlay = false, interval = 3500, children }) {
       {showNext ? (
         <button type="button" className="jh-carousel-arrow jh-carousel-next" aria-label={`Scroll ${label} right`} onClick={() => scroll(1)}>
           ›
+        </button>
+      ) : null}
+      {autoPlay && !still && !prefersStill() ? (
+        <button type="button" className="jh-carousel-pause" onClick={() => setStopped((value) => !value)}>
+          {stopped ? 'Play' : 'Pause'}<span className="sr-only"> the moving {label.toLowerCase()}</span>
         </button>
       ) : null}
       {edges.share < 1 ? (
@@ -384,8 +392,8 @@ function HomeSalesSections({ openCart }) {
           </div>
           <Carousel label="Products">
             {occasionProducts.map((product) => (
-              <article className="jh-product" role="listitem" key={product.title}>
-                <a className={`jh-product-tile${product.photo ? ' jh-product-tile-photo' : ''}`} href={product.href}>
+              <div className="jh-product" role="listitem" key={product.title}>
+                <a className={`jh-product-tile${product.photo ? ' jh-product-tile-photo' : ''}`} href={product.href} tabIndex={-1} aria-hidden="true">
                   <img loading="lazy" decoding="async" src={product.image} alt="" />
                   <span className="jh-plus" aria-hidden="true">+</span>
                 </a>
@@ -394,7 +402,7 @@ function HomeSalesSections({ openCart }) {
                 </h3>
                 <p>{product.copy}</p>
                 <span className="jh-price">{product.price}</span>
-              </article>
+              </div>
             ))}
           </Carousel>
         </div>

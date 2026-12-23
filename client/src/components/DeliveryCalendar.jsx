@@ -63,9 +63,9 @@ function DeliveryCalendar({ availableDays, selectedDay, onSelect }) {
           ›
         </button>
       </div>
-      <div className="delivery-calendar-grid" role="grid" aria-label={`Delivery dates, ${monthLabel(month)}`}>
+      <div className="delivery-calendar-grid" role="group" aria-label={`Delivery dates, ${monthLabel(month)}`}>
         {WEEKDAYS.map((weekday) => (
-          <span key={weekday} className="delivery-calendar-weekday" role="columnheader">{weekday}</span>
+          <span key={weekday} className="delivery-calendar-weekday" aria-hidden="true">{weekday}</span>
         ))}
         {cells.map((day, index) => {
           if (!day) return <span key={`blank-${index}`} />;
@@ -75,10 +75,9 @@ function DeliveryCalendar({ availableDays, selectedDay, onSelect }) {
             <button
               key={day}
               type="button"
-              role="gridcell"
               className={`delivery-calendar-day${open ? '' : ' delivery-calendar-day-closed'}${selected ? ' delivery-calendar-day-selected' : ''}`}
               disabled={!open}
-              aria-selected={selected}
+              aria-pressed={selected}
               aria-label={new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + (open ? '' : ', no deliveries')}
               onClick={() => onSelect(day)}
             >

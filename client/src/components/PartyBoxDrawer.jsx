@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { orderableFlavorNames } from './flavorCatalog';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 const partyBoxSizes = [
   { name: 'Small', gallons: 1, includedSauces: 1, includedToppings: 2, price: 45 },
@@ -131,8 +132,16 @@ function PartyBoxDrawer({ open, withCart, onClose, onAddPartyBox, initialPartyBo
     });
   };
 
+  const dialogRef = useDialogFocus(open, onClose);
+
   return (
-    <aside
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Build an ice cream party in a box"
+      inert={!open}
       className={`cake-builder-drawer${open ? ' cake-builder-drawer-open' : ''}${
         open && withCart ? ' cake-builder-drawer-with-cart' : ''
       }`}
@@ -288,7 +297,7 @@ function PartyBoxDrawer({ open, withCart, onClose, onAddPartyBox, initialPartyBo
           {initialPartyBox ? 'Save Party Box' : 'Add Party Box'}
         </button>
       </div>
-    </aside>
+    </div>
   );
 }
 

@@ -38,7 +38,7 @@ function OrderCompletePage({ order } = {}) {
 
   return (
     <>
-      <main className="account-hero order-complete-page">
+      <div className="account-hero order-complete-page">
         <div className="section">
           <div className="checkout-bar">
             <a className="brand" href="/" aria-label="Steel Barrel Creamery home">
@@ -132,7 +132,7 @@ function OrderCompletePage({ order } = {}) {
             </>
           )}
         </div>
-      </main>
+      </div>
       <Footer />
     </>
   );

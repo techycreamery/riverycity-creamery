@@ -3,6 +3,7 @@ import { getCartItemImage } from './cartImages';
 import { endOrderEdit, readOrderEdit } from './orderEdit';
 import { sizesForFlavor, useTakeHomeSizes } from '../lib/takeHomeSizes';
 import { flavorUnavailableReason, isOutOfStockFlavor } from './hiddenProducts';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 // A pint (quart...) of a flavor that can't be ordered now: its product is
 // unavailable or no longer for sale online. Checkout waits until it's removed.
@@ -113,9 +114,11 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
     writeCart([]);
   };
 
+  const dialogRef = useDialogFocus(open, onClose);
+
   return (
     <>
-      <aside className={`cart-drawer${open ? ' cart-drawer-open' : ''}${withCakeBuilder ? ' cart-drawer-with-cake-builder' : ''}`}>
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Your cart" inert={!open} className={`cart-drawer${open ? ' cart-drawer-open' : ''}${withCakeBuilder ? ' cart-drawer-with-cake-builder' : ''}`}>
         <div className="cart-drawer-head">
           <h2>
             {editing ? `Changing Order #${editing.reference}` : 'Your Cart'} <span className="cart-drawer-count">({itemCount} Items)</span>
@@ -285,7 +288,7 @@ function CartDrawer({ open, withCakeBuilder, onClose, onEditItem }) {
             </button>
           )}
         </div>
-      </aside>
+      </div>
     </>
   );
 }
