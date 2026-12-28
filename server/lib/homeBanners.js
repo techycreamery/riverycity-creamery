@@ -20,7 +20,7 @@ const store = require('./store');
 const banners = store.collection('home_banners');
 
 // The website's own banners. 'standard' is the everyday one, shown when no other is.
-const BUILT_IN = ['standard', 'newYear', 'valentine', 'stPatricks', 'easter', 'mothersDay', 'memorialDay', 'fathersDay', 'july4', 'summer', 'laborDay', 'halloween', 'thanksgiving', 'holiday'];
+const BUILT_IN = ['standard', 'newYear', 'valentine', 'stPatricks', 'easter', 'spring', 'mothersDay', 'memorialDay', 'fathersDay', 'july4', 'summer', 'laborDay', 'pumpkinSpice', 'halloween', 'thanksgiving', 'holiday'];
 const HOLIDAYS = ['easter', 'mothersDay', 'memorialDay', 'fathersDay', 'laborDay', 'thanksgiving'];
 const MAX_EXTRA = 40;
 

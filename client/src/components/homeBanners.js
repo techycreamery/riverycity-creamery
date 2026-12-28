@@ -9,12 +9,14 @@ import newYearClock from '../assets/new_year_clock.jpg';
 import valentineHeart from '../assets/valentine_heart.jpg';
 import stPatricksShamrock from '../assets/st_patricks_shamrock.jpg';
 import easterEgg from '../assets/easter_egg.jpg';
+import springUmbrella from '../assets/spring_umbrella.jpg';
 import mothersDayBouquet from '../assets/mothers_day_bouquet.jpg';
 import memorialDayStar from '../assets/memorial_day_star.jpg';
 import fathersDayTie from '../assets/fathers_day_tie.jpg';
 import july4Flag from '../assets/july_4_flag.jpg';
 import summerSun from '../assets/summer_sun.jpg';
 import laborDayCone from '../assets/labor_day_cone.jpg';
+import pumpkinSpiceMug from '../assets/pumpkin_spice_mug.jpg';
 import halloweenPail from '../assets/halloween_pail.jpg';
 import thanksgivingTurkey from '../assets/thanksgiving_turkey.jpg';
 
@@ -79,6 +81,16 @@ export const BUILT_IN = {
     primary: { href: '/order?filter=Cakes', label: 'Build an Easter Cake' },
     secondary: { href: '/order?filter=Party%20Boxes', label: 'Get a Party Box' }
   },
+  spring: {
+    name: 'Spring',
+    image: springUmbrella,
+    imageAlt: 'An umbrella covered in Steel Barrel Creamery ice cream scoops in a spring rain, with a scoop in each rain boot',
+    eyebrow: 'Spring in Missoula',
+    title: 'Rain or shine, grab a scoop',
+    copy: 'Pints for a rainy evening in, party boxes and custom cakes for the first sunny weekend, ready for pickup or local delivery in Missoula.',
+    primary: { href: '/order', label: 'Start Your Order' },
+    secondary: { href: '/scoop-shops', label: 'Hours & Location' }
+  },
   mothersDay: {
     name: 'Mother’s Day',
     image: mothersDayBouquet,
@@ -138,6 +150,16 @@ export const BUILT_IN = {
     copy: 'Party boxes, pints, and ice cream cakes for the long weekend, ready for pickup or local delivery in Missoula.',
     primary: { href: '/order?filter=Party%20Boxes', label: 'Get a Party Box' },
     secondary: { href: '/order?filter=Prepackaged', label: 'Pick a Pint' }
+  },
+  pumpkinSpice: {
+    name: 'Pumpkin Spice',
+    image: pumpkinSpiceMug,
+    imageAlt: 'A big mug piled with scoops of Steel Barrel Creamery pumpkin spice ice cream, with cinnamon sticks and small pumpkins',
+    eyebrow: 'Fall flavors',
+    title: "It's pumpkin spice season",
+    copy: 'Pumpkin ice cream with cinnamon, nutmeg, and fall spices, along with the rest of our fall flavors, ready for pickup or local delivery in Missoula.',
+    primary: { href: '/order?filter=Seasonal', label: 'Shop Fall Flavors' },
+    secondary: { href: '/order?filter=Cakes', label: 'Build a Cake' }
   },
   halloween: {
     name: 'Halloween',

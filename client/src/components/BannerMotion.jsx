@@ -135,6 +135,48 @@ function Easter() {
   );
 }
 
+// Rain falls behind the umbrella and stays off what's under it.
+function Spring() {
+  return (
+    <>
+      <clipPath id="bm-rain"><path clipRule="evenodd" d="M-60-60H1460V1460H-60ZM180 655Q180 180 700 150Q1220 180 1220 655V1460H180Z" /></clipPath>
+      <g clipPath="url(#bm-rain)">
+        {list(44, (index) => (
+          <At key={index} x={(index * 331) % 1400}>
+            <g className="bm-rain" style={wait(-((index * 0.83) % 3), 2.1 + (index % 4) * 0.3)}>
+              <path d="M0-22C9-6 11 0 11 6A11 11 0 0 1-11 6C-11 0-9-6 0-22Z" fill="#4f93bb" opacity={0.5 + (index % 3) * 0.12} transform={`scale(${0.7 + (index % 4) * 0.13})`} />
+            </g>
+          </At>
+        ))}
+      </g>
+    </>
+  );
+}
+
+// Leaves drift down, and a little spice is sprinkled on the top scoop.
+const LEAF = 'M0 46C-34 34-44 2-30-14L-46-28L-20-32L0-62L20-32L46-28L30-14C44 2 34 34 0 46Z';
+function PumpkinSpice() {
+  return (
+    <>
+      {[60, 210, 330, 520, 890, 1090, 1190, 1290, 1370].map((x, index) => (
+        <At key={x} x={x}>
+          <g className="bm-leaf" style={wait(-((index * 3.7) % 13), 12 + (index % 4) * 1.5)}>
+            <g transform={`scale(${0.65 + (index % 3) * 0.17})`}>
+              <path d={LEAF} fill={['#d9772b', '#f2a53a', '#c8503a', '#e9b95a'][index % 4]} />
+              <path d="M0 72V-40" stroke="#7a3b16" strokeWidth={4} />
+            </g>
+          </g>
+        </At>
+      ))}
+      {list(22, (index) => (
+        <At key={index} x={632 + ((index * 53) % 137)} y={40}>
+          <g className="bm-spice" style={wait((index % 11) * 0.12 + 1)}><circle r={3 + (index % 3)} fill={['#c98a4b', '#a85a26', '#e0a566'][index % 3]} /></g>
+        </At>
+      ))}
+    </>
+  );
+}
+
 function Butterfly({ wing, spot, className }) {
   const half = (
     <g className="bm-wing">
@@ -283,12 +325,14 @@ const SCENES = {
   valentine: [Valentine],
   stPatricks: [() => sparkles(COINS, '#fffbe0', 1.3)],
   easter: [Easter, eggPatch],
+  spring: [Spring],
   mothersDay: [() => <><Butterfly className="bm-flutter-a" wing="#f7a64a" spot="#fff3c4" /><Butterfly className="bm-flutter-b" wing="#8f7bd0" spot="#e3dbfb" /></>],
   memorialDay: [() => sparkles(STARS, '#fff', 0.95)],
   fathersDay: [FathersDay, tiePatch, tie, tieCollar],
   july4: [July4],
   summer: [Summer, sunPatch, sun],
   laborDay: [LaborDay, conePatch],
+  pumpkinSpice: [PumpkinSpice],
   halloween: [Halloween, pailPatch],
   thanksgiving: [Thanksgiving, turkeyPatch, turkeyHead],
   holiday: [Holiday]

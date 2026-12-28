@@ -41,6 +41,12 @@
 @keyframes bm-rise { 0% { opacity: 0; transform: translate(0, 0) rotate(-12deg); } 12% { opacity: 0.9; } 50% { transform: translate(28px, -420px) rotate(12deg); } 85% { opacity: 0.9; } 100% { opacity: 0; transform: translate(-8px, -840px) rotate(-10deg); } }
 .bm-snow { animation: bm-snow 14s linear infinite; }
 @keyframes bm-snow { 0% { transform: translate(0, -40px); } 50% { transform: translate(34px, 700px); } 100% { transform: translate(-6px, 1440px); } }
+.bm-rain { animation: bm-rain 2.4s linear infinite; }
+@keyframes bm-rain { from { transform: translate(0, -40px); } to { transform: translate(0, 1440px); } }
+.bm-leaf { animation: bm-leaf 13s linear infinite; }
+@keyframes bm-leaf { 0% { transform: translate(0, -90px) rotate(-40deg); } 25% { transform: translate(46px, 310px) rotate(35deg); } 50% { transform: translate(-22px, 710px) rotate(-30deg); } 75% { transform: translate(40px, 1110px) rotate(45deg); } 100% { transform: translate(0, 1500px) rotate(-20deg); } }
+.bm-spice { opacity: 0; animation: bm-spice 5s ease-in infinite; }
+@keyframes bm-spice { 0% { opacity: 0; transform: translateY(0); } 3% { opacity: 1; } 15% { opacity: 1; transform: translateY(165px); } 20%, 100% { opacity: 0; transform: translateY(170px); } }
 .bm-twinkle { opacity: 0; animation: bm-twinkle 5s ease-in-out infinite; }
 @keyframes bm-twinkle { 0%, 100%, 40% { opacity: 0; transform: scale(0.2) rotate(0deg); } 20% { opacity: 1; transform: scale(1) rotate(35deg); } }
 .bm-wobble { animation: bm-wobble 5s ease-in-out infinite; }

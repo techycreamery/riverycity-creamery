@@ -41,6 +41,40 @@ const scenes = {
     [0, 120, 240].forEach((a, i) => [[-140, 385], [140, 385], [0, 285], [0, 150]].forEach(([u, v], k) => { const t = rad(a); if (k < 3) scoop(f[i][k], C[0] + Math.cos(t) * u + Math.sin(t) * v, C[1] + Math.sin(t) * u - Math.cos(t) * v, 232, R(-14, 14)); }));
     scoop('french_vanilla', C[0], C[1], 235);
   },
+  spring_umbrella() {
+    sky([0, '#a9c9dd'], [0.65, '#dcebe6'], [1, '#e8f3dc']);
+    [[190, 190, 1.5], [1210, 170, 1.6], [1330, 470, 1], [70, 520, 1.1]].forEach(([x, y, s]) => group(`transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity=".85"`, () => add('<circle cx="-55" r="38"/><circle cy="-20" r="55"/><circle cx="60" r="42"/><rect x="-90" y="0" width="190" height="40" rx="20"/>')));
+    path('M0 1060Q260 930 560 1040T1060 990T1400 1010V1400H0Z', '#a5cf95'); path('M0 1190Q400 1100 800 1180T1400 1150V1400H0Z', '#78b873');
+    for (let i = 0; i < 46; i += 1) { const x = R(20, 1380); const y = R(60, 1120); if (x < 190 || x > 1210 || y < 640 - Math.sqrt(Math.max(0, 1 - ((x - 700) / 520) ** 2)) * 520) path('M0-22C9-6 11 0 11 6A11 11 0 0 1-11 6C-11 0-9-6 0-22Z', '#5f9fc4', `opacity="${R(0.35, 0.7)}" transform="translate(${x} ${y}) scale(${R(0.7, 1.1)})"`); }
+    path('M700 600V1130Q700 1215 620 1215Q548 1215 548 1145', 'none', 'stroke="#8a5a33" stroke-width="26" stroke-linecap="round" filter="url(#soft)"');
+    const edge = [180, 372, 582, 818, 1028, 1220];
+    group('filter="url(#drop)"', () => { for (let i = 0; i < 5; i += 1) { const [a, b] = [edge[i], edge[i + 1]]; const side = (k) => { const x = edge[k]; const cx = k === 0 || k === 5 ? x : x + (700 - x) * 0.16; return [cx, k === 0 || k === 5 ? 180 : 330, x]; }; const l = side(i); const r = side(i + 1); path(`M700 150Q${l[0]} ${l[1]} ${a} 655Q${(a + b) / 2} 565 ${b} 655Q${r[0]} ${r[1]} 700 150Z`, ['#f08ca6', '#fff6e3', '#f2c14e', '#fff6e3', '#f08ca6'][i], 'stroke="#fff" stroke-width="5" stroke-linejoin="round"'); } });
+    path('M700 155V104', 'none', 'stroke="#8a5a33" stroke-width="20" stroke-linecap="round"');
+    [['lemon', 700, 245, 178], ['cotton_candy', 385, 405, 180], ['strawberry_rhubarb', 543, 390, 180], ['cherry', 700, 402, 180], ['french_vanilla', 857, 390, 180], ['matcha', 1015, 405, 180], ['mixed_berry', 285, 545, 172], ['pistachio', 451, 548, 172], ['bubblegum', 617, 545, 172], ['cotton_candy', 783, 545, 172], ['strawberry', 949, 548, 172], ['mango_lime', 1115, 545, 172]].forEach(([n, x, y, d]) => scoop(n, x, y, d, R(-10, 10)));
+    const boot = (x, flip, n) => { scoop(n, x - 2 * flip, 905, 200, 6 * flip); group(`transform="translate(${x} 1060) scale(${flip * 1.15} 1.15)" filter="url(#soft)"`, () => { path('M-76-120H64V44Q70 66 120 76Q160 88 156 128H-76Z', '#2f8fa8', 'stroke="#2f8fa8" stroke-width="14" stroke-linejoin="round"'); [[-40, -50], [22, -20], [-36, 22], [30, 62], [-22, 92], [92, 100]].forEach(([dx, dy]) => circle(dx, dy, 11, '#fff6e3', 'opacity=".85"')); path('M-82 122H164V142H-82Z', '#fff6e3', 'stroke="#fff6e3" stroke-width="10" stroke-linejoin="round"'); path('M-84-126H72V-92H-84Z', '#fff6e3', 'stroke="#fff6e3" stroke-width="8" stroke-linejoin="round"'); }); };
+    boot(420, -1, 'cardamom'); boot(960, 1, 'bubblegum');
+    // Arrowleaf balsamroot, the yellow flower on Missoula's hills in spring.
+    const root = (x, y, s) => group(`transform="translate(${x} ${y}) scale(${s})" filter="url(#soft)"`, () => { path('M0 20Q6 80 0 150', 'none', 'stroke="#4f8f4f" stroke-width="9"'); path('M0 150C-60 120-90 70-84 20C-40 40-10 90 0 150C10 90 40 40 84 20C90 70 60 120 0 150Z', '#5fa565'); for (let i = 0; i < 13; i += 1) add(`<ellipse cy="-42" rx="13" ry="32" fill="${i % 2 ? '#f7cf4a' : '#f2bd35'}" transform="rotate(${(i * 360) / 13})"/>`); circle(0, 0, 24, '#b9772a'); circle(0, 0, 15, '#8f5419'); });
+    [[95, 1120, 1.05], [215, 1210, 1.15], [1310, 1090, 1.1], [1190, 1205, 1.2], [60, 1300, 0.9], [1340, 1290, 0.95], [700, 1290, 0.8]].forEach((f) => root(...f));
+  },
+  pumpkin_spice_mug() {
+    bg('#2f6f73', '#123c45');
+    const leaf = (x, y, s, r, c) => group(`transform="translate(${x} ${y}) rotate(${r}) scale(${s})"`, () => { path('M0 46C-34 34-44 2-30-14L-46-28L-20-32L0-62L20-32L46-28L30-14C44 2 34 34 0 46Z', c); path('M0 72V-40', 'none', 'stroke="#7a3b16" stroke-width="4"'); });
+    [[95, 130, 1.05, -30], [270, 250, 0.85, 35], [120, 440, 0.9, 70], [255, 590, 1.05, -15], [90, 760, 0.95, 25], [270, 860, 0.7, -60], [430, 110, 0.9, 15], [700, 70, 0.7, -70], [1240, 110, 1, 30], [1330, 300, 0.85, -40], [1200, 430, 1, 60], [1330, 590, 1.05, -10], [1215, 690, 0.75, 40], [1330, 850, 0.95, -55]].forEach(([x, y, k, a], i) => leaf(x, y, k, a, ['#d9772b', '#f2a53a', '#c8503a', '#e9b95a'][i % 4]));
+    add('<rect y="1120" width="1400" height="280" fill="#a5653a"/><rect y="1120" width="1400" height="16" fill="#c58250"/>'); [1205, 1300].forEach((y) => add(`<rect y="${y}" width="1400" height="5" fill="#7d4824" opacity=".6"/>`));
+    const stick = (x, y, r, l = 520) => group(`transform="translate(${x} ${y}) rotate(${r})" filter="url(#soft)"`, () => { add(`<rect x="-34" y="${-l / 2}" width="36" height="${l}" rx="16" fill="#9a5426"/><rect x="0" y="${-l / 2}" width="36" height="${l}" rx="16" fill="#b56a34"/><rect x="-5" y="${-l / 2 + 8}" width="9" height="${l - 16}" fill="#6d3614"/>`); });
+    stick(1000, 420, 24); stick(935, 370, 10);
+    path('M985 800C1190 760 1240 1040 960 1050', 'none', 'stroke="#fff3dc" stroke-width="62" stroke-linecap="round" filter="url(#drop)"');
+    const pile = [[700, 270, 262, 0], [565, 425, 285, -24], [838, 425, 285, 28], [700, 520, 292, 8], [470, 600, 282, 40], [930, 600, 282, -14], [620, 650, 280, -50], [800, 655, 280, 16]];
+    pile.forEach(([x, y, d, r]) => scoop('pumpkin_spice', x, y, d, r));
+    pile.forEach(([x, y, d]) => { for (let i = 0; i < 13; i += 1) { const a = R(0, Math.PI * 2); const q = Math.sqrt(rnd()) * d * 0.27; circle(x + Math.cos(a) * q, y - d * 0.06 + Math.sin(a) * q * 0.8, R(2.5, 5.5), ['#8f4a1c', '#a85a26', '#6d3614'][i % 3], 'opacity=".7"'); } });
+    path('M345 700H1055L1010 1060Q990 1165 880 1165H520Q410 1165 390 1060Z', '#fff3dc', 'filter="url(#drop)" stroke="#fff3dc" stroke-width="26" stroke-linejoin="round"');
+    path('M345 712H1055L1050 752H350Z', '#ee8130');
+    group('transform="translate(700 955)"', () => { [[-88, 78, '#e07222'], [88, 78, '#e07222'], [-46, 84, '#f28e3c'], [46, 84, '#f28e3c'], [0, 62, '#f79a4a']].forEach(([x, rx, c]) => add(`<ellipse cx="${x}" rx="${rx}" ry="122" fill="${c}"/>`)); path('M-14-112Q-10-160-44-176L-16-190Q18-160 18-112Z', '#4f7a3f'); path('M20-130C60-180 110-170 128-140C96-112 56-112 20-130Z', '#6a9a50'); });
+    const pumpkin = (x, y, s, c) => group(`transform="translate(${x} ${y}) scale(${s})" filter="url(#drop)"`, () => { [[-80, 72, 0], [80, 72, 0], [-42, 78, 1], [42, 78, 1], [0, 56, 2]].forEach(([dx, rx, k]) => add(`<ellipse cx="${dx}" rx="${rx}" ry="104" fill="${c[k]}"/>`)); path('M-14-94Q-12-138-40-152L-12-164Q18-138 18-94Z', '#5b6b35'); });
+    pumpkin(175, 1130, 1.15, ['#d9691c', '#ee8130', '#f79a4a']); pumpkin(1235, 1150, 1, ['#e9dcc0', '#f6ecd6', '#fffaf0']); pumpkin(325, 1215, 0.62, ['#e9dcc0', '#f6ecd6', '#fffaf0']);
+    group('transform="translate(1050 1235)" filter="url(#soft)"', () => { for (let i = 0; i < 8; i += 1) path('M0 0C-20-18-16-48 0-66C16-48 20-18 0 0Z', '#8f4a1c', `transform="rotate(${i * 45})"`); for (let i = 0; i < 8; i += 1) add(`<ellipse cy="-36" rx="6" ry="11" fill="#d9a066" transform="rotate(${i * 45})"/>`); });
+  },
   easter_egg() {
     sky([0, '#bfe3f2'], [0.7, '#e6f4ee'], [1, '#cfeccb']);
     [[180, 180, 1.2], [1180, 150, 1.4], [1290, 420, 0.8], [70, 480, 0.8]].forEach(([x, y, s]) => group(`transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity=".9"`, () => add('<circle cx="-55" r="38"/><circle cy="-20" r="55"/><circle cx="60" r="42"/><rect x="-90" y="0" width="190" height="40" rx="20"/>')));
