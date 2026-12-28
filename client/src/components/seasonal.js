@@ -1,14 +1,27 @@
-// Holiday and seasonal picks for the shop page filters, plus the holiday dates the
-// homepage hero uses. Edit the lists to change what each filter shows; names must
+// Holiday and seasonal picks for the shop page filters, plus the dates each homepage
+// hero shows. Edit the lists to change what each filter shows; names must
 // match the flavor names in flavorCatalog.js, and product ids the order menu.
 
-// Shown from HOLIDAY_START to HOLIDAY_END each year (month/day, inclusive).
+// The Holiday filter shows from HOLIDAY_START to HOLIDAY_END each year (month/day, inclusive).
 export const HOLIDAY_START = { month: 11, day: 15 };
 export const HOLIDAY_END = { month: 12, day: 31 };
 
-export function isHolidaySeason(date = new Date()) {
-  const value = (date.getMonth() + 1) * 100 + date.getDate();
-  return value >= HOLIDAY_START.month * 100 + HOLIDAY_START.day && value <= HOLIDAY_END.month * 100 + HOLIDAY_END.day;
+// Which homepage hero (Header.jsx) shows when, each year: [month, day], inclusive.
+// A range may run past December 31. Any other day shows the standard hero.
+export const HERO_DATES = [
+  { hero: 'holiday', from: [11, 15], to: [12, 25] },
+  { hero: 'newYear', from: [12, 26], to: [1, 11] },
+  { hero: 'valentine', from: [1, 12], to: [2, 14] }
+];
+
+export function heroForDate(date = new Date()) {
+  const today = (date.getMonth() + 1) * 100 + date.getDate();
+  const match = HERO_DATES.find(({ from, to }) => {
+    const start = from[0] * 100 + from[1];
+    const end = to[0] * 100 + to[1];
+    return start <= end ? today >= start && today <= end : today >= start || today <= end;
+  });
+  return match ? match.hero : 'standard';
 }
 
 export const HOLIDAY_FILTER = 'Holiday';
