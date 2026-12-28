@@ -1,10 +1,10 @@
 {
-  "checkedAt": "2026-12-21T15:38:54.228Z",
+  "checkedAt": "2026-12-28T16:15:52.466Z",
   "checkedWith": {
     "node": "v25.8.1",
     "npm": "11.11.1"
   },
-  "updated": false,
+  "updated": true,
   "apps": [
     {
       "id": "client",
@@ -14,9 +14,14 @@
       "installed": true,
       "applied": [
         {
+          "name": "@vitejs/plugin-react",
+          "from": "6.3.1",
+          "to": "6.4.0"
+        },
+        {
           "name": "vite",
-          "from": "8.4.4",
-          "to": "8.4.5"
+          "from": "8.4.5",
+          "to": "8.4.6"
         }
       ],
       "packages": [
@@ -42,9 +47,9 @@
           "name": "@vitejs/plugin-react",
           "range": "^6.3.1",
           "dev": true,
-          "current": "6.3.1",
-          "wanted": "6.3.1",
-          "latest": "6.3.1",
+          "current": "6.4.0",
+          "wanted": "6.4.0",
+          "latest": "6.4.0",
           "update": "current"
         },
         {
@@ -67,11 +72,11 @@
         },
         {
           "name": "vite",
-          "range": "^8.4.4",
+          "range": "^8.4.5",
           "dev": true,
-          "current": "8.4.5",
-          "wanted": "8.4.5",
-          "latest": "8.4.5",
+          "current": "8.4.6",
+          "wanted": "8.4.6",
+          "latest": "8.4.6",
           "update": "current"
         }
       ],
@@ -92,7 +97,13 @@
       "dir": "server",
       "expo": false,
       "installed": true,
-      "applied": [],
+      "applied": [
+        {
+          "name": "mongoose",
+          "from": "9.13.6",
+          "to": "9.13.7"
+        }
+      ],
       "packages": [
         {
           "name": "cors",
@@ -134,9 +145,9 @@
           "name": "mongoose",
           "range": "^9.13.6",
           "dev": false,
-          "current": "9.13.6",
-          "wanted": "9.13.6",
-          "latest": "9.13.6",
+          "current": "9.13.7",
+          "wanted": "9.13.7",
+          "latest": "9.13.7",
           "update": "current"
         },
         {
@@ -176,8 +187,26 @@
           "dev": false,
           "current": "0.81.0",
           "wanted": "0.81.0",
-          "latest": "0.88.0",
+          "latest": "0.88.1",
           "update": "major"
+        },
+        {
+          "name": "@react-navigation/bottom-tabs",
+          "range": "^7.23.0",
+          "dev": false,
+          "current": "7.23.0",
+          "wanted": "7.24.0",
+          "latest": "7.24.0",
+          "update": "minor"
+        },
+        {
+          "name": "@react-navigation/native-stack",
+          "range": "^7.21.3",
+          "dev": false,
+          "current": "7.21.3",
+          "wanted": "7.22.0",
+          "latest": "7.22.0",
+          "update": "minor"
         },
         {
           "name": "react-native-gesture-handler",
@@ -185,8 +214,26 @@
           "dev": false,
           "current": "3.3.0",
           "wanted": "3.3.0",
-          "latest": "3.5.1",
+          "latest": "3.5.2",
           "update": "minor"
+        },
+        {
+          "name": "@react-navigation/native",
+          "range": "^7.5.4",
+          "dev": false,
+          "current": "7.5.4",
+          "wanted": "7.5.5",
+          "latest": "7.5.5",
+          "update": "patch"
+        },
+        {
+          "name": "expo-splash-screen",
+          "range": "~58.0.15",
+          "dev": false,
+          "current": "58.0.15",
+          "wanted": "58.0.16",
+          "latest": "58.0.16",
+          "update": "patch"
         },
         {
           "name": "react",
@@ -261,38 +308,11 @@
           "update": "current"
         },
         {
-          "name": "@react-navigation/bottom-tabs",
-          "range": "^7.23.0",
-          "dev": false,
-          "current": "7.23.0",
-          "wanted": "7.23.0",
-          "latest": "7.23.0",
-          "update": "current"
-        },
-        {
-          "name": "@react-navigation/native",
-          "range": "^7.5.4",
-          "dev": false,
-          "current": "7.5.4",
-          "wanted": "7.5.4",
-          "latest": "7.5.4",
-          "update": "current"
-        },
-        {
-          "name": "@react-navigation/native-stack",
-          "range": "^7.21.3",
-          "dev": false,
-          "current": "7.21.3",
-          "wanted": "7.21.3",
-          "latest": "7.21.3",
-          "update": "current"
-        },
-        {
           "name": "expo",
           "range": "^58.0.0",
           "dev": false,
           "current": "58.1.4",
-          "wanted": "58.1.4",
+          "wanted": "58.1.5",
           "latest": "58.1.4",
           "update": "current"
         },
@@ -366,15 +386,6 @@
           "current": "58.0.4",
           "wanted": "58.0.4",
           "latest": "58.0.4",
-          "update": "current"
-        },
-        {
-          "name": "expo-splash-screen",
-          "range": "~58.0.15",
-          "dev": false,
-          "current": "58.0.15",
-          "wanted": "58.0.15",
-          "latest": "58.0.15",
           "update": "current"
         },
         {
@@ -496,7 +507,7 @@
           "range": "^58.0.0",
           "dev": false,
           "current": "58.1.4",
-          "wanted": "58.1.4",
+          "wanted": "58.1.5",
           "latest": "58.1.4",
           "update": "current"
         },
@@ -592,7 +603,7 @@
           "range": "^58.0.0",
           "dev": false,
           "current": "58.1.4",
-          "wanted": "58.1.4",
+          "wanted": "58.1.5",
           "latest": "58.1.4",
           "update": "current"
         },
@@ -659,6 +670,20 @@
     }
   ],
   "history": [
+    {
+      "checkedAt": "2026-12-28T16:15:53.196Z",
+      "updated": true,
+      "applied": 3,
+      "vulnerabilities": 9,
+      "outdated": 11
+    },
+    {
+      "checkedAt": "2026-12-28T16:14:57.112Z",
+      "updated": false,
+      "applied": 1,
+      "vulnerabilities": 9,
+      "outdated": 11
+    },
     {
       "checkedAt": "2026-12-21T15:50:27.039Z",
       "updated": false,
