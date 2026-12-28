@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { currency, shortDate } from './adminApi';
 
-// Back office: Pricing. Prices are worked out from the company down:
-// a pricing category's formula, then the territory's and store's adjustments,
-// then any local price. Customers pay the approved price.
+// Back office: Pricing. Prices are worked out by formulas: a pricing category's
+// formula, then the company rules (the price at each store, and how far a store can
+// move it), then any local price. Customers pay the approved price.
 
 const VIEWS = [
   ['prices', 'Prices'],
   ['formulas', 'Formulas'],
-  ['territories', 'Territories & stores'],
+  ['territories', 'Territories'],
   ['waiting', 'Waiting & history']
 ];
 
@@ -30,8 +30,15 @@ const NAMES = [
   ['tags', 'Its tags (use tags has "Sorbet")'],
   ['madeHere', 'true if its category is made here'],
   ['categoryCost', 'Average cost of this size across its product category (a base cost for the category)'],
-  ['categoryCount', 'How many products that average comes from']
+  ['categoryCount', 'How many products that average comes from'],
+  ['store', 'The store the price is for'],
+  ['city', 'That store\'s city'],
+  ['state', 'That store\'s state'],
+  ['territory', 'The territory the store is in'],
+  ['groups', 'Its territory and every group that sits inside (use groups has "West")']
 ];
+const BASE_NAME = ['base', 'The price from the product\'s own formula'];
+const SUGGESTED_NAME = ['suggested', 'The price for this store, before any price it sets itself'];
 // [what it shows, what it does, what clicking it inserts]
 const HELPERS = [
   ['margin(cost, 70)', 'The price that keeps 70% as margin', 'margin(cost, 70)'],
@@ -58,15 +65,37 @@ const STARTERS = [
 // "Line 3: ..." → 3.
 const errorLine = (message) => Number(/^Line (\d+):/.exec(message || '')?.[1]) || 0;
 const VALUE_LABEL = { cost: 'cost', price: 'price', size: 'size', ounces: 'ounces', quantity: 'quantity', unit: 'unit', product: 'product', category: 'category', tags: 'tags', madehere: 'madeHere', categorycost: 'categoryCost', categorycount: 'categoryCount' };
+const MONEY = ['cost', 'price', 'categorycost', 'base', 'suggested'];
 const valueText = (key, value) =>
-  value === null || value === undefined ? '—' : Array.isArray(value) ? (value.length ? value.join(', ') : 'none') : typeof value === 'number' && ['cost', 'price', 'categorycost'].includes(key) ? currency(value) : String(value);
+  value === null || value === undefined ? '—' : Array.isArray(value) ? (value.length ? value.join(', ') : 'none') : typeof value === 'number' && MONEY.includes(key) ? currency(value) : String(value);
+const quoted = (name) => (!name.includes('"') ? `"${name}"` : !name.includes("'") ? `'${name}'` : `“${name.replace(/”/g, '')}”`);
+// Ready-made company rules, written with this company's own territories and stores.
+const ruleStarters = (id, data) => {
+  const territory = quoted(data.territories[0]?.name || 'West');
+  const store = quoted((data.allStores[1] || data.allStores[0])?.name || 'Downtown');
+  if (id === 'adjust') {
+    return [
+      ['Same price everywhere', 'base'],
+      ['A % for each territory', `# 1.08 is 8% more. Territories not listed stay the same.\nbase * lookup(territory, [${territory}, 1.08], 1)`],
+      ['A % for each store', `# 1.03 is 3% more. Stores not listed stay the same.\nbase * lookup(store, [${store}, 1.03], 1)`],
+      ['A % for each state', '# 1.05 is 5% more. States not listed stay the same.\nbase * lookup(state, ["ID", 1.05, "WA", 1.1], 1)']
+    ];
+  }
+  const low = id === 'lowest';
+  return [
+    [low ? '10% below' : '10% above', `suggested * ${low ? '0.9' : '1.1'}`],
+    [low ? '$1 below' : '$1 above', low ? 'max(suggested - 1, 0)' : 'suggested + 1'],
+    ['A % for each territory', `# ${low ? '0.95 is 5% below' : '1.05 is 5% above'}. Territories not listed get 10%.\nsuggested * lookup(territory, [${territory}, ${low ? '0.95' : '1.05'}], ${low ? '0.9' : '1.1'})`],
+    ...(low ? [['Never under a 60% margin', '# 10% below, but always keeping 60% of the price as margin.\nmin(suggested, max(suggested * 0.9, margin(cost, 60)))']] : []),
+    ['No changes without approval', 'suggested']
+  ];
+};
 const EXAMPLE = `# A price for each size, worked out from what it costs.
 if tags has "Sorbet" then endIn(cost * 3, 0.95)
 else if size = "Pint" then max(endIn(cost * 3.5, 0.95), 7.95)
 else if ounces >= 64 then endIn(cost * 3, 0.95)
 else endIn(cost * 3.2, 0.95)`;
 
-const pctText = (value) => (Number(value) ? `${Number(value) > 0 ? '+' : ''}${Number(value)}%` : '0%');
 
 function Steps({ row }) {
   return (
@@ -78,6 +107,7 @@ function Steps({ row }) {
         </span>
       ))}
       {row.error ? <span className="pricing-error"> · {row.error}</span> : null}
+      {row.adjustError ? <span className="pricing-error"> · “Price at each store” had a problem: {row.adjustError}</span> : null}
     </span>
   );
 }
@@ -87,13 +117,13 @@ function LocalPriceEditor({ row, store, territory, request, onDone, onCancel }) 
   const [price, setPrice] = useState(row.local ? String(row.local.price) : String(row.charged));
   const [note, setNote] = useState(row.local?.note || '');
   const [state, setState] = useState({ busy: false, error: '', message: '' });
-  const outside = Number(price) < row.bandLow || Number(price) > row.bandHigh;
+  const outside = Number(price) < row.lowest || Number(price) > row.highest;
 
   const save = async (remove = false) => {
     setState({ busy: true, error: '', message: '' });
     try {
       const result = await request('/pricing/local', { method: 'PUT', body: { place, productId: row.productId, lineId: row.lineId, price: remove ? '' : price, note } });
-      onDone(result.status === 'pending' ? 'Outside the band, so it waits for approval. Customers keep paying the approved price until then.' : remove ? 'Local price removed.' : 'Saved. Customers pay it now.');
+      onDone(result.status === 'pending' ? 'Outside the allowed range, so it waits for approval. Customers keep paying the approved price until then.' : remove ? 'Local price removed.' : 'Saved. Customers pay it now.');
     } catch (error) {
       setState({ busy: false, error: error.message, message: '' });
     }
@@ -117,8 +147,9 @@ function LocalPriceEditor({ row, store, territory, request, onDone, onCancel }) 
         <input value={note} maxLength={200} onChange={(event) => setNote(event.target.value)} placeholder="e.g. Rent is higher downtown" />
       </label>
       <p className={outside ? 'pricing-error' : 'admin-muted'}>
-        Band: {currency(row.bandLow)} – {currency(row.bandHigh)} (±{row.band}% of the suggested {currency(row.suggested)}).
-        {outside ? ' Outside it, the price needs approval.' : ' Inside it, the price applies at once.'}
+        {row.lowest === row.highest ? `Suggested: ${currency(row.suggested)}.` : `Allowed: ${currency(row.lowest)} – ${currency(row.highest)} (suggested ${currency(row.suggested)}).`}
+        {outside ? ' Outside that, the price needs approval.' : ' This price applies at once.'}
+        {row.rangeError ? ` The allowed range couldn’t be worked out: ${row.rangeError}` : ''}
       </p>
       {state.error ? <p className="account-error">{state.error}</p> : null}
       <div className="pricing-actions">
@@ -179,7 +210,7 @@ function PricesView({ data, request, reload, storeId, setStoreId }) {
           <strong>{store?.name}</strong>
         )}
         <span className="admin-muted">
-          {territory ? `${territory.name} ${pctText(territory.adjustmentPct)}` : 'No territory'} · store {pctText(store?.adjustmentPct)} · band ±{territory?.bandPct ?? data.company.bandPct}%
+          {territory ? territory.name : 'No territory'}
         </span>
         <input type="search" placeholder="Find a product" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Find a product" />
         <div className="admin-segmented" role="group" aria-label="Show">
@@ -223,7 +254,7 @@ function PricesView({ data, request, reload, storeId, setStoreId }) {
               <span role="cell" className="pricing-suggested">
                 <strong>{currency(row.proposed)}</strong>
                 <Steps row={row} />
-                {row.local?.status === 'pending' ? <span className="pricing-error">Local price {currency(row.local.price)} waits for approval (outside the band)</span> : null}
+                {row.local?.status === 'pending' ? <span className="pricing-error">Local price {currency(row.local.price)} waits for approval (outside the allowed range)</span> : null}
               </span>
               <span role="cell">
                 <strong>{currency(row.charged)}</strong>
@@ -267,64 +298,261 @@ function PricesView({ data, request, reload, storeId, setStoreId }) {
   );
 }
 
-function FormulaEditor({ category, data, request, onSaved, onClose }) {
-  const isNew = !category._id;
-  const locked = category.builtIn;
-  const [form, setForm] = useState({ name: category.name || '', description: category.description || '', formula: category.formula || EXAMPLE, rounding: category.rounding || 'none' });
-  const [preview, setPreview] = useState({ error: '', rows: [] });
-  const [state, setState] = useState({ busy: false, error: '' });
-  const [adding, setAdding] = useState([]);
-  const [openRow, setOpenRow] = useState(-1);
-  const timer = useRef(null);
+// The formula box: text, starters, a store or territory to add, the problem if there
+// is one, and the names and helpers to click in.
+function FormulaBox({ id, value, onChange, locked, preview, names, starters, original, data }) {
   const textRef = useRef(null);
-
   // Puts text where the cursor is (or over what's selected) and keeps typing there.
   const insert = (text) => {
     if (locked) return;
     const el = textRef.current;
-    const value = form.formula;
     const start = el ? el.selectionStart : value.length;
     const end = el ? el.selectionEnd : value.length;
-    const next = value.slice(0, start) + text + value.slice(end);
-    setForm({ ...form, formula: next });
+    onChange(value.slice(0, start) + text + value.slice(end));
     requestAnimationFrame(() => {
       if (!el) return;
       el.focus();
       el.setSelectionRange(start + text.length, start + text.length);
     });
   };
-  const startFrom = (formulaText) => {
-    if (!formulaText || locked) return;
-    if (form.formula.trim() && form.formula !== EXAMPLE && form.formula !== category.formula && !window.confirm('Replace the formula you have with this one?')) return;
-    setForm({ ...form, formula: formulaText });
+  const startFrom = (text) => {
+    if (!text || locked) return;
+    if (value.trim() && value !== EXAMPLE && value !== original && !window.confirm('Replace the formula you have with this one?')) return;
+    onChange(text);
   };
   // Selects the line an error is on.
   const goToLine = (line) => {
     const el = textRef.current;
     if (!el || !line) return;
-    const lines = form.formula.split('\n');
+    const lines = value.split('\n');
     const start = lines.slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0);
     el.focus();
     el.setSelectionRange(start, start + (lines[line - 1] || '').length);
   };
+  return (
+    <div className="pricing-formula-body">
+      <div className="pricing-formula-text">
+        <div className="pricing-formula-top">
+          <label htmlFor={id}>Formula</label>
+          {!locked ? (
+            <span className="pricing-formula-tools">
+              <select value="" onChange={(event) => startFrom(event.target.value)} aria-label="Start from a ready-made formula">
+                <option value="">Start from…</option>
+                {starters.map(([label, text]) => (
+                  <option key={label} value={text}>{label}</option>
+                ))}
+              </select>
+              <select value="" onChange={(event) => event.target.value && insert(event.target.value)} aria-label="Add a store or territory name">
+                <option value="">Add a place…</option>
+                <optgroup label="Stores">
+                  {data.allStores.map((entry) => (
+                    <option key={entry._id} value={quoted(entry.name)}>{entry.name}</option>
+                  ))}
+                </optgroup>
+                {data.territories.length ? (
+                  <optgroup label="Territories">
+                    {data.territories.map((entry) => (
+                      <option key={entry._id} value={quoted(entry.name)}>{entry.name}</option>
+                    ))}
+                  </optgroup>
+                ) : null}
+              </select>
+            </span>
+          ) : null}
+        </div>
+        <textarea id={id} ref={textRef} value={value} disabled={locked} spellCheck={false} rows={Math.max(6, value.split('\n').length + 1)} onChange={(event) => onChange(event.target.value)} />
+        {preview.error ? (
+          <span className="pricing-error">
+            {preview.error}
+            {errorLine(preview.error) ? (
+              <>
+                {' '}
+                <button type="button" className="admin-link-button" onClick={() => goToLine(errorLine(preview.error))}>
+                  Show me
+                </button>
+              </>
+            ) : null}
+          </span>
+        ) : (
+          <>
+            <UnknownPlaces names={preview.unknownPlaces} />
+            {!locked && !preview.unknownPlaces?.length ? <span className="admin-muted">Looks right. Click a name or helper to add it where the cursor is.</span> : null}
+          </>
+        )}
+      </div>
+      <div className="pricing-help">
+        <strong>You can use</strong>
+        <dl>
+          {names.map(([name, help]) => (
+            <React.Fragment key={name}>
+              <dt>
+                <button type="button" className="pricing-chip" onClick={() => insert(name)} disabled={locked} title={`Add ${name}`}>
+                  {name}
+                </button>
+              </dt>
+              <dd>{help}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+        <strong>Helpers</strong>
+        <dl className="pricing-helpers">
+          {HELPERS.map(([name, help, text]) => (
+            <React.Fragment key={name}>
+              <dt>
+                <button type="button" className="pricing-chip" onClick={() => insert(text)} disabled={locked} title={`Add ${text.replace('\n', ' ')}`}>
+                  {name}
+                </button>
+              </dt>
+              <dd>{help}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+        <span className="admin-muted">
+          Write <code>if … then … else if … then … else …</code>; every if needs a final else. <code>#</code> starts a note.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function UnknownPlaces({ names }) {
+  if (!names?.length) return null;
+  return <span className="pricing-error">There’s no store or territory called {names.map((name) => `“${name}”`).join(' or ')}, so that part never applies.</span>;
+}
+
+// Tries the formula on real products as it's typed.
+function useFormulaPreview(request, body) {
+  const [preview, setPreview] = useState({ error: '', rows: [] });
+  const key = JSON.stringify(body);
+  useEffect(() => {
+    let current = true;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await request('/pricing/preview', { method: 'POST', body: JSON.parse(key) });
+        if (current) setPreview(result);
+      } catch (error) {
+        if (current) setPreview({ error: error.message, rows: [] });
+      }
+    }, 400);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [key, request]);
+  return preview;
+}
+
+function PreviewRows({ title, preview, fromLabel, data, storeId, setStoreId }) {
+  const [openRow, setOpenRow] = useState(-1);
   const problemRows = preview.rows.filter((row) => row.error).length;
-  const belowCost = preview.rows.filter((row) => row.warning).length;
+  const warnings = [...new Set(preview.rows.map((row) => row.warning).filter(Boolean))];
+  return (
+    <div className="pricing-preview">
+      <div className="pricing-preview-top">
+        <strong>{title}</strong>
+        {data.stores.length > 1 ? (
+          <label>
+            at
+            <select value={storeId} onChange={(event) => setStoreId(event.target.value)}>
+              {data.stores.map((entry) => (
+                <option key={entry._id} value={entry._id}>{entry.name}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+      {preview.rows.length ? (
+        <span className="admin-muted pricing-preview-summary">
+          {preview.rows.length} size{preview.rows.length === 1 ? '' : 's'} priced
+          {problemRows ? <span className="pricing-error"> · {problemRows} can’t be worked out</span> : null}
+          {warnings.map((warning) => (
+            <span key={warning} className="pricing-error"> · {preview.rows.filter((row) => row.warning === warning).length} {warning.toLowerCase()}</span>
+          ))}
+          {' · '}click a row to see the values it used
+        </span>
+      ) : null}
+      <div className="pricing-preview-rows">
+        {preview.rows.slice(0, 60).map((row, index) => (
+          <React.Fragment key={index}>
+            <button type="button" className={`pricing-preview-row${openRow === index ? ' is-open' : ''}`} onClick={() => setOpenRow(openRow === index ? -1 : index)} aria-expanded={openRow === index}>
+              <span>
+                {row.product} {row.size !== 'Each' ? row.size : ''}
+              </span>
+              <span className="admin-muted">{row.cost == null ? 'no cost' : `cost ${currency(row.cost)}`}</span>
+              <span className="admin-muted">{fromLabel} {currency(row.from)}</span>
+              {row.error ? <span className="pricing-error">{row.error}</span> : <strong>{currency(row.price)}</strong>}
+              {row.warning ? <span className="pricing-error">{row.warning}</span> : <span className="admin-muted">{row.branches}</span>}
+            </button>
+            {openRow === index && row.values ? (
+              <dl className="pricing-preview-values">
+                {Object.entries(row.values).map(([key, value]) => (
+                  <div key={key}>
+                    <dt><code>{VALUE_LABEL[key] || key}</code></dt>
+                    <dd>{valueText(key, value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// A company rule: one formula that runs for every product at every store.
+function RuleEditor({ rule, data, request, onSaved, onClose }) {
+  const locked = !(rule._id === 'adjust' ? data.can.formulas : data.can.territories);
+  const [text, setText] = useState(rule.formula);
+  const [storeId, setStoreId] = useState(data.storeId);
+  const [state, setState] = useState({ busy: false, error: '' });
+  const preview = useFormulaPreview(request, { rule: rule._id, formula: text, storeId });
+  const names = [BASE_NAME, ...(rule._id === 'adjust' ? [] : [SUGGESTED_NAME]), ...NAMES];
+  const save = async () => {
+    setState({ busy: true, error: '' });
+    try {
+      await request(`/pricing/rules/${rule._id}`, { method: 'PUT', body: { formula: text } });
+      onSaved(rule._id === 'adjust' ? 'Saved. Any price it changes waits for approval under Prices.' : 'Saved. It applies the next time a store sets its own price.');
+    } catch (error) {
+      setState({ busy: false, error: error.message });
+    }
+  };
+  return (
+    <div className="pricing-formula-editor">
+      <div>
+        <strong>{rule.label}</strong>
+        <p className="admin-muted pricing-rule-help">{rule.help}</p>
+      </div>
+      <FormulaBox id={`rule-${rule._id}`} value={text} onChange={setText} locked={locked} preview={preview} names={names} starters={ruleStarters(rule._id, data)} original={rule.formula} data={data} />
+      <PreviewRows title="Try it on every product" preview={preview} fromLabel={rule._id === 'adjust' ? 'base' : 'suggested'} data={data} storeId={storeId} setStoreId={setStoreId} />
+      {state.error ? <p className="account-error">{state.error}</p> : null}
+      <div className="pricing-actions">
+        {!locked ? (
+          <button type="button" className="button button-primary" disabled={state.busy || Boolean(preview.error) || text === rule.formula} onClick={save}>
+            {state.busy ? 'Saving…' : 'Save Formula'}
+          </button>
+        ) : null}
+        <button type="button" className="admin-link-button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const peek = (text) => text.split('\n').filter((line) => line.trim() && !line.trim().startsWith('#')).join(' ');
+
+function FormulaEditor({ category, data, request, onSaved, onClose }) {
+  const isNew = !category._id;
+  const locked = category.builtIn;
+  const [form, setForm] = useState({ name: category.name || '', description: category.description || '', formula: category.formula || EXAMPLE, rounding: category.rounding || 'none' });
+  const [storeId, setStoreId] = useState(data.storeId);
+  const [state, setState] = useState({ busy: false, error: '' });
+  const [adding, setAdding] = useState([]);
   const members = data.products.filter((product) => product.pricingCategoryId === (category._id || '__none__'));
   const others = data.products.filter((product) => product.pricingCategoryId !== category._id);
 
-  useEffect(() => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
-      try {
-        const productIds = members.length ? members.map((product) => product._id) : [];
-        setPreview(await request('/pricing/preview', { method: 'POST', body: { formula: form.formula, rounding: form.rounding, productIds } }));
-      } catch (error) {
-        setPreview({ error: error.message, rows: [] });
-      }
-    }, 400);
-    return () => clearTimeout(timer.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.formula, form.rounding, members.length, request]);
+  const preview = useFormulaPreview(request, { formula: form.formula, rounding: form.rounding, productIds: members.map((product) => product._id), storeId });
 
   const save = async () => {
     setState({ busy: true, error: '' });
@@ -366,7 +594,7 @@ function FormulaEditor({ category, data, request, onSaved, onClose }) {
           <input value={form.name} disabled={locked} maxLength={40} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Ice cream by cost" />
         </label>
         <label>
-          Rounding after adjustments
+          Rounding, after the price at each store
           <select value={form.rounding} disabled={locked} onChange={(event) => setForm({ ...form, rounding: event.target.value })}>
             {data.rounding.map((entry) => (
               <option key={entry.id} value={entry.id}>
@@ -380,108 +608,8 @@ function FormulaEditor({ category, data, request, onSaved, onClose }) {
           <input value={form.description} disabled={locked} maxLength={160} onChange={(event) => setForm({ ...form, description: event.target.value })} />
         </label>
       </div>
-      <div className="pricing-formula-body">
-        <div className="pricing-formula-text">
-          <div className="pricing-formula-top">
-            <label htmlFor={`formula-${category._id || 'new'}`}>Formula</label>
-            {!locked ? (
-              <select value="" onChange={(event) => startFrom(event.target.value)} aria-label="Start from a ready-made formula">
-                <option value="">Start from…</option>
-                {STARTERS.map(([label, text]) => (
-                  <option key={label} value={text}>{label}</option>
-                ))}
-              </select>
-            ) : null}
-          </div>
-          <textarea id={`formula-${category._id || 'new'}`} ref={textRef} value={form.formula} disabled={locked} spellCheck={false} rows={Math.max(6, form.formula.split('\n').length + 1)} onChange={(event) => setForm({ ...form, formula: event.target.value })} />
-          {preview.error ? (
-            <span className="pricing-error">
-              {preview.error}
-              {errorLine(preview.error) ? (
-                <>
-                  {' '}
-                  <button type="button" className="admin-link-button" onClick={() => goToLine(errorLine(preview.error))}>
-                    Show me
-                  </button>
-                </>
-              ) : null}
-            </span>
-          ) : (
-            <span className="admin-muted">Looks right. Click a name or helper on the right to add it where the cursor is.</span>
-          )}
-        </div>
-        <div className="pricing-help">
-          <strong>You can use</strong>
-          <dl>
-            {NAMES.map(([name, help]) => (
-              <React.Fragment key={name}>
-                <dt>
-                  <button type="button" className="pricing-chip" onClick={() => insert(name)} disabled={locked} title={`Add ${name}`}>
-                    {name}
-                  </button>
-                </dt>
-                <dd>{help}</dd>
-              </React.Fragment>
-            ))}
-          </dl>
-          <strong>Helpers</strong>
-          <dl className="pricing-helpers">
-            {HELPERS.map(([name, help, text]) => (
-              <React.Fragment key={name}>
-                <dt>
-                  <button type="button" className="pricing-chip" onClick={() => insert(text)} disabled={locked} title={`Add ${text.replace('\n', ' ')}`}>
-                    {name}
-                  </button>
-                </dt>
-                <dd>{help}</dd>
-              </React.Fragment>
-            ))}
-          </dl>
-          <span className="admin-muted">
-            Write <code>if … then … else if … then … else …</code>; every if needs a final else. <code>#</code> starts a note.
-          </span>
-        </div>
-      </div>
-      <div className="pricing-preview">
-        <strong>{members.length ? `Try it on its ${members.length} product${members.length === 1 ? '' : 's'}` : 'Try it (on every product)'}</strong>
-        {preview.rows.length ? (
-          <span className="admin-muted pricing-preview-summary">
-            {preview.rows.length} size{preview.rows.length === 1 ? '' : 's'} priced
-            {problemRows ? <span className="pricing-error"> · {problemRows} can’t be worked out</span> : null}
-            {belowCost ? <span className="pricing-error"> · {belowCost} below cost</span> : null}
-            {' · '}click a row to see the values it used
-          </span>
-        ) : null}
-        <div className="pricing-preview-rows">
-          {preview.rows.slice(0, 60).map((row, index) => (
-            <React.Fragment key={index}>
-              <button type="button" className={`pricing-preview-row${openRow === index ? ' is-open' : ''}`} onClick={() => setOpenRow(openRow === index ? -1 : index)} aria-expanded={openRow === index}>
-                <span>
-                  {row.product} {row.size !== 'Each' ? row.size : ''}
-                </span>
-                <span className="admin-muted">{row.cost == null ? 'no cost' : `cost ${currency(row.cost)}`}</span>
-                <span className="admin-muted">typed {currency(row.typed)}</span>
-                {row.error ? <span className="pricing-error">{row.error}</span> : <strong>{currency(row.price)}</strong>}
-                {row.warning ? <span className="pricing-error">{row.warning}</span> : <span className="admin-muted">{row.branches}</span>}
-              </button>
-              {openRow === index && row.values ? (
-                <dl className="pricing-preview-values">
-                  {Object.entries(row.values).map(([key, value]) => (
-                    <div key={key}>
-                      <dt>
-                        <button type="button" className="pricing-chip" onClick={() => insert(VALUE_LABEL[key] || key)} disabled={locked} title={`Add ${VALUE_LABEL[key] || key}`}>
-                          {VALUE_LABEL[key] || key}
-                        </button>
-                      </dt>
-                      <dd>{valueText(key, value)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : null}
-            </React.Fragment>
-          ))}
-        </div>
-      </div>
+      <FormulaBox id={`formula-${category._id || 'new'}`} value={form.formula} onChange={(formula) => setForm((now) => ({ ...now, formula }))} locked={locked} preview={preview} names={NAMES} starters={STARTERS} original={category.formula} data={data} />
+      <PreviewRows title={members.length ? `Try it on its ${members.length} product${members.length === 1 ? '' : 's'}` : 'Try it on every product'} preview={preview} fromLabel="typed" data={data} storeId={storeId} setStoreId={setStoreId} />
       {!isNew ? (
         <div className="pricing-members">
           <strong>Products priced this way ({members.length})</strong>
@@ -530,72 +658,106 @@ function FormulaEditor({ category, data, request, onSaved, onClose }) {
 function FormulasView({ data, request, reload }) {
   const [open, setOpen] = useState(null);
   const [message, setMessage] = useState('');
+  const [rule, setRule] = useState('');
+  const done = (text) => {
+    setMessage(text);
+    setRule('');
+    reload();
+  };
   const count = (id) => data.products.filter((product) => product.pricingCategoryId === id).length;
   return (
-    <div className="admin-card">
-      <div className="pricing-toolbar">
-        <h2>Pricing categories</h2>
-        {data.can.formulas && !open ? (
-          <button type="button" className="button button-primary" onClick={() => setOpen({})}>
-            Add Pricing Category
-          </button>
-        ) : null}
-      </div>
-      <p className="admin-muted">Each product is priced by one category. Its formula works out a price for every size; territory and store adjustments go on top.</p>
+    <div className="pricing-formulas">
       {message ? <p className="admin-note">{message}</p> : null}
-      {open && !open._id ? (
-        <FormulaEditor
-          category={open}
-          data={data}
-          request={request}
-          onClose={() => setOpen(null)}
-          onSaved={(text) => {
-            setMessage(text);
-            setOpen(null);
-            reload();
-          }}
-        />
-      ) : null}
-      <div className="admin-rows">
-        {data.categories.map((category) =>
-          open?._id === category._id ? (
-            <FormulaEditor
-              key={category._id}
-              category={category}
-              data={data}
-              request={request}
-              onClose={() => setOpen(null)}
-              onSaved={(text, keepOpen) => {
-                setMessage(text);
-                if (!keepOpen) setOpen(null);
-                reload();
-              }}
-            />
-          ) : (
-            <article key={category._id} className="admin-row admin-row-static">
-              <span className="admin-row-main">
-                <strong>{category.name}</strong>
-                <span>{category.description}</span>
-                <code className="pricing-formula-peek">{category.formula.split('\n').filter((line) => !line.trim().startsWith('#'))[0]}</code>
-              </span>
-              <span className="admin-row-side">
-                <span>
-                  {count(category._id)} product{count(category._id) === 1 ? '' : 's'}
+      <div className="admin-card">
+        <div className="pricing-toolbar">
+          <h2>Pricing categories</h2>
+          {data.can.formulas && !open ? (
+            <button type="button" className="button button-primary" onClick={() => setOpen({})}>
+              Add Pricing Category
+            </button>
+          ) : null}
+        </div>
+        <p className="admin-muted">Each product is priced by one category. Its formula works out a price for every size; the company rules below run next.</p>
+        {open && !open._id ? (
+          <FormulaEditor
+            category={open}
+            data={data}
+            request={request}
+            onClose={() => setOpen(null)}
+            onSaved={(text) => {
+              setMessage(text);
+              setOpen(null);
+              reload();
+            }}
+          />
+        ) : null}
+        <div className="admin-rows">
+          {data.categories.map((category) =>
+            open?._id === category._id ? (
+              <FormulaEditor
+                key={category._id}
+                category={category}
+                data={data}
+                request={request}
+                onClose={() => setOpen(null)}
+                onSaved={(text, keepOpen) => {
+                  setMessage(text);
+                  if (!keepOpen) setOpen(null);
+                  reload();
+                }}
+              />
+            ) : (
+              <article key={category._id} className="admin-row admin-row-static">
+                <span className="admin-row-main">
+                  <strong>{category.name}</strong>
+                  <span>{category.description}</span>
+                  <code className="pricing-formula-peek">{peek(category.formula)}</code>
+                  <UnknownPlaces names={category.unknownPlaces} />
                 </span>
-                <button type="button" className="admin-link-button" onClick={() => setOpen(category)}>
-                  {category.builtIn ? 'See products' : data.can.formulas ? 'Edit' : 'See formula'}
-                </button>
-              </span>
-            </article>
-          )
-        )}
+                <span className="admin-row-side">
+                  <span>
+                    {count(category._id)} product{count(category._id) === 1 ? '' : 's'}
+                  </span>
+                  <button type="button" className="admin-link-button" onClick={() => setOpen(category)}>
+                    {category.builtIn ? 'See products' : data.can.formulas ? 'Edit' : 'See formula'}
+                  </button>
+                </span>
+              </article>
+            )
+          )}
+        </div>
+      </div>
+      <div className="admin-card">
+        <h2>Company rules</h2>
+        <p className="admin-muted">These run for every product at every store, after its own formula.</p>
+        <div className="admin-rows">
+          {data.rules.map((entry) =>
+            rule === entry._id ? (
+              <RuleEditor key={entry._id} rule={entry} data={data} request={request} onSaved={done} onClose={() => setRule('')} />
+            ) : (
+              <article key={entry._id} className="admin-row admin-row-static">
+                <span className="admin-row-main">
+                  <strong>{entry.label}</strong>
+                  <span>{entry.help}</span>
+                  <code className="pricing-formula-peek">{peek(entry.formula)}</code>
+                  <UnknownPlaces names={entry.unknownPlaces} />
+                </span>
+                <span className="admin-row-side">
+                  <button type="button" className="admin-link-button" onClick={() => setRule(entry._id)}>
+                    {(entry._id === 'adjust' ? data.can.formulas : data.can.territories) ? 'Edit' : 'See formula'}
+                  </button>
+                </span>
+              </article>
+            )
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
 function TerritoryForm({ territory, data, request, onSaved, onCancel }) {
-  const [form, setForm] = useState({ name: territory.name || '', level: territory.level || 'Territory', parentId: territory.parentId || '', adjustmentPct: territory.adjustmentPct ?? 0, bandPct: territory.bandPct ?? '', storeIds: territory.storeIds || [] });
+  const [form, setForm] = useState({ name: territory.name || '', level: territory.level || 'Territory', parentId: territory.parentId || '', storeIds: territory.storeIds || [] });
   // Groups it can sit inside: any other group except ones inside this one.
   const insideOf = (id, target) => {
     for (let at = data.territories.find((entry) => entry._id === id), guard = 0; at && guard < 20; at = data.territories.find((entry) => entry._id === at.parentId), guard += 1) {
@@ -605,14 +767,13 @@ function TerritoryForm({ territory, data, request, onSaved, onCancel }) {
   };
   const parents = data.territories.filter((entry) => !territory._id || (entry._id !== territory._id && !insideOf(entry._id, territory._id)));
   const [error, setError] = useState('');
-  const full = data.can.territories;
   const elsewhere = (storeId) => data.territories.find((entry) => entry._id !== territory._id && (entry.storeIds || []).includes(storeId));
   const save = async () => {
     setError('');
     try {
       if (territory._id) await request(`/pricing/territories/${territory._id}`, { method: 'PATCH', body: form });
       else await request('/pricing/territories', { method: 'POST', body: form });
-      onSaved(territory._id ? 'Saved. Price changes it causes wait for approval under Prices.' : 'Territory added.');
+      onSaved(territory._id ? 'Saved. Any price it changes waits for approval under Prices.' : 'Territory added.');
     } catch (saveError) {
       setError(saveError.message);
     }
@@ -622,11 +783,11 @@ function TerritoryForm({ territory, data, request, onSaved, onCancel }) {
       <div className="pricing-formula-fields">
         <label>
           Name
-          <input value={form.name} disabled={!full} maxLength={60} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Western Montana" />
+          <input value={form.name} maxLength={60} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Western Montana" />
         </label>
         <label>
           Kind of group
-          <input value={form.level} disabled={!full} maxLength={30} list="place-levels" onChange={(event) => setForm({ ...form, level: event.target.value })} placeholder="Territory" />
+          <input value={form.level} maxLength={30} list="place-levels" onChange={(event) => setForm({ ...form, level: event.target.value })} placeholder="Territory" />
           <datalist id="place-levels">
             <option value="Territory" />
             <option value="Region" />
@@ -636,23 +797,15 @@ function TerritoryForm({ territory, data, request, onSaved, onCancel }) {
         </label>
         <label>
           Inside
-          <select value={form.parentId} disabled={!full} onChange={(event) => setForm({ ...form, parentId: event.target.value })}>
+          <select value={form.parentId} onChange={(event) => setForm({ ...form, parentId: event.target.value })}>
             <option value="">All of Steel Barrel</option>
             {parents.map((entry) => (
               <option key={entry._id} value={entry._id}>{entry.name}{entry.level ? ` (${entry.level})` : ''}</option>
             ))}
           </select>
         </label>
-        <label>
-          Cost-of-living adjustment (%)
-          <input type="number" step="0.5" value={form.adjustmentPct} onChange={(event) => setForm({ ...form, adjustmentPct: event.target.value })} />
-        </label>
-        <label>
-          Band (± %)
-          <input type="number" step="0.5" min="0" max="50" value={form.bandPct} disabled={!full} placeholder={`Company: ${data.company.bandPct}`} onChange={(event) => setForm({ ...form, bandPct: event.target.value })} />
-        </label>
       </div>
-      <fieldset className="pricing-stores-pick" disabled={!full}>
+      <fieldset className="pricing-stores-pick">
         <legend>Stores in it</legend>
         {data.allStores.map((entry) => (
           <label key={entry._id} className="permission-item">
@@ -683,8 +836,6 @@ function TerritoryForm({ territory, data, request, onSaved, onCancel }) {
 
 function TerritoriesView({ data, request, reload }) {
   const [editing, setEditing] = useState(null);
-  const [band, setBand] = useState(String(data.company.bandPct));
-  const [adjust, setAdjust] = useState(() => Object.fromEntries(data.stores.map((entry) => [entry._id, String(entry.adjustmentPct)])));
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const run = async (fn, text) => {
@@ -703,88 +854,49 @@ function TerritoriesView({ data, request, reload }) {
     reload();
   };
   return (
-    <div className="pricing-territories">
-      <div className="admin-card">
-        <div className="pricing-toolbar">
-          <h2>Territories &amp; groups</h2>
-          {data.can.territories && !editing ? (
-            <button type="button" className="button button-primary" onClick={() => setEditing({})}>
-              Add Territory
-            </button>
-          ) : null}
-        </div>
-        <p className="admin-muted">A territory groups stores, usually run by one owner. Its adjustment goes on every price in its stores; its band is how far its owners can move a price on their own. Groups can sit inside other groups (a region of territories); sales roll up through them, and people given a role at a group work at every store inside it.</p>
-        {message ? <p className="admin-note">{message}</p> : null}
-        {error ? <p className="account-error">{error}</p> : null}
-        {data.can.territories ? (
-          <div className="pricing-company-band">
-            <label>
-              Company band (± %), for territories without their own
-              <input type="number" min="0" max="50" step="0.5" value={band} onChange={(event) => setBand(event.target.value)} />
-            </label>
-            <button type="button" className="button button-secondary" onClick={() => run(() => request('/pricing/company', { method: 'PUT', body: { bandPct: band } }), 'Company band saved.')}>
-              Save Band
-            </button>
-          </div>
+    <div className="admin-card">
+      <div className="pricing-toolbar">
+        <h2>Territories &amp; groups</h2>
+        {data.can.territories && !editing ? (
+          <button type="button" className="button button-primary" onClick={() => setEditing({})}>
+            Add Territory
+          </button>
         ) : null}
-        {editing && !editing._id ? <TerritoryForm territory={editing} data={data} request={request} onSaved={saved} onCancel={() => setEditing(null)} /> : null}
-        <div className="admin-rows">
-          {data.territories.map((territory) =>
-            editing?._id === territory._id ? (
-              <TerritoryForm key={territory._id} territory={territory} data={data} request={request} onSaved={saved} onCancel={() => setEditing(null)} />
-            ) : (
-              <article key={territory._id} className="admin-row admin-row-static">
-                <span className="admin-row-main">
-                  <strong>
-                    {territory.name}
-                    {territory.level && territory.level !== 'Territory' ? <span className="admin-muted"> · {territory.level}</span> : null}
-                  </strong>
-                  {territory.parentId ? <span className="admin-muted">Inside {data.territories.find((entry) => entry._id === territory.parentId)?.name || 'another group'}</span> : null}
-                  <span>
-                    Adjustment {pctText(territory.adjustmentPct)} · band ±{territory.bandPct ?? data.company.bandPct}%{territory.bandPct == null ? ' (company)' : ''}
-                  </span>
-                  <span className="admin-muted">{(territory.storeIds || []).map((id) => data.allStores.find((entry) => entry._id === id)?.name).filter(Boolean).join(', ') || 'No stores yet'}</span>
-                </span>
-                <span className="admin-row-side">
-                  {data.can.territories || data.can.formulas ? (
-                    <button type="button" className="admin-link-button" onClick={() => setEditing(territory)}>
-                      Edit
-                    </button>
-                  ) : null}
-                  {data.can.territories ? (
-                    <button type="button" className="admin-link-button" onClick={() => window.confirm(`Delete ${territory.name}? Its local prices are removed too.`) && run(() => request(`/pricing/territories/${territory._id}`, { method: 'DELETE' }), 'Territory deleted.')}>
-                      Delete
-                    </button>
-                  ) : null}
-                </span>
-              </article>
-            )
-          )}
-          {!data.territories.length ? <p className="admin-muted">No territories yet. Every store is priced at the company price until it has one or its own adjustment.</p> : null}
-        </div>
       </div>
-      <div className="admin-card">
-        <h2>Store adjustments</h2>
-        <p className="admin-muted">On top of the store's territory, e.g. +3% for a downtown store.</p>
-        <div className="admin-rows">
-          {data.stores.map((entry) => (
-            <article key={entry._id} className="admin-row admin-row-static pricing-store-row">
+      <p className="admin-muted">A territory groups stores, usually run by one owner. Groups can sit inside other groups (a region of territories); sales roll up through them, and people given a role at a group work at every store inside it. To price by territory, use its name in a formula under Formulas.</p>
+      {message ? <p className="admin-note">{message}</p> : null}
+      {error ? <p className="account-error">{error}</p> : null}
+      {editing && !editing._id ? <TerritoryForm territory={editing} data={data} request={request} onSaved={saved} onCancel={() => setEditing(null)} /> : null}
+      <div className="admin-rows">
+        {data.territories.map((territory) =>
+          editing?._id === territory._id ? (
+            <TerritoryForm key={territory._id} territory={territory} data={data} request={request} onSaved={saved} onCancel={() => setEditing(null)} />
+          ) : (
+            <article key={territory._id} className="admin-row admin-row-static">
               <span className="admin-row-main">
-                <strong>{entry.name}</strong>
-                <span className="admin-muted">{data.territories.find((territory) => territory._id === entry.territoryId)?.name || 'No territory'}</span>
+                <strong>
+                  {territory.name}
+                  {territory.level && territory.level !== 'Territory' ? <span className="admin-muted"> · {territory.level}</span> : null}
+                </strong>
+                {territory.parentId ? <span className="admin-muted">Inside {data.territories.find((entry) => entry._id === territory.parentId)?.name || 'another group'}</span> : null}
+                <span className="admin-muted">{(territory.storeIds || []).map((id) => data.allStores.find((entry) => entry._id === id)?.name).filter(Boolean).join(', ') || 'No stores yet'}</span>
               </span>
-              <span className="pricing-store-adjust">
-                <input type="number" step="0.5" value={adjust[entry._id] ?? '0'} disabled={!data.can.local} onChange={(event) => setAdjust({ ...adjust, [entry._id]: event.target.value })} aria-label={`Adjustment for ${entry.name} (%)`} />
-                <span>%</span>
-                {data.can.local ? (
-                  <button type="button" className="button button-secondary" onClick={() => run(() => request(`/pricing/stores/${entry._id}/adjustment`, { method: 'PUT', body: { adjustmentPct: adjust[entry._id] } }), `${entry.name}'s adjustment saved. Price changes wait for approval under Prices.`)}>
-                    Save
+              <span className="admin-row-side">
+                {data.can.territories ? (
+                  <button type="button" className="admin-link-button" onClick={() => setEditing(territory)}>
+                    Edit
+                  </button>
+                ) : null}
+                {data.can.territories ? (
+                  <button type="button" className="admin-link-button" onClick={() => window.confirm(`Delete ${territory.name}? Its local prices are removed too.`) && run(() => request(`/pricing/territories/${territory._id}`, { method: 'DELETE' }), 'Territory deleted.')}>
+                    Delete
                   </button>
                 ) : null}
               </span>
             </article>
-          ))}
-        </div>
+          )
+        )}
+        {!data.territories.length ? <p className="admin-muted">No territories yet.</p> : null}
       </div>
     </div>
   );
@@ -809,7 +921,7 @@ function WaitingView({ data, request, reload }) {
   return (
     <div className="admin-grid-two">
       <div className="admin-card">
-        <h2>Local prices outside the band</h2>
+        <h2>Local prices outside the allowed range</h2>
         {error ? <p className="account-error">{error}</p> : null}
         <div className="admin-rows">
           {data.pending.map((entry) => (

@@ -11,6 +11,7 @@
 // margin(cost, 70) is the price that keeps 70% of it; markup(cost, 200) is
 // cost plus 200%. categoryCost is the average cost of this size across the
 // products in the same product category (a base cost for the whole category).
+// store, city, state, territory and groups say where the price is for.
 //
 // Values: numbers, "text", true/false and lists. Operators: + - * / %,
 // = != < <= > >=, and, or, not, `has` (a list contains a value) and `in`
@@ -69,7 +70,7 @@ function tokenize(source) {
       let j = i + 1;
       while (j < source.length && source[j] !== close && source[j] !== '\n') j += 1;
       if (source[j] !== close) throw new FormulaError('This text is missing its closing quote.', pos.line, pos.column);
-      tokens.push({ type: 'string', value: source.slice(i + 1, j), ...pos });
+      tokens.push({ type: 'string', value: source.slice(i + 1, j), from: i, to: j + 1, ...pos });
       i = j + 1;
       continue;
     }
@@ -209,7 +210,7 @@ function parse(source) {
     const token = peek();
     if (token.type === 'number' || token.type === 'string') {
       next();
-      return { kind: 'value', value: token.value, line: token.line };
+      return { kind: 'value', value: token.value, line: token.line, from: token.from, to: token.to };
     }
     if (is('keyword', 'true') || is('keyword', 'false')) {
       next();
@@ -408,19 +409,79 @@ function evaluate(tree, variables) {
   return { value, trace };
 }
 
-// Works out a price. Returns { price, trace } or throws FormulaError.
+// Works out a price, to the cent. Returns { price, trace } or throws FormulaError.
 function priceFrom(source, variables) {
+  const { value, trace } = valueFrom(source, variables);
+  return { price: round2(value), trace };
+}
+
+// The same, not rounded: for a step in the middle of working a price out.
+function valueFrom(source, variables) {
   const tree = typeof source === 'string' ? parse(source) : source;
   const { value, trace } = evaluate(tree, variables);
   if (typeof value !== 'number' || !Number.isFinite(value)) throw new FormulaError('The formula has to come out as a price (a number).');
   if (value < 0) throw new FormulaError(`The formula came out below $0 (${value.toFixed(2)}).`);
-  return { price: round2(value), trace };
+  return { value, trace };
+}
+
+// Every node of a parsed formula.
+function walk(node, visit) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const entry of node) walk(entry, visit);
+    return;
+  }
+  if (node.kind) visit(node);
+  for (const child of Object.values(node)) if (child && typeof child === 'object') walk(child, visit);
+}
+
+// The stores and territories a formula names: store = "Butte", territory in [...],
+// groups has "West", lookup(store, ["Butte", 1.05], 1). from/to is where the quoted
+// name sits in the text.
+const PLACE_NAMES = ['store', 'territory', 'groups'];
+function placesIn(tree) {
+  const found = [];
+  const add = (name, node) => {
+    if (node?.kind === 'value' && typeof node.value === 'string') found.push({ kind: name.name === 'store' ? 'store' : 'territory', text: node.value, from: node.from, to: node.to });
+  };
+  const isPlace = (node) => node?.kind === 'name' && PLACE_NAMES.includes(node.name);
+  walk(tree, (node) => {
+    if (node.kind === 'compare') {
+      if (isPlace(node.left)) for (const entry of node.right.kind === 'list' ? node.right.items : [node.right]) add(node.left, entry);
+      else if (isPlace(node.right)) add(node.right, node.left);
+    } else if (node.kind === 'call' && node.name === 'lookup' && isPlace(node.args[0]) && node.args[1]?.kind === 'list') {
+      node.args[1].items.forEach((entry, index) => index % 2 === 0 && add(node.args[0], entry));
+    }
+  });
+  return found;
+}
+
+// A name as quoted text (there are no escapes, so pick quotes it doesn't contain).
+function quote(name) {
+  const text = String(name).replace(/\s+/g, ' ');
+  if (!text.includes('"')) return `"${text}"`;
+  if (!text.includes("'")) return `'${text}'`;
+  return `“${text.replace(/”/g, '')}”`;
+}
+
+// The formula with a store or territory's old name changed to its new one.
+function renamePlace(source, kind, from, to) {
+  let text = String(source);
+  const hits = placesIn(parse(text)).filter((entry) => entry.kind === kind && same(entry.text, from)).sort((a, b) => b.from - a.from);
+  for (const hit of hits) text = text.slice(0, hit.from) + quote(to) + text.slice(hit.to);
+  return text;
 }
 
 // Checks a formula's wording without working anything out. Returns '' or the problem.
-function check(source) {
+// names: the names it may use, when given.
+function check(source, names) {
   try {
-    parse(source);
+    const tree = parse(source);
+    if (names) {
+      walk(tree, (node) => {
+        if (node.kind === 'name' && !names.some((name) => name.toLowerCase() === node.name)) throw new FormulaError(`Unknown name "${node.text}". You can use: ${names.join(', ')}.`, node.line, node.column);
+      });
+    }
     return '';
   } catch (error) {
     if (error instanceof FormulaError) return error.message;
@@ -428,4 +489,4 @@ function check(source) {
   }
 }
 
-module.exports = { parse, priceFrom, check, FormulaError, FUNCTION_NAMES };
+module.exports = { parse, priceFrom, valueFrom, check, placesIn, renamePlace, quote, FormulaError, FUNCTION_NAMES };

@@ -7440,7 +7440,7 @@ body.size-sheet-open .cart-total-bar {
 .pricing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .pricing-formula-editor, .pricing-territory-form { display: grid; gap: 14px; padding: 14px; border: 1px solid rgba(7, 58, 80, 0.16); border-radius: 14px; background: #fbfdfe; }
 .pricing-formula-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.pricing-formula-fields label, .pricing-formula-text, .pricing-company-band label { display: grid; gap: 4px; font-weight: 600; font-size: 0.88rem; }
+.pricing-formula-fields label, .pricing-formula-text { display: grid; gap: 4px; font-weight: 600; font-size: 0.88rem; }
 .pricing-formula-wide { grid-column: 1 / -1; }
 .pricing-formula-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(220px, 2fr); gap: 14px; align-items: start; }
 .pricing-formula-text textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; line-height: 1.5; padding: 10px; border-radius: 10px; border: 1px solid rgba(7, 58, 80, 0.2); resize: vertical; }
@@ -7452,17 +7452,16 @@ body.size-sheet-open .cart-total-bar {
 .pricing-preview { display: grid; gap: 6px; }
 .pricing-preview-rows { display: grid; gap: 2px; max-height: 260px; overflow: auto; border: 1px solid rgba(7, 58, 80, 0.1); border-radius: 10px; padding: 6px 10px; background: #fff; }
 .pricing-preview-row { display: grid; grid-template-columns: minmax(140px, 2fr) 90px 90px 80px minmax(90px, 1.5fr); gap: 8px; font-size: 0.84rem; padding: 3px 0; border-bottom: 1px solid rgba(7, 58, 80, 0.06); }
+.pricing-formulas { display: grid; gap: 16px; }
+.pricing-formula-tools, .pricing-preview-top, .pricing-preview-top label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pricing-rule-help { margin: 2px 0 0; }
+.pricing-formula-body .pricing-help { max-height: 420px; overflow-y: auto; }
+@container (max-width: 640px) { .pricing-formula-body .pricing-help { max-height: 240px; } }
 .pricing-members { display: grid; gap: 6px; }
 .pricing-assign { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .pricing-assign select { min-width: 240px; }
-.pricing-company-band { display: flex; gap: 12px; align-items: flex-end; margin-bottom: 12px; }
-.pricing-company-band input { max-width: 110px; }
 .pricing-stores-pick { margin: 0; padding: 10px 12px; border: 1px solid rgba(7, 58, 80, 0.12); border-radius: 12px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .pricing-stores-pick legend { font-weight: 700; font-size: 0.82rem; padding: 0 4px; }
-.pricing-territories { display: grid; gap: 16px; }
-.pricing-store-row { align-items: center; }
-.pricing-store-adjust { display: flex; align-items: center; gap: 8px; }
-.pricing-store-adjust input { width: 80px; }
 .admin-note { color: #2d6a3e; font-weight: 600; }
 .sellable-priced-by { display: grid; gap: 4px; font-weight: 600; margin: 12px 0; }
 .sellable-priced-by select { max-width: 320px; }

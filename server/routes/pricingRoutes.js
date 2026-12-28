@@ -47,13 +47,13 @@ router.get('/pricing', can('pricing.view'), handle(async (req, res) => {
   for (const id of allowed) waiting[id] = (await pricing.priceList({ storeId: id, ctx })).filter((row) => row.status !== 'approved').length;
   res.json({
     storeId,
-    stores: storeList.map((entry) => ({ _id: entry._id, name: entry.name, territoryId: ctx.territories.find((territory) => (territory.storeIds || []).includes(entry._id))?._id || '', adjustmentPct: Number(ctx.places.get(`store:${entry._id}`)?.adjustmentPct) || 0, waiting: waiting[entry._id] || 0 })),
+    stores: storeList.map((entry) => ({ _id: entry._id, name: entry.name, territoryId: ctx.territories.find((territory) => (territory.storeIds || []).includes(entry._id))?._id || '', waiting: waiting[entry._id] || 0 })),
     allStores: ctx.stores.map((entry) => ({ _id: entry._id, name: entry.name })),
     rows,
-    categories: ctx.categories,
+    categories: ctx.categories.map((entry) => ({ ...entry, unknownPlaces: pricing.unknownPlaces(entry.formula, ctx) })),
+    rules: ctx.rules.map((entry) => ({ ...entry, unknownPlaces: pricing.unknownPlaces(entry.formula, ctx) })),
     rounding: Object.entries(pricing.ROUNDING).map(([id, rule]) => ({ id, label: rule.label })),
-    territories: ctx.territories,
-    company: ctx.company,
+    territories: ctx.territories.map(({ _id, name, level, parentId, storeIds }) => ({ _id, name, level, parentId, storeIds })),
     pending,
     history: (await pricing.recentHistory(100)).filter((entry) => allowed.includes(entry.storeId)),
     products: ctx.items.map((item) => ({ _id: item._id, name: item.name, pricingCategoryId: item.pricingCategoryId || pricing.BY_HAND })),
@@ -68,36 +68,49 @@ router.get('/pricing', can('pricing.view'), handle(async (req, res) => {
 }));
 
 // ---- Pricing categories (formulas) ----
-// Tries a formula on products without saving it.
+// Tries a formula on products at one store, without saving it. rule: a company
+// rule's id (adjust, lowest, highest); without one it's a pricing category's formula.
 router.post('/pricing/preview', can('pricing.view'), handle(async (req, res) => {
   const formula = require('../lib/priceFormula');
-  const problem = formula.check(req.body?.formula || '');
+  const body = req.body || {};
+  const rule = Object.hasOwn(pricing.RULES, String(body.rule)) ? body.rule : '';
+  const problem = formula.check(body.formula || '', rule ? pricing.RULES[rule].names : pricing.NAMES);
   if (problem) return res.json({ error: problem, rows: [] });
   const ctx = await pricing.loadContext();
-  const tree = formula.parse(req.body.formula);
-  const rounding = pricing.ROUNDING[req.body.rounding] ? req.body.rounding : 'none';
-  const productIds = Array.isArray(req.body.productIds) && req.body.productIds.length ? req.body.productIds : null;
+  const allowed = await storesAllowed(req);
+  const storeId = allowed.includes(body.storeId) ? body.storeId : allowed[0];
+  const tree = formula.parse(body.formula);
+  if (rule) ctx.parsedRules.set(rule, tree);
+  const rounding = pricing.ROUNDING[body.rounding] ? body.rounding : 'none';
+  const productIds = Array.isArray(body.productIds) && body.productIds.length ? body.productIds : null;
   const rows = [];
   for (const item of ctx.items) {
     if (productIds && !productIds.includes(item._id)) continue;
-    const productCategory = ctx.productCategories.get(item.categoryId);
     for (const line of pricing.linesOf(item)) {
-      const values = pricing.variablesFor(item, line, { categoryName: productCategory?.name || '', categoryMode: productCategory?.mode || '', categoryCosts: ctx.categoryCosts });
+      if (rows.length >= 300) break;
+      const values = pricing.valuesFor(ctx, storeId, item, line);
       // What each name stands for on this row, to show beside the result.
-      const row = { product: item.name, size: line.name, cost: line.cost ?? null, typed: Number(line.price) || 0, values };
+      const row = { product: item.name, size: line.name, cost: line.cost ?? null, from: Number(line.price) || 0, values };
       try {
+        if (rule) {
+          const priced = pricing.priceLine(ctx, storeId, item, line);
+          values.base = priced.formulaPrice;
+          if (rule !== 'adjust') values.suggested = priced.suggested;
+          row.from = rule === 'adjust' ? priced.formulaPrice : priced.suggested;
+        }
         const result = formula.priceFrom(tree, values);
-        row.price = pricing.applyRounding(result.price, rounding);
+        row.price = rule ? result.price : pricing.applyRounding(result.price, rounding);
         row.branches = result.trace.map((entry) => `line ${entry.line}: ${entry.branch}`).join(', ');
-        if (row.cost != null && row.price < row.cost) row.warning = 'Below cost';
+        if (rule === 'lowest' && row.price > row.from) row.warning = 'Above the suggested price';
+        else if (rule === 'highest' && row.price < row.from) row.warning = 'Below the suggested price';
+        else if (row.cost != null && row.price < row.cost) row.warning = 'Below cost';
       } catch (error) {
         row.error = error.message;
       }
       rows.push(row);
-      if (rows.length >= 300) break;
     }
   }
-  res.json({ error: '', rows });
+  res.json({ error: '', rows, unknownPlaces: pricing.unknownPlaces(body.formula, ctx) });
 }));
 
 router.post('/pricing/categories', can('pricing.formulas'), handle(async (req, res) => {
@@ -129,30 +142,25 @@ router.post('/pricing/assign', can('pricing.formulas'), handle(async (req, res) 
   res.json({ count });
 }));
 
-// ---- Territories, bands and adjustments ----
-router.put('/pricing/company', can('territories.manage'), handle(async (req, res) => {
-  res.json({ company: await pricing.setCompanyBand(req.body?.bandPct) });
+// ---- Company rules ----
+// How far stores can move prices is set by whoever manages territories.
+router.put('/pricing/rules/:id', can('pricing.formulas', 'territories.manage'), handle(async (req, res) => {
+  const needs = req.params.id === 'adjust' ? 'pricing.formulas' : 'territories.manage';
+  if (!allows(req, needs)) throw fail('You don’t have permission to change this formula.', 403);
+  res.json({ rule: await pricing.setRule(req.params.id, req.body?.formula, actorName(req)) });
 }));
 
+// ---- Territories ----
 router.post('/pricing/territories', can('territories.manage'), handle(async (req, res) => {
   res.status(201).json({ territory: await pricing.createTerritory(req.body || {}) });
 }));
 
-// Territory owners can't change their own territory's adjustment or band.
-router.patch('/pricing/territories/:id', can('territories.manage', 'pricing.formulas'), handle(async (req, res) => {
-  const body = req.body || {};
-  const changes = allows(req, 'territories.manage') ? body : { adjustmentPct: body.adjustmentPct };
-  res.json({ territory: await pricing.updateTerritory(req.params.id, changes) });
+router.patch('/pricing/territories/:id', can('territories.manage'), handle(async (req, res) => {
+  res.json({ territory: await pricing.updateTerritory(req.params.id, req.body || {}) });
 }));
 
 router.delete('/pricing/territories/:id', can('territories.manage'), handle(async (req, res) => {
   await pricing.removeTerritory(req.params.id);
-  res.json({ ok: true });
-}));
-
-router.put('/pricing/stores/:id/adjustment', can('pricing.local'), handle(async (req, res) => {
-  await checkPlace(req, `store:${req.params.id}`);
-  await pricing.setStoreAdjustment(req.params.id, req.body?.adjustmentPct);
   res.json({ ok: true });
 }));
 
@@ -167,7 +175,7 @@ router.put('/pricing/local', can('pricing.local'), handle(async (req, res) => {
 
 router.post('/pricing/local/:key/decide', can('pricing.approve'), handle(async (req, res) => {
   const all = await require('../lib/stores').list();
-  if ((await storesAllowed(req)).length !== all.length) throw fail('Prices outside the band are approved by someone who works for the whole company.', 403);
+  if ((await storesAllowed(req)).length !== all.length) throw fail('Prices outside the allowed range are approved by someone who works for the whole company.', 403);
   const result = await pricing.decideLocalPrice(req.params.key, { approve: req.body?.approve === true, actor: actorName(req) });
   await pricesChanged();
   res.json(result);

@@ -144,6 +144,8 @@ async function update(id, input) {
   }
   const saved = await stores.update(id, next);
   require('./places').changed();
+  // Pricing formulas that name the store follow its new name.
+  if (current.name !== saved.name) await require('./pricingEngine').placeRenamed('store', current.name, saved.name);
   return saved;
 }
 

@@ -1,4 +1,4 @@
-// The pricing engine: formulas, territories, adjustments, bands, local prices,
+// The pricing engine: formulas, company rules, territories, local prices,
 // approvals, and the website selling at approved prices.
 // Run: node --test scripts/pricing-engine.test.cjs
 const { test } = require('node:test');
@@ -79,22 +79,32 @@ test('a formula change waits for approval; approving changes what\'s charged and
   assert.equal(flavorPrices.sizesFor('Sweet Cream Vanilla').find((size) => size.name === 'Pint').cents, 895);
 });
 
-test('territory and store adjustments, then rounding', async () => {
-  const west = await pricing.createTerritory({ name: 'West', storeIds: [butte._id], adjustmentPct: 10, bandPct: 5 });
-  await pricing.setStoreAdjustment(butte._id, 5);
+test('older % settings become formulas that price the same', async () => {
+  const west = await pricing.createTerritory({ name: 'West', storeIds: [butte._id] });
+  // As they were saved before rules: +10% in West, +5% at Butte, ±5% in West, ±10% elsewhere.
+  await store.collection('territories').update(west._id, { adjustmentPct: 10, bandPct: 5 });
+  await store.collection('price_places').insert({ _id: `store:${butte._id}`, adjustmentPct: 5 });
+  const rules = Object.fromEntries((await pricing.listRules()).map((rule) => [rule._id, rule.formula]));
+  assert.deepEqual(rules, {
+    adjust: 'base * lookup(territory, ["West", 1.1], 1) * lookup(store, ["Butte", 1.05], 1)',
+    lowest: 'suggested * (1 - lookup(territory, ["West", 5], 10) / 100)',
+    highest: 'suggested * (1 + lookup(territory, ["West", 5], 10) / 100)'
+  });
   const pint = find(await pricing.priceList({ storeId: butte._id }), 'Vanilla', 'Pint');
-  // 8.95 (formula, before its own rounding) ... price + 1 = 8.95; × 1.10 × 1.05 = 10.34 → 10.95
+  // price + 1 = 8.95; × 1.10 × 1.05 = 10.34 → 10.95; ±5% = 10.40 .. 11.50
   assert.equal(pint.formulaPrice, 8.95);
   assert.equal(pint.suggested, 10.95);
-  assert.deepEqual(pint.steps.map((step) => step.label), ['Premium', 'West +10%', 'Store +5%', 'Up to the next .95']);
+  assert.deepEqual([pint.lowest, pint.highest], [10.4, 11.5]);
+  assert.deepEqual(pint.steps.map((step) => step.label), ['Premium', 'At Butte', 'Up to the next .95']);
+  const home = find(await pricing.priceList({ storeId: missoula._id }), 'Vanilla', 'Pint');
+  assert.equal(home.suggested, 8.95);
+  assert.deepEqual([home.lowest, home.highest], [8.06, 9.85]);
   await assert.rejects(pricing.createTerritory({ name: 'Other', storeIds: [butte._id] }), /already in West/);
-  return west;
 });
 
-test('local prices: inside the band apply at once, outside wait for approval', async () => {
+test('local prices: within the range apply at once, outside wait for approval', async () => {
   const [west] = await pricing.listTerritories();
   const pint = find(await pricing.priceList({ storeId: butte._id }), 'Vanilla', 'Pint');
-  // Band 5% around 10.95: 10.40 .. 11.50
   const inside = await pricing.setLocalPrice({ place: `territory:${west._id}`, productId: vanilla._id, lineId: pint.lineId, price: 10.5, actor: 'Terry', canApprove: false });
   assert.equal(inside.status, 'approved');
   assert.equal(find(await pricing.priceList({ storeId: butte._id }), 'Vanilla', 'Pint').charged, 10.5);
@@ -112,8 +122,51 @@ test('local prices: inside the band apply at once, outside wait for approval', a
   assert.equal(row.status, 'approved');
 });
 
+test('company rules are formulas that know the store, city, state and groups', async () => {
+  const region = await pricing.createTerritory({ name: 'Mountain' });
+  const [west] = (await pricing.listTerritories()).filter((entry) => entry.name === 'West');
+  await pricing.updateTerritory(west._id, { parentId: region._id });
+  await pricing.setRule('adjust', 'if groups has "Mountain" and state = "MT" and city = "Butte" then base + 2 else base', 'Owner');
+  const pint = async (id) => find(await pricing.priceList({ storeId: id }), 'Vanilla', 'Pint');
+  assert.equal((await pint(butte._id)).suggested, 10.95);
+  assert.equal((await pint(missoula._id)).suggested, 8.95);
+
+  await assert.rejects(pricing.setRule('adjust', 'suggested * 2'), /Unknown name "suggested"/);
+  await assert.rejects(pricing.setRule('lowest', 'suggested * '), /ends too soon/);
+  await assert.rejects(pricing.setRule('nope', 'base'), /no longer exists/);
+  await assert.rejects(pricing.setRule('constructor', 'base'), /no longer exists/);
+  await assert.rejects(pricing.createCategory({ name: 'Bad', formula: 'base * 2' }), /Unknown name "base"/);
+});
+
+test('a range that can’t be worked out means every local price needs approval', async () => {
+  await pricing.setRule('lowest', 'margin(cost, 60)');
+  let pint = find(await pricing.priceList({ storeId: missoula._id }), 'Vanilla', 'Pint');
+  assert.match(pint.rangeError, /cost isn't known/);
+  assert.deepEqual([pint.lowest, pint.highest], [pint.suggested, pint.suggested]);
+  const result = await pricing.setLocalPrice({ place: `store:${missoula._id}`, productId: vanilla._id, lineId: pint.lineId, price: 9, actor: 'Terry', canApprove: false });
+  assert.equal(result.status, 'pending');
+  await pricing.setLocalPrice({ place: `store:${missoula._id}`, productId: vanilla._id, lineId: pint.lineId, price: '' });
+  await pricing.setRule('lowest', 'suggested + 5');
+  pint = find(await pricing.priceList({ storeId: missoula._id }), 'Vanilla', 'Pint');
+  assert.match(pint.rangeError, /above the highest/);
+  await pricing.setRule('lowest', 'suggested * 0.9');
+});
+
+test('renaming a store or territory renames it in formulas; a missing one is pointed out', async () => {
+  await pricing.setRule('adjust', '# "Butte" stays in notes\nif product = "Butte" then 1 else base * lookup(store, ["Butte", 1.05], 1) * lookup(territory, ["West", 1.1], 1)');
+  await stores.update(butte._id, { name: 'Uptown "Butte"' });
+  const [west] = (await pricing.listTerritories()).filter((entry) => entry.name === 'West');
+  await pricing.updateTerritory(west._id, { name: 'Far West' });
+  const text = async () => (await pricing.listRules()).find((rule) => rule._id === 'adjust').formula;
+  assert.equal(await text(), '# "Butte" stays in notes\nif product = "Butte" then 1 else base * lookup(store, [\'Uptown "Butte"\', 1.05], 1) * lookup(territory, ["Far West", 1.1], 1)');
+  assert.equal(find(await pricing.priceList({ storeId: butte._id }), 'Vanilla', 'Pint').suggested, 10.95);
+  const ctx = await pricing.loadContext();
+  assert.deepEqual(pricing.unknownPlaces(await text(), ctx), []);
+  assert.deepEqual(pricing.unknownPlaces('if store in ["Butte", "Nowhere"] or groups has "Far West" then 1 else 2', ctx), ['Butte', 'Nowhere']);
+});
+
 test('people limited to a territory only get its stores', async () => {
-  const [west] = await pricing.listTerritories();
+  const [west] = (await pricing.listTerritories()).filter((entry) => entry.name === 'Far West');
   assert.deepEqual(await pricing.storesFor({ role: 'manager', territoryIds: [west._id] }), [butte._id]);
   assert.equal((await pricing.storesFor({ role: 'manager', territoryIds: [] })).length, 2);
   assert.equal((await pricing.storesFor({ role: 'owner', territoryIds: [west._id] })).length, 2);

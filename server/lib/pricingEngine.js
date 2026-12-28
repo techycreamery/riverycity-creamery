@@ -1,16 +1,17 @@
-// Prices, from the company down to each store.
+// Prices. Everything is worked out by formulas (lib/priceFormula.js):
 //
-//   Company     pricing categories: each has a formula (lib/priceFormula.js) that
-//               works out a product's price for each of its sizes. "Set by hand"
-//               just uses the price typed on the product.
-//   Territory   a group of stores, with a cost-of-living adjustment (+8%) and a
-//               band (±10%): how far its owners may move prices on their own.
-//   Store       its own adjustment, on top of its territory's.
+//   A pricing category's formula   a product's price for each of its sizes.
+//                                  "Set by hand" just uses the price typed on it.
+//   Company rules (RULES)          three formulas that run for every product at
+//                                  every store:
+//     adjust    what the price becomes at this store (base = the category's price)
+//     lowest    the lowest and highest price a store or territory may set on its
+//     highest   own (suggested = the price after adjust and rounding)
 //
-//   formula price × (1 + territory %) × (1 + store %), rounded as the category says
-//     = the suggested price for that store. A territory or store can set its own
-//       price instead (a local price): inside the band it applies at once; outside
-//       it waits for someone who can approve prices.
+//   Any of them can use where the price is for: store, city, state, territory, groups.
+//   A territory or store can set its own price instead of the suggested one (a local
+//   price): from lowest to highest it applies at once; otherwise it waits for someone
+//   who can approve prices.
 //
 // Approved prices: what customers are charged. When a suggestion changes (a
 // formula, an adjustment, a product's typed price), it waits as a change until
@@ -23,7 +24,8 @@ const formula = require('./priceFormula');
 
 const categories = store.collection('pricing_categories');
 const territories = store.collection('territories');
-const placeSettings = store.collection('price_places'); // { _id: placeKey, adjustmentPct, bandPct }
+const rulesSaved = store.collection('pricing_rules'); // { _id: rule id, formula }
+const placeSettings = store.collection('price_places'); // older % settings; see formulasFromSettings
 const localPrices = store.collection('local_prices');
 const approved = store.collection('approved_prices');
 const history = store.collection('price_history');
@@ -44,11 +46,13 @@ const ROUNDING = {
 const fail = (message, status = 400) => Object.assign(new Error(message), { status, userFacing: true });
 const round2 = (value) => Math.round(value * 100) / 100;
 const clean = (value, max = 120) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-const pct = (value, what, { min = -50, max = 100 } = {}) => {
-  if (value === '' || value == null) return 0;
-  const n = Number(value);
-  if (!Number.isFinite(n) || n < min || n > max) throw fail(`${what} has to be a % between ${min} and ${max}.`);
-  return Math.round(n * 100) / 100;
+
+// Names a formula may use. Rules also get the price worked out so far.
+const NAMES = ['cost', 'price', 'size', 'quantity', 'unit', 'ounces', 'product', 'category', 'tags', 'madeHere', 'categoryCost', 'categoryCount', 'store', 'city', 'state', 'territory', 'groups'];
+const RULES = {
+  adjust: { label: 'Price at each store', help: 'Changes every price for where it’s sold. base is the price from the product’s own formula.', names: [...NAMES, 'base'] },
+  lowest: { label: 'Lowest price a store can set', help: 'A store or territory can set its own price down to this without asking.', names: [...NAMES, 'base', 'suggested'] },
+  highest: { label: 'Highest price a store can set', help: 'A store or territory can set its own price up to this without asking.', names: [...NAMES, 'base', 'suggested'] }
 };
 
 // ---- Rounding after adjustments ----
@@ -79,7 +83,7 @@ function cleanCategory(input, existing, selfId) {
   if (!name) throw fail('Give the pricing category a name.');
   if (existing.some((entry) => entry._id !== selfId && entry.name.toLowerCase() === name.toLowerCase())) throw fail(`There's already a pricing category called "${name}".`);
   const text = String(input.formula ?? '').slice(0, 4000);
-  const problem = formula.check(text);
+  const problem = formula.check(text, NAMES);
   if (problem) throw fail(problem);
   const rounding = ROUNDING[input.rounding] ? input.rounding : 'none';
   return { name, formula: text, rounding, description: clean(input.description, 160) };
@@ -105,7 +109,70 @@ async function removeCategory(id, items) {
   await categories.remove(id);
 }
 
-// ---- Territories and place settings ----
+// ---- Company rules ----
+// Adjustments and bands used to be % settings on the company, territories and
+// stores. Until a rule is saved, it is those settings written as a formula, so
+// prices stay the same.
+const tidy = (value) => String(Math.round(value * 1e6) / 1e6);
+function formulasFromSettings({ territories: groups, places, stores: storeList }) {
+  const settings = new Map(places.map((entry) => [entry._id, entry]));
+  const table = (entries) => `[${entries.map(([name, value]) => `${formula.quote(name)}, ${tidy(value)}`).join(', ')}]`;
+  const byTerritory = groups.filter((entry) => Number(entry.adjustmentPct)).map((entry) => [entry.name, 1 + Number(entry.adjustmentPct) / 100]);
+  const byStore = storeList.filter((entry) => Number(settings.get(`store:${entry._id}`)?.adjustmentPct)).map((entry) => [entry.name, 1 + Number(settings.get(`store:${entry._id}`).adjustmentPct) / 100]);
+  const adjust = ['base', byTerritory.length ? `lookup(territory, ${table(byTerritory)}, 1)` : '', byStore.length ? `lookup(store, ${table(byStore)}, 1)` : ''].filter(Boolean).join(' * ');
+  const band = settings.get('company')?.bandPct ?? DEFAULT_BAND;
+  const bands = groups.filter((entry) => entry.bandPct != null).map((entry) => [entry.name, Number(entry.bandPct)]);
+  const limit = (sign) => {
+    if (bands.length) return `suggested * (1 ${sign} lookup(territory, ${table(bands)}, ${tidy(band)}) / 100)`;
+    return Number(band) ? `suggested * ${tidy(sign === '-' ? 1 - band / 100 : 1 + band / 100)}` : 'suggested';
+  };
+  return { adjust, lowest: limit('-'), highest: limit('+') };
+}
+
+async function listRules(given) {
+  const [saved, groups, places, storeList] = await Promise.all([rulesSaved.list(), given?.territories || listTerritories(), placeSettings.list(), given?.stores || require('./stores').list()]);
+  const fromSettings = formulasFromSettings({ territories: groups, places, stores: storeList });
+  return Object.entries(RULES).map(([id, rule]) => ({ _id: id, label: rule.label, help: rule.help, formula: saved.find((entry) => entry._id === id)?.formula ?? fromSettings[id] }));
+}
+
+async function setRule(id, text, actor) {
+  if (!Object.hasOwn(RULES, id)) throw fail('That rule no longer exists.', 404);
+  const value = String(text ?? '').slice(0, 4000);
+  const problem = formula.check(value, RULES[id].names);
+  if (problem) throw fail(problem);
+  const entry = { formula: value, updatedBy: actor || '', updatedAt: new Date().toISOString() };
+  if (await rulesSaved.get(id)) await rulesSaved.update(id, entry);
+  else await rulesSaved.insert({ _id: id, ...entry });
+  return (await listRules()).find((rule) => rule._id === id);
+}
+
+// A store or territory got a new name: formulas that name it follow.
+async function placeRenamed(kind, from, to) {
+  if (!from || !to || from === to) return;
+  for (const group of [rulesSaved, categories]) {
+    for (const entry of await group.list()) {
+      try {
+        const next = formula.renamePlace(entry.formula, kind, from, to);
+        if (next !== entry.formula) await group.update(entry._id, { formula: next });
+      } catch {
+        // A formula that can't be read is left as it is.
+      }
+    }
+  }
+}
+
+// Names in a formula that aren't a store or territory (a typo, or one since deleted).
+function unknownPlaces(source, { stores: storeList, territories: groups }) {
+  const key = (value) => String(value).trim().toLowerCase();
+  const known = { store: new Set(storeList.map((entry) => key(entry.name))), territory: new Set(groups.map((entry) => key(entry.name))) };
+  try {
+    return [...new Set(formula.placesIn(formula.parse(source)).filter((entry) => !known[entry.kind].has(key(entry.text))).map((entry) => entry.text))];
+  } catch {
+    return [];
+  }
+}
+
+// ---- Territories ----
 async function listTerritories() {
   return (await territories.list()).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -123,11 +190,10 @@ async function cleanTerritory(input, selfId) {
     const clash = storeIds.find((id) => (other.storeIds || []).includes(id));
     if (clash) throw fail(`${storeList.find((entry) => entry._id === clash)?.name || 'A store'} is already in ${other.name}. A store can be in one territory.`);
   }
-  const bandPct = input.bandPct === '' || input.bandPct == null ? null : pct(input.bandPct, 'The band', { min: 0, max: 50 });
   // Where it sits in the tree of places (lib/places.js): inside another group, or under the company.
   const parentId = await require('./places').checkParent(selfId, String(input.parentId || ''));
   const level = clean(input.level, 30) || 'Territory';
-  return { name, storeIds, adjustmentPct: pct(input.adjustmentPct, 'The adjustment'), bandPct, parentId, level };
+  return { name, storeIds, parentId, level };
 }
 
 async function createTerritory(input = {}) {
@@ -140,6 +206,7 @@ async function updateTerritory(id, input = {}) {
   const current = await territories.get(id);
   if (!current) throw fail('That territory no longer exists.', 404);
   const saved = await territories.update(id, await cleanTerritory({ ...current, ...input }, id));
+  await placeRenamed('territory', current.name, saved.name);
   require('./places').changed();
   return saved;
 }
@@ -153,25 +220,6 @@ async function removeTerritory(id) {
   require('./places').changed();
   await require('./staffUsers').movePlace(`group:${id}`, parentKey);
   for (const entry of (await localPrices.list()).filter((price) => price.place === `territory:${id}`)) await localPrices.remove(entry._id);
-}
-
-async function companySettings() {
-  const saved = await placeSettings.get('company');
-  return { bandPct: saved?.bandPct ?? DEFAULT_BAND };
-}
-
-async function setCompanyBand(bandPct) {
-  const value = pct(bandPct, 'The band', { min: 0, max: 50 });
-  if (await placeSettings.get('company')) await placeSettings.update('company', { bandPct: value });
-  else await placeSettings.insert({ _id: 'company', bandPct: value });
-  return companySettings();
-}
-
-async function setStoreAdjustment(storeId, adjustmentPct) {
-  const key = `store:${storeId}`;
-  const value = pct(adjustmentPct, 'The adjustment');
-  if (await placeSettings.get(key)) await placeSettings.update(key, { adjustmentPct: value });
-  else await placeSettings.insert({ _id: key, adjustmentPct: value });
 }
 
 // ---- Working prices out ----
@@ -195,7 +243,7 @@ function categoryCostsOf(items) {
   return new Map([...sums].map(([key, entry]) => [key, { cost: Math.round((entry.total / entry.count) * 10000) / 10000, count: entry.count }]));
 }
 
-function variablesFor(item, line, { categoryName = '', categoryMode = '', categoryCosts = null } = {}) {
+function variablesFor(item, line, { categoryName = '', categoryMode = '', categoryCosts = null, place = {} } = {}) {
   const { UNIT_BY_ID } = require('./catalog');
   const unit = UNIT_BY_ID[line.unit];
   const ounces = unit?.dimension === 'volume' ? round2((Number(line.quantity) * unit.toBase) / 29.5735) : unit?.dimension === 'weight' ? round2((Number(line.quantity) * unit.toBase) / 28.3495) : null;
@@ -211,7 +259,12 @@ function variablesFor(item, line, { categoryName = '', categoryMode = '', catego
     tags: item.tags || [],
     madehere: categoryMode === 'made',
     categorycost: (item.categoryId && categoryCosts?.get(`${item.categoryId}|${String(line.name || '').trim().toLowerCase()}`)?.cost) ?? null,
-    categorycount: (item.categoryId && categoryCosts?.get(`${item.categoryId}|${String(line.name || '').trim().toLowerCase()}`)?.count) || 0
+    categorycount: (item.categoryId && categoryCosts?.get(`${item.categoryId}|${String(line.name || '').trim().toLowerCase()}`)?.count) || 0,
+    store: place.store || '',
+    city: place.city || '',
+    state: place.state || '',
+    territory: place.territory || '',
+    groups: place.groups || []
   };
 }
 
@@ -230,55 +283,73 @@ async function loadContext() {
   const catalog = require('./catalog');
   const items = await store.collection('catalog_items').list();
   const described = catalog.describe(items).filter((item) => item.type === 'sellable');
-  const [cats, terrs, places, locals, approvals, company, storeList, productCats] = await Promise.all([
+  const [cats, terrs, locals, approvals, storeList, productCats] = await Promise.all([
     listCategories(),
     listTerritories(),
-    placeSettings.list(),
     localPrices.list(),
     approved.list(),
-    companySettings(),
     require('./stores').list(),
     require('./productCategories').list().catch(() => [])
   ]);
-  const parsed = new Map();
-  for (const cat of cats) {
+  const rules = await listRules({ territories: terrs, stores: storeList });
+  // Each formula ready to run, or the problem with it.
+  const ready = (list) => new Map(list.map((entry) => {
     try {
-      parsed.set(cat._id, formula.parse(cat.formula));
+      return [entry._id, formula.parse(entry.formula)];
     } catch (error) {
-      parsed.set(cat._id, error);
+      return [entry._id, error];
     }
-  }
+  }));
   return {
     items: described,
     categoryCosts: categoryCostsOf(described),
     categories: cats,
-    parsed,
+    parsed: ready(cats),
+    rules,
+    parsedRules: ready(rules),
     territories: terrs,
-    places: new Map(places.map((entry) => [entry._id, entry])),
     locals: new Map(locals.map((entry) => [entry._id, entry])),
     approved: new Map(approvals.map((entry) => [entry._id, entry])),
-    company,
     stores: storeList,
     productCategories: new Map(productCats.map((entry) => [entry._id, entry]))
   };
 }
 
 const territoryOf = (ctx, storeId) => ctx.territories.find((entry) => (entry.storeIds || []).includes(storeId)) || null;
-const bandFor = (ctx, territory) => (territory?.bandPct ?? null) ?? ctx.company.bandPct;
+
+// Where a price is for, as formulas see it. groups: its territory and every group that sits inside.
+function placeValues(ctx, storeId) {
+  const at = ctx.stores.find((entry) => entry._id === storeId);
+  const territory = territoryOf(ctx, storeId);
+  const groups = [];
+  for (let group = territory; group && !groups.includes(group.name); group = ctx.territories.find((entry) => entry._id === group.parentId)) groups.push(group.name);
+  return { store: at?.name || '', city: at?.address?.city || '', state: at?.address?.state || '', territory: territory?.name || '', groups };
+}
+
+function valuesFor(ctx, storeId, item, line) {
+  const productCategory = ctx.productCategories.get(item.categoryId);
+  return variablesFor(item, line, { categoryName: productCategory?.name || '', categoryMode: productCategory?.mode || '', categoryCosts: ctx.categoryCosts, place: placeValues(ctx, storeId) });
+}
+
+function runRule(ctx, id, values) {
+  const tree = ctx.parsedRules.get(id);
+  if (tree instanceof Error) throw tree;
+  return formula.valueFrom(tree, values).value;
+}
 
 // One size of one product at one store: every step from formula to what's charged.
 function priceLine(ctx, storeId, item, line) {
   const territory = territoryOf(ctx, storeId);
   const categoryId = item.pricingCategoryId && ctx.categories.some((cat) => cat._id === item.pricingCategoryId) ? item.pricingCategoryId : BY_HAND;
   const category = ctx.categories.find((cat) => cat._id === categoryId);
-  const productCategory = ctx.productCategories.get(item.categoryId);
+  const values = valuesFor(ctx, storeId, item, line);
   const steps = [];
   let formulaPrice;
   let error = '';
   const tree = ctx.parsed.get(categoryId);
   try {
     if (tree instanceof Error) throw tree;
-    const result = formula.priceFrom(tree, variablesFor(item, line, { categoryName: productCategory?.name || '', categoryMode: productCategory?.mode || '', categoryCosts: ctx.categoryCosts }));
+    const result = formula.priceFrom(tree, values);
     formulaPrice = result.price;
     steps.push({ label: category.name, price: formulaPrice });
   } catch (problem) {
@@ -286,15 +357,32 @@ function priceLine(ctx, storeId, item, line) {
     formulaPrice = Number(line.price) || 0;
     steps.push({ label: 'Typed price (the formula had a problem)', price: formulaPrice });
   }
-  const territoryPct = Number(territory?.adjustmentPct) || 0;
-  const storePct = Number(ctx.places.get(`store:${storeId}`)?.adjustmentPct) || 0;
-  let suggested = formulaPrice * (1 + territoryPct / 100) * (1 + storePct / 100);
-  if (territoryPct) steps.push({ label: `${territory.name} ${territoryPct > 0 ? '+' : ''}${territoryPct}%`, price: round2(formulaPrice * (1 + territoryPct / 100)) });
-  if (storePct) steps.push({ label: `Store ${storePct > 0 ? '+' : ''}${storePct}%`, price: round2(suggested) });
+  values.base = formulaPrice;
+  let suggested = formulaPrice;
+  let adjustError = '';
+  try {
+    suggested = runRule(ctx, 'adjust', values);
+    if (Math.abs(suggested - formulaPrice) >= 0.005) steps.push({ label: `At ${values.store || 'this store'}`, price: round2(suggested) });
+  } catch (problem) {
+    adjustError = problem.message;
+  }
   suggested = applyRounding(suggested, category.rounding);
   if (category.rounding && category.rounding !== 'none') steps.push({ label: ROUNDING[category.rounding].label, price: suggested });
 
-  const band = bandFor(ctx, territory);
+  // How far a local price may go. If that can't be worked out, any local price needs approval.
+  values.suggested = suggested;
+  let lowest = suggested;
+  let highest = suggested;
+  let rangeError = '';
+  try {
+    const low = round2(runRule(ctx, 'lowest', values));
+    const high = round2(runRule(ctx, 'highest', values));
+    if (low > high) throw fail('The lowest price comes out above the highest.');
+    lowest = low;
+    highest = high;
+  } catch (problem) {
+    rangeError = problem.message;
+  }
   const local = ctx.locals.get(localKey(`store:${storeId}`, item._id, line.id)) || (territory ? ctx.locals.get(localKey(`territory:${territory._id}`, item._id, line.id)) : null);
   let proposed = suggested;
   if (local && local.status === 'approved') {
@@ -315,9 +403,9 @@ function priceLine(ctx, storeId, item, line) {
     categoryId,
     formulaPrice,
     suggested,
-    band,
-    bandLow: round2(suggested * (1 - band / 100)),
-    bandHigh: round2(suggested * (1 + band / 100)),
+    lowest,
+    highest,
+    rangeError,
     local: local ? { price: local.price, place: local.place, status: local.status, setBy: local.setBy, note: local.note || '' } : null,
     proposed,
     approved: approval ? approval.price : null,
@@ -325,6 +413,7 @@ function priceLine(ctx, storeId, item, line) {
     status: !approval ? 'new' : Math.abs(approval.price - proposed) < 0.005 ? 'approved' : 'changed',
     margin: line.cost != null && charged > 0 ? round2((charged - line.cost) / charged) : null,
     error,
+    adjustError,
     steps
   };
 }
@@ -386,8 +475,8 @@ async function ensureSeeded() {
 }
 
 // ---- Local prices ----
-// place: 'territory:<id>' or 'store:<id>'. price '' removes it. inBandOnly: the
-// person can't approve, so a price outside the band waits for approval.
+// place: 'territory:<id>' or 'store:<id>'. price '' removes it. Without canApprove,
+// a price below the lowest or above the highest allowed waits for approval.
 async function setLocalPrice({ place, productId, lineId, price, note, actor, canApprove }) {
   if (!/^(territory|store):[A-Za-z0-9_-]+$/.test(String(place))) throw fail('Choose a territory or store.');
   const key = localKey(place, productId, lineId);
@@ -405,17 +494,17 @@ async function setLocalPrice({ place, productId, lineId, price, note, actor, can
   const [kind, id] = place.split(':');
   const storeIds = kind === 'store' ? [id] : ctx.territories.find((entry) => entry._id === id)?.storeIds || [];
   if (!storeIds.length) throw fail(kind === 'store' ? 'That store no longer exists.' : 'That territory has no stores yet.');
-  // Inside the band at every store it covers?
+  // Allowed at every store it covers?
   const outside = storeIds
     .map((storeId) => priceLine({ ...ctx, locals: new Map() }, storeId, item, line))
-    .filter((row) => value < row.bandLow - 0.004 || value > row.bandHigh + 0.004);
+    .filter((row) => value < row.lowest - 0.004 || value > row.highest + 0.004);
   const status = outside.length && !canApprove ? 'pending' : 'approved';
   const entry = { place, productId, lineId, price: round2(value), status, note: clean(note, 200), setBy: actor, setAt: new Date().toISOString() };
   if (await localPrices.get(key)) await localPrices.update(key, entry);
   else await localPrices.insert({ _id: key, ...entry });
-  // Inside the band: it's what customers pay straight away.
-  if (status === 'approved') await approve({ productId, storeIds, lines: storeIds.map((storeId) => ({ storeId, productId, lineId })), actor, reason: outside.length ? 'Local price (approved by setter)' : 'Local price (inside the band)' });
-  return { status, outsideBand: outside.length > 0, band: outside[0] ? { low: outside[0].bandLow, high: outside[0].bandHigh } : null };
+  // Allowed: it's what customers pay straight away.
+  if (status === 'approved') await approve({ productId, storeIds, lines: storeIds.map((storeId) => ({ storeId, productId, lineId })), actor, reason: outside.length ? 'Local price (approved by setter)' : 'Local price (within the allowed range)' });
+  return { status, outsideRange: outside.length > 0 };
 }
 
 async function decideLocalPrice(key, { approve: yes, actor }) {
@@ -428,7 +517,7 @@ async function decideLocalPrice(key, { approve: yes, actor }) {
   await localPrices.update(key, { status: 'approved', approvedBy: actor, approvedAt: new Date().toISOString() });
   const [kind, id] = entry.place.split(':');
   const storeIds = kind === 'store' ? [id] : (await territories.get(id))?.storeIds || [];
-  await approve({ productId: entry.productId, storeIds, lines: storeIds.map((storeId) => ({ storeId, productId: entry.productId, lineId: entry.lineId })), actor, reason: 'Local price outside the band, approved' });
+  await approve({ productId: entry.productId, storeIds, lines: storeIds.map((storeId) => ({ storeId, productId: entry.productId, lineId: entry.lineId })), actor, reason: 'Local price outside the allowed range, approved' });
   return { approved: true };
 }
 
@@ -474,9 +563,13 @@ module.exports = {
   createTerritory,
   updateTerritory,
   removeTerritory,
-  companySettings,
-  setCompanyBand,
-  setStoreAdjustment,
+  NAMES,
+  RULES,
+  listRules,
+  setRule,
+  placeRenamed,
+  unknownPlaces,
+  valuesFor,
   variablesFor,
   linesOf,
   loadContext,
