@@ -240,6 +240,25 @@ export function trackPurchase(order = {}) {
   });
 }
 
+// The site's settings from the server, for things other than tests (the home page's
+// banners). `ready` turns true once they're in, or after a short wait without them.
+export function useSiteConfig(waitMs = 700) {
+  const [state, setState] = useState(() => ({ config, ready: Boolean(config) }));
+  useEffect(() => {
+    let alive = true;
+    const update = (next) => {
+      if (alive) setState({ config: next, ready: true });
+    };
+    loadSiteConfig().then(update);
+    const timer = setTimeout(() => alive && setState((current) => (current.ready ? current : { ...current, ready: true })), waitMs);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [waitMs]);
+  return state;
+}
+
 // What a test slot shows for this visitor: the test version's value, the winner
 // of an ended test, or `fallback` (the site as it is). Records that they saw it.
 export function useSlot(slot, fallback) {

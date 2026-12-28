@@ -15,6 +15,7 @@ import UsersPanel from './admin/UsersPanel';
 import { CampaignsPanel } from './admin/ProductsCampaignsPanels';
 import CatalogPanel from './admin/CatalogPanel';
 import ProductionPanel from './admin/ProductionPanel';
+import BannersPanel from './admin/BannersPanel';
 import OrderLayoutPanel from './admin/OrderLayoutPanel';
 import SellablePanel from './admin/SellablePanel';
 import TeamChatPanel from './admin/TeamChatPanel';
@@ -60,6 +61,7 @@ const TABS = [
   { id: 'Supplier orders', group: 'Inventory', needs: 'catalog.view' },
   { id: 'Pricing', group: 'Pricing', needs: 'pricing.view' },
   { id: 'Discounts', group: 'Pricing', needs: 'marketing.manage' },
+  { id: 'Banners', group: 'Website', needs: 'website.manage' },
   { id: 'Order Page', group: 'Website', needs: 'website.manage' },
   { id: 'Sales', group: 'Reports', needs: 'reports.view' },
   { id: 'Traffic', group: 'Reports', needs: 'reports.view' },
@@ -396,6 +398,7 @@ function AdminDashboardPage() {
           {shownTab === 'Pricing' ? <PricingPanel request={request} /> : null}
           {shownTab === 'Stock' ? <StockPanel request={request} onOpenOrder={openOrder} canEdit={has('catalog.edit')} canStock={has('catalog.stock')} /> : null}
           {shownTab === 'Supplier orders' ? <SupplierOrdersPanel request={request} /> : null}
+          {shownTab === 'Banners' ? <BannersPanel request={request} authHeaders={authHeaders} /> : null}
           {shownTab === 'Order Page' ? <OrderLayoutPanel request={request} /> : null}
           {shownTab === 'Schedule' ? <ProductionPanel request={request} onOpenOrder={openOrder} canEdit={has('production.link')} /> : null}
           {shownTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={has('catalog.edit')} canStock={has('catalog.stock')} authHeaders={authHeaders} /> : null}

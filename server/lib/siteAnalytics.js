@@ -145,7 +145,7 @@ async function removeExperiment(id) {
 }
 
 // What the site needs: the GA id, and the running tests (plus ended tests with a
-// winner, which everyone now sees).
+// winner, which everyone now sees), and changes to the home page's banners.
 async function publicConfig() {
   const settings = await getSettings();
   const all = await listExperiments();
@@ -156,7 +156,8 @@ async function publicConfig() {
     winners: all.filter((entry) => entry.status === 'ended' && entry.winner && entry.winner !== 'a').reduce((out, entry) => {
       if (!out[entry.slot]) out[entry.slot] = entry.variants.find((variant) => variant.id === entry.winner)?.value ?? null;
       return out;
-    }, {})
+    }, {}),
+    banners: await require('./homeBanners').forSite()
   };
 }
 

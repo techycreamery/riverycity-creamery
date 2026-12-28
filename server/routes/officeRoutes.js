@@ -20,6 +20,8 @@ const payments = require('../lib/orderPayments');
 const router = express.Router();
 // Website traffic and A/B tests (Reports → Traffic and A/B tests).
 router.use(require('./siteAnalyticsRoutes').admin);
+// The home page's banners (Website → Banners).
+router.use(require('./homeBannerRoutes'));
 
 const stores = require('../lib/stores');
 const smsDelivery = require('../lib/smsDelivery');
@@ -2013,7 +2015,7 @@ const media = require('../lib/media');
 // name from the X-File-Name header.
 router.post(
   '/media',
-  can('catalog.edit'),
+  can('catalog.edit', 'website.manage'),
   express.raw({ type: ['image/*', 'video/*'], limit: `${media.MAX_BYTES.video}b` }),
   handle(async (req, res) => {
     try {

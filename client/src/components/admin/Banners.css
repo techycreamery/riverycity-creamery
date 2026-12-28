@@ -1,0 +1,21 @@
+/* Website → Banners (BannersPanel.jsx). */
+.banner-row { justify-content: flex-start; align-items: center; }
+.banner-row > img { width: 60px; height: 60px; flex: none; object-fit: cover; border-radius: 10px; }
+.banner-row .admin-row-main { flex: 1; }
+.banner-row .admin-row-side { flex: none; }
+.banner-preview { position: relative; overflow: hidden; border-radius: 12px; border: 1px solid rgba(7, 58, 80, 0.15); background: #fff; }
+.banner-preview iframe { display: block; border: 0; transform-origin: 0 0; pointer-events: none; }
+.banner-picture { display: flex; gap: 14px; align-items: center; }
+.banner-picture > img { width: 96px; height: 96px; flex: none; object-fit: cover; border-radius: 12px; }
+.banner-picture .admin-actions { margin-top: 0; }
+.banner-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.banner-choices button { display: grid; gap: 4px; padding: 5px; border: 1px solid rgba(7, 58, 80, 0.15); border-radius: 12px; background: #fff; font: inherit; font-size: 0.8rem; color: #073a50; cursor: pointer; }
+.banner-choices button:hover { border-color: rgba(7, 58, 80, 0.4); }
+.banner-choices button.is-selected { border-color: #073a50; box-shadow: 0 0 0 2px rgba(7, 58, 80, 0.15); }
+.banner-choices img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.banner-day { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; align-items: end; }
+.banner-day-pick { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; }
+@media (max-width: 640px) {
+  .banner-day { grid-template-columns: minmax(0, 1fr); }
+}
+.banner-button { align-items: start; }

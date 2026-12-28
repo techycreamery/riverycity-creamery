@@ -3554,6 +3554,12 @@ textarea {
   box-shadow: var(--shadow);
 }
 
+/* A first visit, for a moment: the banner's place is held while its settings load. */
+.jh-hero.is-waiting .jh-hero-video,
+.jh-hero.is-waiting .jh-hero-card {
+  visibility: hidden;
+}
+
 .jh-hero-card .jh-display {
   font-size: clamp(2rem, 3.6vw, 3.1rem);
 }
