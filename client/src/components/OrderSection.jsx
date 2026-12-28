@@ -21,7 +21,7 @@ import { flavorAllergens, flavorDescription } from './flavorDescriptions';
 import cakeIllustration from '../assets/illustrations/ice_cream_cake.svg';
 import partyBoxIllustration from '../assets/illustrations/party_in_a_box.svg';
 import { flavorUnavailableReason, isHiddenFlavor, isHiddenProduct, isOutOfStockFlavor } from './hiddenProducts';
-import { useOrderLayout, visibleFilters } from './orderLayout';
+import { filterFor, useOrderLayout, visibleFilters } from './orderLayout';
 
 // The order page's "Sort by". Most popular and top rated come from the server
 // as rankings (product keys in order, no counts); A–Z sorts by name here.
@@ -433,9 +433,10 @@ function OrderSection({
   const { layout: orderLayout, ready: layoutReady } = useOrderLayout(showcaseProducts);
 
   // The quick filters shown today (All first), from the back office's Order page layout.
-  const quickFilters = useMemo(() => ['All', ...visibleFilters(orderLayout).map((filter) => filter.name)], [orderLayout]);
+  const shownFilters = useMemo(() => visibleFilters(orderLayout), [orderLayout]);
+  const quickFilters = useMemo(() => ['All', ...shownFilters.map((filter) => filter.name)], [shownFilters]);
   // A ?filter= link to a filter that isn't showing falls back to All.
-  const currentFilter = quickFilters.includes(activeQuickFilter) ? activeQuickFilter : 'All';
+  const currentFilter = filterFor(shownFilters, activeQuickFilter)?.name || 'All';
 
   const filteredShowcaseProducts = useMemo(() => {
     const byKey = new Map(showcaseProducts.map((product) => [product.productKey, product]));

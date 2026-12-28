@@ -52,7 +52,7 @@ export function resolveLayout(products, saved) {
   const fresh = products.filter((product) => !known.has(product.productKey)).map((product) => product.productKey);
   const filters = saved.filters.map((filter) => {
     const kept = (filter.products || []).filter((key) => keys.has(key));
-    const builtIn = defaults.filters.find((entry) => entry.name === filter.name);
+    const builtIn = defaults.filters.find((entry) => entry.name === filter.name) || defaults.filters.find((entry) => entry.id === filter.id);
     const added = builtIn ? fresh.filter((key) => builtIn.products.includes(key) && !kept.includes(key)) : [];
     return { ...filter, products: [...kept, ...added] };
   });
@@ -73,6 +73,14 @@ export function isShowing(filter, date = new Date()) {
 // The filters a customer sees today: in their dates and not empty.
 export function visibleFilters(layout, date = new Date()) {
   return layout.filters.filter((filter) => filter.products.length && isShowing(filter, date));
+}
+
+// The filter a link asks for. Links use the website's own names (Prepackaged); a filter
+// keeps its id when staff rename it, so those still find it (Prepackaged → Ice Cream).
+export function filterFor(filters, wanted) {
+  const text = String(wanted || '').trim().toLowerCase();
+  if (!text) return undefined;
+  return filters.find((filter) => filter.name.toLowerCase() === text) || filters.find((filter) => filter.id === slug(text));
 }
 
 let loaded;
