@@ -201,8 +201,8 @@ function LaborDay() {
       <Piece src={conePatch} box={[140, 180, 1120, 180]} />
       {[[190, 260], [280, 210], [1130, 230], [1215, 290], [1060, 330]].map(([x, y], index) => (
         <At key={x} x={x} y={y}>
-          <g className="bm-glide" style={wait(index * -2.3)}>
-            <g className="bm-flap" style={wait(index * -0.37, 0.6 + (index % 3) * 0.12)}><path d="M-34-12Q-14-26 0 0Q14-26 34-12" fill="none" stroke="#3a2b57" strokeWidth={7} strokeLinecap="round" /></g>
+          <g className="bm-glide" style={wait(index * 0.5, 8 + index)}>
+            <g className="bm-flap" style={wait(index * 0.37, 0.6 + (index % 3) * 0.12)}><path d="M-34-12Q-14-26 0 0Q14-26 34-12" fill="none" stroke="#3a2b57" strokeWidth={7} strokeLinecap="round" /></g>
           </g>
         </At>
       ))}

@@ -53,14 +53,16 @@
 @keyframes bm-flutter-a { 0%, 100% { transform: translate(1190px, 260px) rotate(-12deg); } 25% { transform: translate(1080px, 150px) rotate(-24deg); } 45%, 55% { transform: translate(905px, 215px) rotate(-8deg); } 78% { transform: translate(1250px, 480px) rotate(28deg); } }
 @keyframes bm-flutter-b { 0%, 100% { transform: translate(170px, 900px) rotate(14deg); } 30% { transform: translate(300px, 1100px) rotate(30deg); } 55% { transform: translate(120px, 620px) rotate(-10deg); } 80% { transform: translate(240px, 470px) rotate(8deg); } }
 
-.bm-sway { animation: bm-sway 4.2s ease-in-out infinite alternate; }
+/* The tie hangs straight in the picture, so it eases out from there before it sways. */
+.bm-sway { animation: bm-sway-in 3s ease-in-out 0.5s both, bm-sway 4.8s ease-in-out 3.5s infinite alternate; }
+@keyframes bm-sway-in { from { transform: rotate(0deg); } to { transform: rotate(-1.7deg); } }
 @keyframes bm-sway { from { transform: rotate(-1.7deg); } to { transform: rotate(1.7deg); } }
 .bm-spin { animation: bm-spin 70s linear infinite; }
 @keyframes bm-spin { to { transform: rotate(360deg); } }
 .bm-wave { animation: bm-wave 7s linear infinite; }
 @keyframes bm-wave { to { transform: translateX(-140px); } }
 .bm-glide { animation: bm-glide 9s ease-in-out infinite alternate; }
-@keyframes bm-glide { from { transform: translate(-14px, 8px); } to { transform: translate(26px, -14px); } }
+@keyframes bm-glide { from { transform: translate(0, 0); } to { transform: translate(34px, -20px); } }
 .bm-flap { animation: bm-flap 0.7s ease-in-out infinite alternate; }
 @keyframes bm-flap { from { transform: scaleY(1); } to { transform: scaleY(0.35); } }
 .bm-glint { opacity: 0; animation: bm-glint 4s ease-in-out infinite; }
