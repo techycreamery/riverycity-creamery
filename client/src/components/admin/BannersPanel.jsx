@@ -59,6 +59,12 @@ function toSaved(form) {
 
 // The banner drawn in a frame of its own, so it lays itself out for that width
 // (a computer or a phone) rather than for this page, then scaled to fit.
+// The frame is as tall as the banner, so nothing in the banner may be sized from the
+// frame's own height or the two chase each other. The doctype matters: without it
+// (quirks mode) Safari does that to the picture. The vh sizes are set for a usual screen.
+const FRAME = '<!doctype html><html lang="en"><head></head><body></body></html>';
+const FRAME_STYLE = 'body{margin:0;overflow:hidden;background:#fff}.jh-hero{min-height:560px}@media(max-width:900px){.jh-hero{min-height:0}.jh-hero-media{max-height:560px}}';
+
 function BannerPreview({ hero, width }) {
   const box = useRef(null);
   const frame = useRef(null);
@@ -70,16 +76,16 @@ function BannerPreview({ hero, width }) {
     const doc = frame.current?.contentDocument;
     if (!doc?.body) return;
     doc.head.replaceChildren(...[...document.querySelectorAll('link[rel="stylesheet"], style')].map((node) => node.cloneNode(true)));
-    doc.documentElement.lang = 'en';
-    doc.body.style.cssText = 'margin:0;overflow:hidden;background:#fff';
+    const own = doc.createElement('style');
+    own.textContent = FRAME_STYLE;
+    doc.head.append(own);
     setBody(doc.body);
   }, []);
   useEffect(() => {
-    ready();
     const measure = new ResizeObserver(([entry]) => setRoom(entry.contentRect.width));
     measure.observe(box.current);
     return () => measure.disconnect();
-  }, [ready]);
+  }, []);
   useEffect(() => {
     const inner = body?.firstElementChild;
     if (!inner) return undefined;
@@ -91,7 +97,7 @@ function BannerPreview({ hero, width }) {
   const scale = room ? Math.min(1, room / width) : 1;
   return (
     <div className="banner-preview" ref={box} style={{ height: height * scale }}>
-      <iframe ref={frame} title="Banner preview" onLoad={ready} style={{ width, height, transform: `scale(${scale})`, marginLeft: Math.max(0, (room - width * scale) / 2) }} />
+      <iframe ref={frame} title="Banner preview" srcDoc={FRAME} onLoad={ready} style={{ width, height, transform: `scale(${scale})`, marginLeft: Math.max(0, (room - width * scale) / 2) }} />
       {body ? createPortal(
         <div style={{ paddingBottom: 14 }} onClickCapture={(event) => event.preventDefault()} inert>
           <HeroBanner hero={hero} />
