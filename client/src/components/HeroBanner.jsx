@@ -1,13 +1,19 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { MarkLast } from './BrandBits';
+import { builtInPicture } from './homeBanners';
+import './BannerMotion.css';
+
+const BannerMotion = lazy(() => import('./BannerMotion'));
 
 // The home page's big banner: a picture with a card of words over its edge.
 // Also drawn as the preview in the back office (Website → Banners).
 function HeroBanner({ hero, waiting = false }) {
+  const picture = waiting ? '' : builtInPicture(hero.image);
   return (
     <div className={`jh-hero${waiting ? ' is-waiting' : ''}`}>
-      <div className="jh-hero-media">
+      <div className={`jh-hero-media${picture ? ` has-motion motion-${picture}` : ''}`}>
         {hero.image ? <img className="jh-hero-video" src={hero.image} alt={hero.imageAlt || ''} fetchpriority="high" decoding="async" /> : null}
+        {picture ? <Suspense fallback={null}><BannerMotion key={picture} id={picture} /></Suspense> : null}
       </div>
 
       <div className="jh-hero-card">

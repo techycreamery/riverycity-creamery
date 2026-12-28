@@ -1,0 +1,98 @@
+/* The small animations on the home page's banner pictures (BannerMotion.jsx).
+   Moving parts turn and grow around their own 0,0. Nothing flashes more than
+   three times a second. "Stop motion" and the device's reduce-motion setting
+   leave the plain picture. */
+.jh-hero-media.has-motion { position: relative; }
+.banner-motion { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+.banner-motion.is-ready { opacity: 1; }
+.banner-motion g, .banner-motion path { transform-origin: 0 0; }
+
+/* Everyday and Valentine's: the whole picture */
+.motion-standard .jh-hero-video { animation: bm-drift 24s ease-in-out infinite alternate; }
+.motion-valentine .jh-hero-video { animation: bm-heartbeat 3.2s ease-in-out infinite; }
+@keyframes bm-drift { to { transform: scale(1.07); } }
+@keyframes bm-heartbeat { 0%, 36%, 100% { transform: scale(1); } 9% { transform: scale(1.022); } 18% { transform: scale(1.004); } 27% { transform: scale(1.018); } }
+
+/* New Year's: the minute hand ticks from 11:55 to midnight, then the year rolls over */
+.bm-minute { transform: rotate(0deg); animation: bm-minute 3s linear 0.4s backwards; }
+.bm-hour { transform: rotate(0deg); animation: bm-hour 3s linear 0.4s backwards; }
+.bm-roll { transform: translateY(var(--roll)); animation: bm-roll 0.9s cubic-bezier(0.34, 1.4, 0.5, 1) 3.3s backwards; }
+.bm-year { animation: bm-pop 0.6s ease-out 4s; }
+.is-still .bm-minute, .is-still .bm-hour, .is-still .bm-roll, .is-still .bm-year { animation: none; }
+@keyframes bm-minute { 0%, 14% { transform: rotate(-30deg); } 17.5% { transform: rotate(-22.6deg); } 20%, 34% { transform: rotate(-24deg); } 37.5% { transform: rotate(-16.6deg); } 40%, 54% { transform: rotate(-18deg); } 57.5% { transform: rotate(-10.6deg); } 60%, 74% { transform: rotate(-12deg); } 77.5% { transform: rotate(-4.6deg); } 80%, 94% { transform: rotate(-6deg); } 97.5% { transform: rotate(1.4deg); } 100% { transform: rotate(0deg); } }
+@keyframes bm-hour { from { transform: rotate(-2.5deg); } }
+@keyframes bm-roll { from { transform: translateY(0); } }
+@keyframes bm-pop { 40% { transform: scale(1.07); } }
+
+/* Fireworks */
+.bm-burst { opacity: 0; animation: bm-burst 6s ease-out infinite; }
+@keyframes bm-burst {
+  0% { opacity: 0; transform: scale(0.15); }
+  6% { opacity: 1; }
+  14% { opacity: 1; transform: scale(1); }
+  21% { opacity: 0.45; }
+  28% { opacity: 1; transform: scale(1.06); }
+  35% { opacity: 0.4; }
+  42% { opacity: 0.85; }
+  58%, 100% { opacity: 0; transform: scale(1.12); }
+}
+
+.bm-rise { animation: bm-rise 11s linear infinite; }
+@keyframes bm-rise { 0% { opacity: 0; transform: translate(0, 0) rotate(-12deg); } 12% { opacity: 0.9; } 50% { transform: translate(28px, -420px) rotate(12deg); } 85% { opacity: 0.9; } 100% { opacity: 0; transform: translate(-8px, -840px) rotate(-10deg); } }
+.bm-snow { animation: bm-snow 14s linear infinite; }
+@keyframes bm-snow { 0% { transform: translate(0, -40px); } 50% { transform: translate(34px, 700px); } 100% { transform: translate(-6px, 1440px); } }
+.bm-twinkle { opacity: 0; animation: bm-twinkle 5s ease-in-out infinite; }
+@keyframes bm-twinkle { 0%, 100%, 40% { opacity: 0; transform: scale(0.2) rotate(0deg); } 20% { opacity: 1; transform: scale(1) rotate(35deg); } }
+.bm-wobble { animation: bm-wobble 5s ease-in-out infinite; }
+@keyframes bm-wobble { 0%, 30%, 100% { transform: rotate(0deg); } 5% { transform: rotate(-11deg); } 11% { transform: rotate(10deg); } 17% { transform: rotate(-6deg); } 23% { transform: rotate(4deg); } }
+
+.bm-flutter-a { animation: bm-flutter-a 17s ease-in-out infinite; }
+.bm-flutter-b { animation: bm-flutter-b 21s ease-in-out infinite; }
+.bm-wing { animation: bm-wing 0.5s ease-in-out infinite alternate; }
+@keyframes bm-wing { from { transform: scaleX(1); } to { transform: scaleX(0.35); } }
+@keyframes bm-flutter-a { 0%, 100% { transform: translate(1190px, 260px) rotate(-12deg); } 25% { transform: translate(1080px, 150px) rotate(-24deg); } 45%, 55% { transform: translate(905px, 215px) rotate(-8deg); } 78% { transform: translate(1250px, 480px) rotate(28deg); } }
+@keyframes bm-flutter-b { 0%, 100% { transform: translate(170px, 900px) rotate(14deg); } 30% { transform: translate(300px, 1100px) rotate(30deg); } 55% { transform: translate(120px, 620px) rotate(-10deg); } 80% { transform: translate(240px, 470px) rotate(8deg); } }
+
+.bm-sway { animation: bm-sway 4.2s ease-in-out infinite alternate; }
+@keyframes bm-sway { from { transform: rotate(-1.7deg); } to { transform: rotate(1.7deg); } }
+.bm-spin { animation: bm-spin 70s linear infinite; }
+@keyframes bm-spin { to { transform: rotate(360deg); } }
+.bm-wave { animation: bm-wave 7s linear infinite; }
+@keyframes bm-wave { to { transform: translateX(-140px); } }
+.bm-glide { animation: bm-glide 9s ease-in-out infinite alternate; }
+@keyframes bm-glide { from { transform: translate(-14px, 8px); } to { transform: translate(26px, -14px); } }
+.bm-flap { animation: bm-flap 0.7s ease-in-out infinite alternate; }
+@keyframes bm-flap { from { transform: scaleY(1); } to { transform: scaleY(0.35); } }
+.bm-glint { opacity: 0; animation: bm-glint 4s ease-in-out infinite; }
+@keyframes bm-glint { 0%, 60%, 100% { opacity: 0; } 30% { opacity: 0.9; } }
+
+/* The jack-o'-lantern's eyes: triangles, round and looking about, happy, a wink */
+.bm-eyes-usual { animation: bm-eyes-usual 13s steps(1) infinite; }
+.bm-eyes-round, .bm-eyes-happy, .bm-eyes-wink { opacity: 0; }
+.bm-eyes-round { animation: bm-eyes-round 13s steps(1) infinite; }
+.bm-eyes-happy { animation: bm-eyes-happy 13s steps(1) infinite; }
+.bm-eyes-wink { animation: bm-eyes-wink 13s steps(1) infinite; }
+.bm-pupils { animation: bm-pupils 13s ease-in-out infinite; }
+@keyframes bm-eyes-usual { 0% { opacity: 1; } 15% { opacity: 0; } 45% { opacity: 1; } 58% { opacity: 0; } 78% { opacity: 1; } 86% { opacity: 0; } 94%, 100% { opacity: 1; } }
+@keyframes bm-eyes-round { 0% { opacity: 0; } 15% { opacity: 1; } 45%, 100% { opacity: 0; } }
+@keyframes bm-eyes-happy { 0% { opacity: 0; } 58% { opacity: 1; } 78%, 100% { opacity: 0; } }
+@keyframes bm-eyes-wink { 0% { opacity: 0; } 86% { opacity: 1; } 94%, 100% { opacity: 0; } }
+@keyframes bm-pupils { 0%, 18% { transform: translate(0, 0); } 22%, 28% { transform: translate(-17px, 0); } 33%, 40% { transform: translate(17px, 0); } 45%, 100% { transform: translate(0, 0); } }
+.bm-bat { animation: bm-bat 17s linear infinite; }
+@keyframes bm-bat { 0%, 12% { transform: translate(-160px, 170px); } 35% { transform: translate(420px, 95px); } 55% { transform: translate(860px, 165px); } 80%, 100% { transform: translate(1580px, 80px); } }
+
+/* The turkey gobbles: head bobs, beak opens, wattle swings */
+.bm-gobble { animation: bm-gobble 6.5s ease-in-out infinite; }
+@keyframes bm-gobble { 0%, 12%, 40%, 100% { transform: rotate(0deg) translateY(0); } 15% { transform: rotate(-7deg) translateY(-12px); } 19% { transform: rotate(6deg) translateY(8px); } 23% { transform: rotate(-6deg) translateY(-10px); } 27% { transform: rotate(5deg) translateY(8px); } 32% { transform: rotate(-4deg) translateY(-5px); } }
+.bm-beak { animation: bm-beak 6.5s ease-in-out infinite; }
+@keyframes bm-beak { 0%, 13%, 38%, 100% { transform: translateY(0) scaleY(0.9); } 16%, 24%, 31% { transform: translateY(34px) scaleY(1); } 20%, 28% { transform: translateY(6px) scaleY(0.9); } }
+.bm-wattle { animation: bm-wattle 6.5s ease-in-out infinite; }
+@keyframes bm-wattle { 0%, 13%, 50%, 100% { transform: rotate(0deg); } 17% { transform: rotate(24deg); } 22% { transform: rotate(-20deg); } 27% { transform: rotate(20deg); } 33% { transform: rotate(-14deg); } 41% { transform: rotate(7deg); } }
+.bm-says { opacity: 0; animation: bm-says 6.5s ease-out infinite; }
+@keyframes bm-says { 0%, 12% { opacity: 0; transform: scale(0.5); } 17%, 40% { opacity: 1; transform: scale(1); } 46%, 100% { opacity: 0; transform: scale(1); } }
+.bm-blink { animation: bm-blink 6.5s linear infinite; }
+@keyframes bm-blink { 0%, 66%, 71%, 100% { transform: scaleY(1); } 68.5% { transform: scaleY(0.08); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .has-motion .jh-hero-video, .banner-motion, .banner-motion * { animation: none !important; transition: none !important; }
+}

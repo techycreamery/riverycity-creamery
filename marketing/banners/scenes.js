@@ -7,6 +7,10 @@ const R = (a, b) => a + rnd() * (b - a);
 let out = [];
 let defs = '';
 const add = (s) => out.push(s);
+// A piece the website moves (client/src/components/BannerMotion.jsx). layers.sh draws
+// the scene without some pieces, or one piece alone: #name?without=a,b or #name?only=a
+let show = {}; let kept = [];
+const part = (name, fn) => { const from = out.length; fn(); if (show.only === name) kept.push(...out.slice(from)); if (show.without?.includes(name)) out.length = from; };
 const rad = (d) => (d * Math.PI) / 180;
 const scoop = (n, x, y, d, rot = 0) => add(`<image href="${DIR}${n}_scoop.png" x="${x - d / 2}" y="${y - d / 2}" width="${d}" height="${d}" transform="rotate(${rot} ${x} ${y})" filter="url(#drop)"/>`);
 const path = (d, fill, extra = '') => add(`<path d="${d}" fill="${fill}" ${extra}/>`);
@@ -54,7 +58,7 @@ const scenes = {
     [['cotton_candy', 505], ['cherry', 700], ['lemon', 895]].forEach(([n, x]) => scoop(n, x, 467, 222, R(-9, 9)));
     [['french_vanilla', 400], ['bubblegum', 600], ['matcha', 800], ['funfetti_cake', 1000]].forEach(([n, x]) => scoop(n, x, 732, 222, R(-9, 9)));
     [['mixed_berry', 490], ['cookies_and_cream', 700], ['mango_lime', 910]].forEach(([n, x]) => scoop(n, x, 1003, 228, R(-9, 9)));
-    egg(150, 1290, 1.05, '#f7cfd9', '#d4577b', -14); egg(330, 1315, 0.9, '#cfe9f4', '#3e8fb5', 10); egg(1090, 1310, 0.95, '#fdeeb8', '#e8a93a', -8); egg(1265, 1275, 1.1, '#ddd2f3', '#7f63b8', 14);
+    part('eggs', () => { egg(150, 1290, 1.05, '#f7cfd9', '#d4577b', -14); egg(330, 1315, 0.9, '#cfe9f4', '#3e8fb5', 10); egg(1090, 1310, 0.95, '#fdeeb8', '#e8a93a', -8); egg(1265, 1275, 1.1, '#ddd2f3', '#7f63b8', 14); });
   },
   mothers_day_bouquet() {
     bg('#fbe3e8', '#efb9c6');
@@ -84,14 +88,18 @@ const scenes = {
     for (let x = 0; x < 1400; x += 56) add(`<rect x="${x}" width="5" height="1400" fill="#fff" opacity=".28"/>`);
     add('<rect x="640" y="0" width="120" height="1400" fill="#fff" opacity=".16"/>');
     const tie = 'M600 300L800 300L905 1010L700 1290L495 1010Z';
-    path(tie, '#073a50', 'filter="url(#drop)" stroke="#073a50" stroke-width="22" stroke-linejoin="round"');
     defs += `<clipPath id="tie"><path d="${tie}"/></clipPath>`;
+    part('tie', () => {
+    path(tie, '#073a50', 'filter="url(#drop)" stroke="#073a50" stroke-width="22" stroke-linejoin="round"');
     group('clip-path="url(#tie)"', () => { for (let y = 100; y < 1700; y += 130) path(`M400 ${y}L1000 ${y - 300}V${y - 262}L400 ${y + 38}Z`, '#c97b47'); });
     [['chocolate_chocolate_potato_chip', 700, 435, 215], ['salted_caramel', 700, 615, 240], ['rocky_road', 700, 812, 262], ['coffee', 700, 1010, 268]].forEach(([n, x, y, d]) => scoop(n, x, y, d, R(-8, 8)));
+    });
+    part('collar', () => {
     path('M575 120H825L790 318H610Z', '#0f5676', 'filter="url(#drop)" stroke="#0f5676" stroke-width="18" stroke-linejoin="round"');
     scoop('peanut_butter_cup', 700, 215, 205);
     path('M700 95L330 0H60L395 430L610 150Z', '#fffaf2', 'filter="url(#drop)"'); path('M700 95L1070 0H1340L1005 430L790 150Z', '#fffaf2', 'filter="url(#drop)"');
     path('M385 398L596 128', 'none', 'stroke="#c9d9e0" stroke-width="5" stroke-dasharray="16 10"'); path('M1015 398L804 128', 'none', 'stroke="#c9d9e0" stroke-width="5" stroke-dasharray="16 10"');
+    });
     path('M950 790H1270V1080Q1270 1150 1110 1190Q950 1150 950 1080Z', '#7fb5d0', 'filter="url(#soft)"'); path('M950 790H1270V850H950Z', '#94c4db');
     [['turtle', 1035, 755], ['butterscotch_creme_brulee', 1185, 750]].forEach(([n, x, y]) => scoop(n, x, y, 195, R(-8, 8)));
     path('M950 800H1270V1080Q1270 1150 1110 1190Q950 1150 950 1080Z', '#7fb5d0'); path('M950 800H1270V855H950Z', '#a3cee2'); path('M966 872V1076Q970 1134 1110 1170Q1250 1134 1254 1076V872', 'none', 'stroke="#fff" stroke-width="4" stroke-dasharray="14 9"');
@@ -112,7 +120,8 @@ const scenes = {
     sky([0, '#5fb9dd'], [0.72, '#bfe7f2'], [1, '#bfe7f2']);
     [[165, 200, 1.3], [1230, 260, 1.5], [1150, 90, 0.8]].forEach(([x, y, s]) => group(`transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity=".95"`, () => add('<circle cx="-55" r="38"/><circle cy="-20" r="55"/><circle cx="60" r="42"/><rect x="-90" y="0" width="190" height="40" rx="20"/>')));
     const C = [700, 640];
-    group('filter="url(#drop)"', () => { for (let i = 0; i < 16; i += 1) path(`M${C[0] - 62} ${C[1] - 400}L${C[0]} ${C[1] - (i % 2 ? 540 : 590)}L${C[0] + 62} ${C[1] - 400}Z`, i % 2 ? '#f7a64a' : '#f2c14e', `transform="rotate(${i * 22.5} ${C[0]} ${C[1]})"`); });
+    part('rays', () => group('filter="url(#drop)"', () => { for (let i = 0; i < 16; i += 1) path(`M${C[0] - 62} ${C[1] - 400}L${C[0]} ${C[1] - (i % 2 ? 540 : 590)}L${C[0] + 62} ${C[1] - 400}Z`, i % 2 ? '#f7a64a' : '#f2c14e', `transform="rotate(${i * 22.5} ${C[0]} ${C[1]})"`); }));
+    part('sun', () => {
     circle(C[0], C[1], 432, '#fbd66b', 'filter="url(#soft)"');
     const f = ['mango_lime', 'bubblegum', 'french_vanilla', 'creamsicle', 'peaches_and_cream', 'lemon', 'mango_lime', 'bubblegum', 'french_vanilla', 'key_lime_pie'];
     f.forEach((n, i) => { const a = rad(i * 36); scoop(n, C[0] + Math.sin(a) * 325, C[1] - Math.cos(a) * 325, 225, R(-12, 12)); });
@@ -120,14 +129,15 @@ const scenes = {
     group('filter="url(#soft)"', () => { path(`M530 585H870`, 'none', 'stroke="#073a50" stroke-width="16"'); path('M530 580H690V620A78 78 0 0 1 534 620Z', '#073a50'); path('M710 580H870L866 620A78 78 0 0 1 710 620Z', '#073a50'); });
     path('M560 598L600 598L570 650Z', '#fff', 'opacity=".3"'); path('M740 598L780 598L750 650Z', '#fff', 'opacity=".3"');
     path('M605 722Q700 815 795 722', 'none', 'stroke="#073a50" stroke-width="14" stroke-linecap="round"'); circle(578, 728, 24, '#f08ca6', 'opacity=".75"'); circle(822, 728, 24, '#f08ca6', 'opacity=".75"');
-    [['#3e9cc4', 1165, 0], ['#2a83ac', 1235, 60], ['#17678f', 1310, 20]].forEach(([c, y, o]) => path(`M${-120 + o} ${y}${[...Array(12)].map(() => 'q35-52 70 0t70 0').join('')}V1420H-120Z`, c));
+    });
+    part('waves', () => [['#3e9cc4', 1165, 0], ['#2a83ac', 1235, 60], ['#17678f', 1310, 20]].forEach(([c, y, o]) => path(`M${-120 + o} ${y}${[...Array(12)].map(() => 'q35-52 70 0t70 0').join('')}V1420H-120Z`, c)));
   },
   labor_day_cone() {
     sky([0, '#5e4a86'], [0.35, '#d4577b'], [0.68, '#f7a64a'], [1, '#fbd66b']);
     circle(700, 900, 300, '#fff3c4', 'opacity=".75"');
     path('M0 1010L190 800L330 930L520 720L690 900L860 760L1040 930L1210 780L1400 960V1400H0Z', '#7d4a78'); path('M0 1100L240 930L460 1060L700 950L960 1080L1180 940L1400 1070V1400H0Z', '#55386a');
     path('M0 1185H1400V1400H0Z', '#2d3f66'); for (let i = 0; i < 26; i += 1) add(`<rect x="${R(0, 1250)}" y="${R(1200, 1385)}" width="${R(60, 190)}" height="6" rx="3" fill="#fbd66b" opacity="${R(0.2, 0.55)}"/>`);
-    [[190, 260], [280, 210], [1130, 230], [1215, 290], [1060, 330]].forEach(([x, y]) => path(`M${x - 34} ${y - 12}Q${x - 14} ${y - 26} ${x} ${y}Q${x + 14} ${y - 26} ${x + 34} ${y - 12}`, 'none', 'stroke="#3a2b57" stroke-width="7" stroke-linecap="round"'));
+    part('birds', () => [[190, 260], [280, 210], [1130, 230], [1215, 290], [1060, 330]].forEach(([x, y]) => path(`M${x - 34} ${y - 12}Q${x - 14} ${y - 26} ${x} ${y}Q${x + 14} ${y - 26} ${x + 34} ${y - 12}`, 'none', 'stroke="#3a2b57" stroke-width="7" stroke-linecap="round"')));
     cone(700, 865, 400, 440);
     [['chocolate', 590, 800, 285], ['strawberry', 815, 800, 285], ['salted_caramel', 700, 720, 290], ['cherry', 590, 560, 278], ['mango_lime', 812, 555, 278], ['cotton_candy', 700, 420, 280], ['vanilla_sweet_cream', 700, 235, 260]].forEach(([n, x, y, d]) => scoop(n, x, y, d, R(-8, 8)));
   },
@@ -144,7 +154,7 @@ const scenes = {
     group('filter="url(#drop)"', () => { [[700, 960, 200, '#ee8130'], [470, 965, 205, '#e07222'], [930, 965, 205, '#e07222'], [580, 970, 200, '#f28e3c'], [820, 970, 200, '#f28e3c'], [700, 975, 160, '#f79a4a']].forEach(([x, y, rx, c]) => add(`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="282" fill="${c}"/>`)); });
     add('<ellipse cx="700" cy="722" rx="372" ry="46" fill="#c25e17"/><ellipse cx="700" cy="716" rx="352" ry="34" fill="#7a3508"/>');
     [['matcha', 455, 652, 190], ['peaches_and_cream', 620, 655, 215], ['rocky_road', 790, 652, 215], ['cookies_and_cream', 945, 652, 190]].forEach(([n, x, y, d]) => scoop(n, x, y, d));
-    const face = '#2a1330'; path('M510 940L585 830L650 940Z', face); path('M750 940L815 830L890 940Z', face); path('M670 1005L700 955L730 1005Z', face); path('M465 1035Q700 1140 935 1035Q880 1200 700 1205Q520 1200 465 1035ZM590 1080V1125H645V1096ZM755 1096V1125H810V1080ZM665 1203V1150H735V1203Z', face, 'fill-rule="evenodd"');
+    const face = '#2a1330'; part('eyes', () => { path('M510 940L585 830L650 940Z', face); path('M750 940L815 830L890 940Z', face); }); path('M670 1005L700 955L730 1005Z', face); path('M465 1035Q700 1140 935 1035Q880 1200 700 1205Q520 1200 465 1035ZM590 1080V1125H645V1096ZM755 1096V1125H810V1080ZM665 1203V1150H735V1203Z', face, 'fill-rule="evenodd"');
   },
   thanksgiving_turkey() {
     bg('#e9b26a', '#b3622c');
@@ -154,15 +164,19 @@ const scenes = {
     f.forEach((n, i) => { const a = -100 + i * 25; path(`M${C[0] - 34} ${C[1]}L${C[0] - 122} ${C[1] - 560}A122 122 0 0 1 ${C[0] + 122} ${C[1] - 560}L${C[0] + 34} ${C[1]}Z`, col[i % 4], `transform="rotate(${a} ${C[0]} ${C[1]})" filter="url(#soft)" stroke="#fff3dc" stroke-width="7"`); });
     f.forEach((n, i) => { const t = rad(-100 + i * 25); scoop(n, C[0] + Math.sin(t) * 548, C[1] - Math.cos(t) * 548, 222, R(-10, 10)); });
     [[600, 1235], [800, 1235]].forEach(([x, y]) => path(`M${x} ${y - 90}V${y}M${x} ${y}L${x - 48} ${y + 42}M${x} ${y}V${y + 52}M${x} ${y}L${x + 48} ${y + 42}`, 'none', 'stroke="#f2a53a" stroke-width="17" stroke-linecap="round"'));
-    scoop('chocolate_chocolate_potato_chip', 700, 990, 520, 0); scoop('chocolate', 700, 700, 330, 0);
+    scoop('chocolate_chocolate_potato_chip', 700, 990, 520, 0); part('head', () => scoop('chocolate', 700, 700, 330, 0));
+    part('face', () => {
     circle(645, 690, 40, '#fff'); circle(755, 690, 40, '#fff'); circle(652, 696, 20, '#1d1410'); circle(748, 696, 20, '#1d1410'); circle(658, 689, 7, '#fff'); circle(754, 689, 7, '#fff');
     path('M725 742C770 770 760 850 728 850C700 850 705 790 715 745Z', '#c8403f', 'filter="url(#soft)"'); path('M662 730H738L700 795Z', '#f2a53a', 'filter="url(#soft)" stroke="#f2a53a" stroke-width="8" stroke-linejoin="round"');
+    });
   }
 };
 
 function draw() {
-  const name = location.hash.slice(1);
-  seed = 7; out = []; defs = '';
+  const [name, query] = location.hash.slice(1).split('?');
+  const ask = new URLSearchParams(query);
+  show = { only: ask.get('only'), without: ask.get('without')?.split(',') };
+  seed = 7; out = []; kept = []; defs = '';
   if (!scenes[name]) { document.body.innerHTML = Object.keys(scenes).map((key) => `<p><a href="#${key}">${key}</a></p>`).join(''); return; }
   scenes[name]();
   document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1400" viewBox="0 0 1400 1400"><defs>
@@ -170,7 +184,7 @@ function draw() {
     <filter id="soft" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-opacity=".28"/></filter>
     <filter id="paper" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-opacity=".35"/></filter>
     <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation="40" flood-color="#fdeeb8" flood-opacity=".6"/></filter>
-    ${defs}</defs><rect width="1400" height="1400" fill="url(#bg)"/>${out.join('')}</svg>`;
+    ${defs}</defs>${show.only ? kept.join('') : `<rect width="1400" height="1400" fill="url(#bg)"/>${out.join('')}`}</svg>`;
 }
 window.addEventListener('hashchange', draw);
 draw();

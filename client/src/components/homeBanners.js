@@ -180,6 +180,10 @@ export function bannerContent(id, saved = []) {
   return { ...builtInContent(id), ...(change?.content || {}) };
 }
 
+// The built-in picture a banner shows, if it's one of ours (each has its own small
+// animation, BannerMotion.jsx); an uploaded picture has none.
+export const builtInPicture = (image) => Object.keys(BUILT_IN).find((id) => BUILT_IN[id].image === image) || '';
+
 // Ready for <HeroBanner>.
 export const toHero = (content) => ({ ...content, image: bannerImage(content.image) });
 
