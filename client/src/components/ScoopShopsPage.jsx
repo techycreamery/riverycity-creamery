@@ -20,7 +20,7 @@ function ScoopShopsPage({ openCart, cartCount = 0 }) {
             <span className="eyebrow">Visit Us</span>
             <h1>Find your nearest Steel Barrel Creamery scoop shop.</h1>
             <p>
-              Scoops, soft serve, affogato, and take-home pints in Missoula. Hours for
+              Scoops, soft serve, and take-home pints in Missoula. Hours for
               each shop are below.
             </p>
           </div>

@@ -9,8 +9,7 @@ function Features() {
             <h2>Everything from a quick scoop to dessert for the whole party.</h2>
             <p>
               Steel Barrel Creamery serves everyday favorites, take-home formats,
-              espresso treats, and celebration-ready options for Missoula families
-              and events.
+              and celebration-ready options for Missoula families and events.
             </p>
           </div>
 
@@ -21,14 +20,6 @@ function Features() {
               <p>
                 Build your perfect cup or cone with hand-dipped scoops, smooth soft
                 serve, and toppings that let you keep it classic or go fully loaded.
-              </p>
-            </article>
-            <article className="menu-card">
-              <span>Cafe favorite</span>
-              <h3>Affogato</h3>
-              <p>
-                A rich shot of espresso poured over ice cream for the kind of dessert
-                that works just as well in the afternoon as it does after dinner.
               </p>
             </article>
             <article className="menu-card">
@@ -72,7 +63,7 @@ function Features() {
           <article className="story-card">
             <h3>What you can order</h3>
             <p>
-              Take-home pints, quarts, and half gallons, affogato, scoops, soft serve,
+              Take-home pints, quarts, and half gallons, scoops, soft serve,
               toppings, ice cream party in a box, and custom ice cream cakes. The
               experience is equal parts dessert counter and Missoula gathering place.
             </p>

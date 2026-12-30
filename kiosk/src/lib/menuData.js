@@ -88,13 +88,6 @@ export const menuCategories = [
     basePrice: 12.95
   },
   {
-    id: 'affogato',
-    type: 'simple',
-    name: 'Affogato',
-    description: 'Espresso over ice cream.',
-    basePrice: 7
-  },
-  {
     id: 'cones-toppings',
     type: 'simple',
     name: 'Cones and Toppings',
