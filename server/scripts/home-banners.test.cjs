@@ -38,6 +38,21 @@ test('only what changed is kept, and putting it back removes the record', async 
   await homeBanners.remove('standard');
 });
 
+test('a banner can run more than once a year', async () => {
+  const runs = [{ end: { month: 1, day: 31 } }, { start: { month: 2, day: 20 }, end: { holiday: 'easter', before: 7 } }];
+  assert.deepEqual((await homeBanners.save('winter', { runs: [{ ...runs[0], start: null }, runs[1]] })).runs, runs);
+  await homeBanners.remove('winter');
+  await refuse(homeBanners.save('winter', { runs: [] }), /when/);
+  await refuse(homeBanners.save('winter', { runs: [{ start: { month: 1, day: 1 } }] }), /Last day/);
+  await refuse(homeBanners.save('winter', { runs: Array(13).fill(runs[0]) }), /up to 12/);
+  const dates = [{ from: '2027-10-03', to: '2027-10-04' }, { from: '2027-11-01', to: '2027-11-02' }];
+  const saved = await homeBanners.save('', extra({ from: undefined, to: undefined, runs: dates }));
+  assert.deepEqual(saved.runs, dates);
+  assert.equal((await homeBanners.forSite(new Date('2027-10-20T20:00:00Z'))).length, 1);
+  assert.equal((await homeBanners.forSite(new Date('2027-11-05T20:00:00Z'))).length, 0);
+  await homeBanners.remove(saved.id);
+});
+
 test('bad banners are refused with a reason', async () => {
   await refuse(homeBanners.save('easter', { content: { title: ' ' } }), /headline/);
   await refuse(homeBanners.save('easter', { content: { image: 'https://elsewhere.com/x.jpg' } }), /picture/);

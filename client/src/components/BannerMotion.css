@@ -41,6 +41,8 @@
 @keyframes bm-rise { 0% { opacity: 0; transform: translate(0, 0) rotate(-12deg); } 12% { opacity: 0.9; } 50% { transform: translate(28px, -420px) rotate(12deg); } 85% { opacity: 0.9; } 100% { opacity: 0; transform: translate(-8px, -840px) rotate(-10deg); } }
 .bm-snow { animation: bm-snow 14s linear infinite; }
 @keyframes bm-snow { 0% { transform: translate(0, -40px); } 50% { transform: translate(34px, 700px); } 100% { transform: translate(-6px, 1440px); } }
+.bm-wave-hand { animation: bm-wave-hand 6s ease-in-out 1s infinite; }
+@keyframes bm-wave-hand { 0%, 44%, 100% { transform: rotate(0deg); } 7%, 21%, 35% { transform: rotate(-15deg); } 14%, 28% { transform: rotate(9deg); } }
 .bm-rain { animation: bm-rain 2.4s linear infinite; }
 @keyframes bm-rain { from { transform: translate(0, -40px); } to { transform: translate(0, 1440px); } }
 .bm-leaf { animation: bm-leaf 13s linear infinite; }

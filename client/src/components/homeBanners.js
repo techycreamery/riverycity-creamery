@@ -6,6 +6,7 @@ import { bannerIdOn } from './bannerDates';
 import scoopCollage from '../assets/scoop_collage.jpg';
 import holidayWreath from '../assets/holiday_wreath.jpg';
 import newYearClock from '../assets/new_year_clock.jpg';
+import winterSnowman from '../assets/winter_snowman.jpg';
 import valentineHeart from '../assets/valentine_heart.jpg';
 import stPatricksShamrock from '../assets/st_patricks_shamrock.jpg';
 import easterEgg from '../assets/easter_egg.jpg';
@@ -49,6 +50,16 @@ export const BUILT_IN = {
     title: 'Start the new year with a scoop',
     copy: 'Pints, party boxes, and custom ice cream cakes for ringing in the new year, ready for pickup or local delivery in Missoula.',
     primary: { href: '/order', label: 'Order for the New Year' },
+    secondary: { href: '/order?filter=Party%20Boxes', label: 'Get a Party Box' }
+  },
+  winter: {
+    name: 'Winter',
+    image: winterSnowman,
+    imageAlt: 'Three snowmen made of Steel Barrel Creamery ice cream scoops, in hats and scarves, on a snowy hill',
+    eyebrow: 'Winter in Missoula',
+    title: 'It’s always ice cream weather',
+    copy: 'Stay in and stock the freezer: pints, custom ice cream cakes, and party boxes, ready for pickup or local delivery in Missoula.',
+    primary: { href: '/order?filter=Prepackaged', label: 'Stock the Freezer' },
     secondary: { href: '/order?filter=Party%20Boxes', label: 'Get a Party Box' }
   },
   valentine: {

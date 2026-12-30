@@ -41,6 +41,34 @@ const scenes = {
     [0, 120, 240].forEach((a, i) => [[-140, 385], [140, 385], [0, 285], [0, 150]].forEach(([u, v], k) => { const t = rad(a); if (k < 3) scoop(f[i][k], C[0] + Math.cos(t) * u + Math.sin(t) * v, C[1] + Math.sin(t) * u - Math.cos(t) * v, 232, R(-14, 14)); }));
     scoop('french_vanilla', C[0], C[1], 235);
   },
+  winter_snowman() {
+    sky([0, '#5d9cc4'], [0.55, '#b5d9ea'], [1, '#e6f3f8']);
+    path('M-20 830L190 560L330 700L560 420L760 660L930 480L1160 720L1290 590L1420 740V1100H-20Z', '#7fa9c6'); path('M190 560L128 640L176 628L206 668L240 610ZM560 420L462 540L520 522L566 580L610 524L664 545ZM930 480L862 556L908 548L944 590L978 540L1006 560ZM1290 590L1240 638L1280 632L1310 660L1336 635Z', '#f6fbfd');
+    const pine = (x, y, s) => group(`transform="translate(${x} ${y}) scale(${s})" filter="url(#soft)"`, () => { add('<rect x="-14" y="-10" width="28" height="60" fill="#7a4b2a"/>'); [[0, 130, 150], [-85, 108, 130], [-160, 82, 115]].forEach(([dy, w, h]) => { path(`M0 ${dy - h}L${w} ${dy}Q0 ${dy + 26} ${-w} ${dy}Z`, '#2c6e63'); path(`M0 ${dy - h}L${w * 0.52} ${dy - h * 0.48}Q${w * 0.28} ${dy - h * 0.3} ${w * 0.12} ${dy - h * 0.46}Q${-w * 0.1} ${dy - h * 0.22} ${-w * 0.26} ${dy - h * 0.44}Q${-w * 0.4} ${dy - h * 0.32} ${-w * 0.52} ${dy - h * 0.48}Z`, '#fff'); }); });
+    [[90, 930, 1.35], [255, 900, 0.95], [1310, 930, 1.4], [1170, 895, 0.85]].forEach((t) => pine(...t));
+    path('M0 985Q300 890 700 965T1400 950V1400H0Z', '#f3f9fc'); path('M0 1160Q350 1075 760 1150T1400 1120V1400H0Z', '#dcecf4');
+    const coal = (x, y, r) => circle(x, y, r, '#1d2a33');
+    const nose = (x, y, s) => group(`transform="translate(${x} ${y}) scale(${s})" filter="url(#soft)"`, () => { path('M0-24Q70-10 128 16Q60 28 0 24Q-16 0 0-24Z', '#ee8130', 'stroke="#d9691c" stroke-width="4" stroke-linejoin="round"'); path('M34-14Q42-2 36 8M70-4Q76 6 70 14', 'none', 'stroke="#c25e17" stroke-width="5" stroke-linecap="round"'); });
+    const smile = (x, y, s) => [[-62, 0], [-36, 22], [0, 31], [36, 22], [62, 0]].forEach(([dx, dy]) => coal(x + dx * s, y + dy * s, 8.5 * s));
+    const scarf = (x, y, s, c, d) => group(`transform="translate(${x} ${y}) scale(${s})" filter="url(#soft)"`, () => { path('M-108 10L-150 196L-58 214L-36 30Z', d); path('M-150 196L-156 226M-127 201L-133 231M-104 205L-110 235M-81 210L-87 240M-62 214L-68 244', 'none', `stroke="${d}" stroke-width="9" stroke-linecap="round"`); path('M-140 112L-46 130M-131 72L-41 88', 'none', 'stroke="#fff" stroke-width="13"'); path('M-172-40Q0 34 172-40Q190 0 170 34Q0 104-170 34Q-190 0-172-40Z', c); [[-110, -14], [-40, 5], [40, 5], [110, -14]].forEach(([dx, dy]) => path(`M${dx - 9} ${dy - 6}L${dx - 4} ${dy + 62}`, 'none', 'stroke="#fff" stroke-width="13"')); });
+    const hat = (x, y, s, rot, c, d, pom) => group(`transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"`, () => { scoop(pom, 0, -196, 132); path('M-146 0C-146-120-86-178 0-178S146-120 146 0Z', c, 'filter="url(#soft)"'); path('M-116-70L-88-104L-58-70L-29-104L0-70L29-104L58-70L88-104L116-70', 'none', 'stroke="#fff" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"'); add(`<rect x="-166" y="-34" width="332" height="68" rx="34" fill="${d}" filter="url(#soft)"/>`); for (let i = -4; i < 5; i += 1) path(`M${i * 34}-20V20`, 'none', 'stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".45"'); });
+    const stick = (d) => path(d, 'none', 'stroke="#7a4b2a" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" filter="url(#soft)"');
+    const mitten = (x, y, rot, flip, c) => group(`transform="translate(${x} ${y}) rotate(${rot}) scale(${flip} 1)" filter="url(#soft)"`, () => { path('M-34 0V-62A38 40 0 0 1 42-62V0ZM36-20Q72-34 70-62Q58-82 38-66Z', c, `stroke="${c}" stroke-width="6" stroke-linejoin="round"`); add('<rect x="-44" y="-8" width="94" height="34" rx="16" fill="#fff"/>'); });
+    // The two small ones.
+    const small = (x, y, f, c, d, pom, tilt) => { scoop(f[0], x, y, 300); scoop(f[1], x, y - 180, 228); hat(x, y - 252, 0.6, tilt, c, d, pom); [[-29, -196], [29, -196]].forEach(([dx, dy]) => coal(x + dx, y + dy, 11)); nose(x, y - 170, 0.45); smile(x, y - 140, 0.58); [-10, 45].forEach((dy) => coal(x, y + dy, 10)); scarf(x, y - 98, 0.53, c, d); };
+    small(265, 1100, ['mint_chocolate_chip', 'pistachio'], '#8f6fc0', '#74559f', 'mixed_berry', -7);
+    small(1150, 1105, ['strawberry', 'bubblegum'], '#2f8fa8', '#1f7389', 'cotton_candy', 7);
+    // The big one.
+    stick('M505 700L372 610M430 649L392 662'); mitten(362, 604, -58, 1, '#c8403f');
+    scoop('vanilla_sweet_cream', 700, 1050, 560); scoop('coconut', 700, 735, 430); scoop('french_vanilla', 700, 465, 330);
+    [[700, 745], [700, 822], [700, 960]].forEach(([x, y]) => coal(x, y, 17));
+    part('eyes', () => { [648, 752].forEach((x) => { coal(x, 452, 19); circle(x + 6, 445, 6, '#fff'); }); });
+    nose(700, 492, 1); smile(700, 540, 1);
+    hat(700, 372, 1.08, -5, '#c8403f', '#a83233', 'strawberry_rhubarb'); scarf(700, 612, 0.98, '#c8403f', '#a83233');
+    part('arm', () => { stick('M852 700L1012 560M952 612L1000 622'); mitten(1018, 554, 24, 1, '#c8403f'); });
+    path('M0 1290Q250 1215 560 1275T1080 1262T1400 1250V1400H0Z', '#fff');
+    for (let i = 0; i < 70; i += 1) { const x = R(10, 1390); const y = R(10, 1230); if (Math.hypot((x - 700) / 420, (y - 740) / 640) > 1 && Math.hypot(x - 265, y - 990) > 270 && Math.hypot(x - 1150, y - 990) > 270) circle(x, y, R(3, 10), '#fff', `opacity="${R(0.65, 0.95)}"`); }
+  },
   spring_umbrella() {
     sky([0, '#a9c9dd'], [0.65, '#dcebe6'], [1, '#e8f3dc']);
     [[190, 190, 1.5], [1210, 170, 1.6], [1330, 470, 1], [70, 520, 1.1]].forEach(([x, y, s]) => group(`transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity=".85"`, () => add('<circle cx="-55" r="38"/><circle cy="-20" r="55"/><circle cx="60" r="42"/><rect x="-90" y="0" width="190" height="40" rx="20"/>')));

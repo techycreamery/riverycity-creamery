@@ -11,18 +11,21 @@
 //            image: 'builtin:<banner id>' or an uploaded picture's /api/media/ address
 //            primary, secondary: { href, label }
 //   off      true when it's turned off
-//   end      the last day it shows, when changed   { month, day } or { holiday, before }
-//   start    the first day, when it doesn't just follow the banner before it (same shape)
-// Added banners also have name, from and to ('YYYY-MM-DD') and repeat (every year).
+//   runs     when it shows, if changed; one for each time in the year: { start?, end }
+//            end: the last day, { month, day } or { holiday, before }
+//            start: the first day, when it doesn't just follow the banner before it
+//            (changes saved before runs existed have a single end and start instead)
+// Added banners have name, runs ({ from, to }, 'YYYY-MM-DD') and repeat (every year).
 const crypto = require('crypto');
 const store = require('./store');
 
 const banners = store.collection('home_banners');
 
 // The website's own banners. 'standard' is the everyday one, shown when no other is.
-const BUILT_IN = ['standard', 'newYear', 'valentine', 'stPatricks', 'easter', 'spring', 'mothersDay', 'memorialDay', 'fathersDay', 'july4', 'summer', 'laborDay', 'pumpkinSpice', 'halloween', 'thanksgiving', 'holiday'];
+const BUILT_IN = ['standard', 'newYear', 'winter', 'valentine', 'stPatricks', 'easter', 'spring', 'mothersDay', 'memorialDay', 'fathersDay', 'july4', 'summer', 'laborDay', 'pumpkinSpice', 'halloween', 'thanksgiving', 'holiday'];
 const HOLIDAYS = ['easter', 'mothersDay', 'memorialDay', 'fathersDay', 'laborDay', 'thanksgiving'];
 const MAX_EXTRA = 40;
+const MAX_RUNS = 12;
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const words = (value, max, label) => {
@@ -95,25 +98,40 @@ function cleanDate(value, label) {
   return match[0];
 }
 
+function cleanRuns(runs, clean) {
+  if (!Array.isArray(runs) || !runs.length) throw fail('Choose when the banner shows, or turn it off.');
+  if (runs.length > MAX_RUNS) throw fail(`A banner can show up to ${MAX_RUNS} times a year.`);
+  return runs.map(clean);
+}
+
 function cleanBuiltIn(id, input = {}) {
   const data = {};
   const content = cleanContent(input.content || {});
   if (Object.keys(content).length) data.content = content;
   if (id === 'standard') return data;
   if (input.off) data.off = true;
+  if (input.runs) {
+    data.runs = cleanRuns(input.runs, (run) => ({ end: cleanDay(run?.end, 'Last day'), ...(run?.start ? { start: cleanDay(run.start, 'First day') } : {}) }));
+    return data;
+  }
   if (input.end) data.end = cleanDay(input.end, 'Last day');
   if (input.start) data.start = cleanDay(input.start, 'First day');
   return data;
 }
 
+const extraRuns = (extra) => extra.runs || [{ from: extra.from, to: extra.to }];
+
 function cleanExtra(input = {}) {
   const name = words(input.name, 60, 'Name');
   if (!name) throw fail('Give the banner a name.');
-  const from = cleanDate(input.from, 'First day');
-  const to = cleanDate(input.to, 'Last day');
-  if (to < from) throw fail('The last day is before the first day.');
-  if (Date.parse(to) - Date.parse(from) > 364 * 86400000) throw fail('A banner can run up to a year.');
-  return { name, from, to, repeat: Boolean(input.repeat), off: Boolean(input.off), content: cleanContent(input.content || {}, true) };
+  const runs = cleanRuns(extraRuns(input), (run) => {
+    const from = cleanDate(run?.from, 'First day');
+    const to = cleanDate(run?.to, 'Last day');
+    if (to < from) throw fail('The last day is before the first day.');
+    if (Date.parse(to) - Date.parse(from) > 364 * 86400000) throw fail('A banner can run up to a year.');
+    return { from, to };
+  });
+  return { name, runs, repeat: Boolean(input.repeat), off: Boolean(input.off), content: cleanContent(input.content || {}, true) };
 }
 
 const view = (record) => ({ id: record._id, extra: Boolean(record.extra), ...record.data });
@@ -156,7 +174,7 @@ async function remove(id) {
 // without added ones that are off or over for good.
 async function forSite(now = new Date()) {
   const yesterday = new Date(now.getTime() - 36 * 3600000).toISOString().slice(0, 10);
-  return (await banners.list()).map(view).filter((banner) => !banner.extra || (!banner.off && (banner.repeat || banner.to >= yesterday)));
+  return (await banners.list()).map(view).filter((banner) => !banner.extra || (!banner.off && (banner.repeat || extraRuns(banner).some((run) => run.to >= yesterday))));
 }
 
 module.exports = { BUILT_IN, HOLIDAYS, list, save, remove, forSite };

@@ -3,6 +3,7 @@ import { prefersStill, useDisplay } from '../lib/displaySettings';
 import conePatch from '../assets/banner_motion/cone_patch.webp';
 import eggPatch from '../assets/banner_motion/egg_patch.webp';
 import pailPatch from '../assets/banner_motion/pail_patch.webp';
+import snowmanPatch from '../assets/banner_motion/snowman_patch.webp';
 import sunPatch from '../assets/banner_motion/sun_patch.webp';
 import sun from '../assets/banner_motion/sun_sun.webp';
 import tieCollar from '../assets/banner_motion/tie_collar.webp';
@@ -310,11 +311,35 @@ function Thanksgiving() {
   );
 }
 
-const Holiday = () => list(26, (index) => (
+const Snow = () => list(26, (index) => (
   <At key={index} x={(index * 379) % 1400}>
     <g className="bm-snow" style={wait(-((index * 2.9) % 15), 11 + (index % 5) * 1.6)}><circle r={4 + (index % 4) * 2.2} fill="#fff" opacity={0.85} /></g>
   </At>
 ));
+
+// The big snowman blinks and waves while it snows.
+function Winter() {
+  return (
+    <>
+      <Piece src={snowmanPatch} box={[600, 420, 520, 300]} />
+      {[648, 752].map((x) => (
+        <At key={x} x={x} y={452}>
+          <g className="bm-blink"><circle r={19} fill="#1d2a33" /><circle cx={6} cy={-7} r={6} fill="#fff" /></g>
+        </At>
+      ))}
+      <At x={852} y={700}>
+        <g className="bm-wave-hand">
+          <path d="M0 0L160-140M100-88L148-78" fill="none" stroke="#7a4b2a" strokeWidth={19} strokeLinecap="round" />
+          <At x={166} y={-146} turn={24}>
+            <path d="M-34 0V-62A38 40 0 0 1 42-62V0ZM36-20Q72-34 70-62Q58-82 38-66Z" fill="#c8403f" stroke="#c8403f" strokeWidth={6} strokeLinejoin="round" />
+            <rect x={-44} y={-8} width={94} height={34} rx={16} fill="#fff" />
+          </At>
+        </g>
+      </At>
+      <Snow />
+    </>
+  );
+}
 
 const COINS = [[962, 1241], [1308, 971], [258, 178], [872, 41], [1318, 765], [81, 854], [1251, 91], [1114, 162], [1198, 1095], [1187, 278]];
 const STARS = [[1143, 328], [1291, 1122], [1276, 1260], [1172, 456], [1272, 66], [1269, 625], [165, 677], [263, 1343], [372, 302], [73, 1063], [183, 947], [278, 419]];
@@ -322,6 +347,7 @@ const STARS = [[1143, 328], [1291, 1122], [1276, 1260], [1172, 456], [1272, 66],
 // What moves on each picture, and the pieces to load first.
 const SCENES = {
   newYear: [NewYear],
+  winter: [Winter, snowmanPatch],
   valentine: [Valentine],
   stPatricks: [() => sparkles(COINS, '#fffbe0', 1.3)],
   easter: [Easter, eggPatch],
@@ -335,7 +361,7 @@ const SCENES = {
   pumpkinSpice: [PumpkinSpice],
   halloween: [Halloween, pailPatch],
   thanksgiving: [Thanksgiving, turkeyPatch, turkeyHead],
-  holiday: [Holiday]
+  holiday: [Snow]
 };
 
 function BannerMotion({ id }) {

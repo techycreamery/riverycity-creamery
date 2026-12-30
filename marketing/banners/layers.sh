@@ -26,5 +26,6 @@ tie_collar fathers_day_tie only=collar 520:470:440:0
 sun_patch summer_sun without=rays,sun,waves 1400:1400:0:0
 sun_sun summer_sun only=sun 960:960:220:170
 cone_patch labor_day_cone without=birds 1120:180:140:180
+snowman_patch winter_snowman without=eyes,arm 520:300:600:420
 egg_patch easter_egg without=eggs 1300:205:60:1195
 EOF

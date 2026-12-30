@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import HeroBanner from '../HeroBanner';
-import { EVERYDAY, HOLIDAYS, YEAR, bannerIdOn, nextShowing } from '../bannerDates';
+import { EVERYDAY, HOLIDAYS, YEAR, bannerIdOn, extraRuns, nextShowings, yearRuns } from '../bannerDates';
 import { BUILT_IN, bannerContent, bannerImage, builtInContent, toHero } from '../homeBanners';
 import { defaultLayout } from '../orderLayout';
 import InfoTip from './InfoTip';
@@ -11,8 +11,8 @@ import { useUnsavedChanges } from './UnsavedChanges';
 import './Banners.css';
 
 // Back office → Website → Banners: every home page banner through the year, with a
-// preview. Change one's picture, words, buttons or dates, turn it off, put it back
-// to the original, or add one with its own dates. The server keeps only the changes.
+// preview. Change one's picture, words, buttons or dates, show it more than once a
+// year, turn it off, put it back to the original, or add one with its own dates. The server keeps only the changes.
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const PAGES = [['/order', 'Order page'], ['/scoop-shops', 'Scoop shops (hours and location)'], ['/about', 'Our story'], ['/login', 'Rewards sign-in']];
@@ -33,27 +33,40 @@ function rangeLabel(span) {
 function toForm(id, saved) {
   const change = saved.find((banner) => banner.id === id) || {};
   const content = bannerContent(id, saved);
-  if (change.extra) return { id, extra: true, name: change.name, from: change.from, to: change.to, repeat: change.repeat, off: Boolean(change.off), content };
-  return { id, extra: false, off: Boolean(change.off), end: change.end || YEAR.find((rule) => rule.id === id)?.end || null, start: change.start || null, content };
+  if (change.extra) return { id, extra: true, name: change.name, runs: extraRuns(change), repeat: change.repeat, off: Boolean(change.off), content };
+  return { id, extra: false, off: Boolean(change.off), runs: id === EVERYDAY ? null : yearRuns(id, change), content };
+}
+
+function weekFrom(date) {
+  return { from: isoDay(date), to: isoDay(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 6)) };
+}
+
+// Another run to start from: the week after an added banner's last one, or for a
+// year's banner a week that ends two weeks after its last one.
+function anotherRun(form, showings) {
+  if (form.extra) {
+    const last = form.runs.map((run) => run.to).sort().at(-1);
+    const [year, month, day] = (last || isoDay(new Date())).split('-').map(Number);
+    return weekFrom(new Date(year, month - 1, day + 1));
+  }
+  const last = showings.at(-1)?.to || new Date();
+  const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 14);
+  return { start: null, end: { month: end.getMonth() + 1, day: end.getDate() } };
 }
 
 function newForm() {
-  const today = new Date();
-  const week = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6);
-  return { id: '', extra: true, name: '', from: isoDay(today), to: isoDay(week), repeat: false, off: false, content: { ...builtInContent(EVERYDAY), eyebrow: '', title: '' } };
+  return { id: '', extra: true, name: '', runs: [weekFrom(new Date())], repeat: false, off: false, content: { ...builtInContent(EVERYDAY), eyebrow: '', title: '' } };
 }
 
 // What the server keeps for this form: for a built-in banner, only what differs.
 function toSaved(form) {
-  if (form.extra) return { name: form.name, from: form.from, to: form.to, repeat: form.repeat, off: form.off, content: form.content };
+  if (form.extra) return { name: form.name, runs: form.runs, repeat: form.repeat, off: form.off, content: form.content };
   const original = builtInContent(form.id);
   const content = Object.fromEntries(Object.entries(form.content).filter(([key, value]) => !same(value, original[key])));
-  const rule = YEAR.find((entry) => entry.id === form.id);
   return {
     content,
     ...(form.off ? { off: true } : {}),
-    ...(rule && !same(form.end, rule.end) ? { end: form.end } : {}),
-    ...(form.start ? { start: form.start } : {})
+    ...(form.runs && !same(form.runs, yearRuns(form.id)) ? { runs: form.runs } : {})
   };
 }
 
@@ -297,9 +310,9 @@ function BannersPanel({ request, authHeaders }) {
     if (!saved) return [];
     const ids = [...YEAR.map((rule) => rule.id), ...saved.filter((banner) => banner.extra).map((banner) => banner.id)];
     return ids
-      .map((id) => ({ id, change: saved.find((banner) => banner.id === id), span: nextShowing(id, saved) }))
-      .sort((a, b) => (a.span ? a.span.from.getTime() : Infinity) - (b.span ? b.span.from.getTime() : Infinity) || 0)
-      .concat({ id: EVERYDAY, change: saved.find((banner) => banner.id === EVERYDAY), span: null });
+      .map((id) => ({ id, change: saved.find((banner) => banner.id === id), spans: nextShowings(id, saved) }))
+      .sort((a, b) => (a.spans[0]?.from.getTime() ?? Infinity) - (b.spans[0]?.from.getTime() ?? Infinity) || 0)
+      .concat({ id: EVERYDAY, change: saved.find((banner) => banner.id === EVERYDAY), spans: [] });
   }, [saved]);
 
   if (!saved) return error ? <p className="account-error">{error}</p> : <p className="admin-muted">Loading…</p>;
@@ -308,9 +321,10 @@ function BannersPanel({ request, authHeaders }) {
   const setContent = (changes) => { setNote(''); setForm((current) => ({ ...current, content: { ...current.content, ...changes } })); };
   // The dates as they'd be with what's in the form.
   const draftId = form?.id || 'new';
-  const draftSpan = form && form.id !== EVERYDAY
-    ? nextShowing(draftId, [...saved.filter((banner) => banner.id !== draftId), { ...toSaved(form), id: draftId, extra: form.extra }])
-    : null;
+  const draftSpans = form && form.id !== EVERYDAY
+    ? nextShowings(draftId, [...saved.filter((banner) => banner.id !== draftId), { ...toSaved(form), id: draftId, extra: form.extra }])
+    : [];
+  const setRun = (index, changes) => set({ runs: form.runs.map((run, at) => (at === index ? { ...run, ...changes } : run)) });
   const changed = form?.id && !form.extra && saved.some((banner) => banner.id === form.id);
 
   return (
@@ -322,6 +336,7 @@ function BannersPanel({ request, authHeaders }) {
             <h2>Banners</h2>
             <InfoTip label="About banners" title="Home page banners">
               <span>The big picture and words at the top of the home page. They change by themselves through the year: each starts the day after the one before it ends.</span>
+              <span>A banner can show more than once a year: open it and choose “Show it another time”. Winter shows before and after Valentine’s Day.</span>
               <span>Add a banner for an event or a sale: it shows instead of the year’s banner on its dates, then the year carries on.</span>
               <span>The everyday banner shows on any day no other one does.</span>
             </InfoTip>
@@ -332,11 +347,11 @@ function BannersPanel({ request, authHeaders }) {
         {tested ? <p className="messages-locked">An A/B test is changing the home page’s words or picture, so visitors may see its version instead of what’s here. See Reports → A/B tests.</p> : null}
         {error && !form ? <p className="account-error" role="alert">{error}</p> : null}
         <div className="admin-rows">
-          {rows.map(({ id, change, span }) => {
+          {rows.map(({ id, change, spans }) => {
             const off = Boolean(change?.off);
-            const dates = id === EVERYDAY ? 'Any day no other banner shows' : off ? 'Turned off' : span ? rangeLabel(span) : change?.extra ? `Over (ended ${change.to})` : 'Never shows with these dates';
+            const dates = id === EVERYDAY ? 'Any day no other banner shows' : off ? 'Turned off' : spans.length ? spans.map(rangeLabel).join(' and ') : change?.extra ? `Over (ended ${extraRuns(change).map((run) => run.to).sort().at(-1)})` : 'Never shows with these dates';
             return (
-              <button key={id} type="button" className={`admin-row banner-row${form?.id === id ? ' is-selected' : ''}${off || (!span && id !== EVERYDAY) ? ' is-muted' : ''}`} onClick={() => open(toForm(id, saved))}>
+              <button key={id} type="button" className={`admin-row banner-row${form?.id === id ? ' is-selected' : ''}${off || (!spans.length && id !== EVERYDAY) ? ' is-muted' : ''}`} onClick={() => open(toForm(id, saved))}>
                 <img src={bannerImage(bannerContent(id, saved).image)} alt="" loading="lazy" />
                 <span className="admin-row-main">
                   <strong>{nameOf(id, saved)}</strong>
@@ -357,7 +372,7 @@ function BannersPanel({ request, authHeaders }) {
             <div>
               <h2>{form.id ? nameOf(form.id, saved) : 'New banner'}</h2>
               <p className="admin-muted">
-                {form.id === EVERYDAY ? 'Shows on any day no other banner does.' : form.off ? 'Turned off: it won’t show.' : draftSpan ? `${draftSpan.from <= new Date() ? 'Showing' : 'Next shows'} ${rangeLabel(draftSpan)}` : 'Never shows with these dates.'}
+                {form.id === EVERYDAY ? 'Shows on any day no other banner does.' : form.off ? 'Turned off: it won’t show.' : draftSpans.length ? `${draftSpans[0].from <= new Date() ? 'Showing' : 'Next shows'} ${draftSpans.map(rangeLabel).join(', then ')}` : 'Never shows with these dates.'}
               </p>
             </div>
             <button type="button" className="admin-button" onClick={() => guard(() => show(null))}>Close</button>
@@ -402,22 +417,39 @@ function BannersPanel({ request, authHeaders }) {
           {form.id !== EVERYDAY ? (
             <fieldset className="messages-channel">
               <legend>When it shows</legend>
+              {form.runs.map((run, index) => {
+                const span = draftSpans.find((entry) => entry.run === index);
+                const many = form.runs.length > 1;
+                const which = many ? ` (time ${index + 1})` : '';
+                return (
+                  <div key={index} className={many ? 'banner-run' : 'banner-run is-only'}>
+                    {many ? (
+                      <div className="banner-run-head">
+                        <strong>{span ? rangeLabel(span) : form.off ? 'Turned off' : form.extra ? 'Over' : 'Never shows with these dates'}</strong>
+                        <button type="button" className="admin-link-button" onClick={() => set({ runs: form.runs.filter((_, at) => at !== index) })} aria-label={`Remove time ${index + 1}`}>Remove</button>
+                      </div>
+                    ) : null}
+                    {form.extra ? (
+                      <div className="admin-field-row">
+                        <label>First day<input type="date" value={run.from} aria-label={`First day${which}`} onChange={(event) => setRun(index, { from: event.target.value })} required /></label>
+                        <label>Last day<input type="date" value={run.to} min={run.from} aria-label={`Last day${which}`} onChange={(event) => setRun(index, { to: event.target.value })} required /></label>
+                      </div>
+                    ) : (
+                      <>
+                        <DayField label="First day" value={run.start} onChange={(start) => setRun(index, { start })} none="The day after the banner before it ends" />
+                        <DayField label="Last day" value={run.end} onChange={(end) => setRun(index, { end })} />
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+              {form.runs.length < 12 ? <button type="button" className="admin-button banner-run-add" onClick={() => set({ runs: [...form.runs, anotherRun(form, draftSpans)] })}>+ Show it another time</button> : null}
               {form.extra ? (
                 <>
-                  <div className="admin-field-row">
-                    <label>First day<input type="date" value={form.from} onChange={(event) => set({ from: event.target.value })} required /></label>
-                    <label>Last day<input type="date" value={form.to} min={form.from} onChange={(event) => set({ to: event.target.value })} required /></label>
-                  </div>
                   <label className="admin-inline-check"><input type="checkbox" checked={form.repeat} onChange={(event) => set({ repeat: event.target.checked })} /> Every year on these dates</label>
                   <p className="admin-muted">Shows instead of the year’s banner on these days.</p>
                 </>
-              ) : (
-                <>
-                  <DayField label="First day" value={form.start} onChange={(start) => set({ start })} none="The day after the banner before it ends" />
-                  <DayField label="Last day" value={form.end} onChange={(end) => set({ end })} />
-                  <p className="admin-muted">Change the last day and the next banner’s first day moves with it. With a later first day, the everyday banner fills the gap.</p>
-                </>
-              )}
+              ) : <p className="admin-muted">Change the last day and the next banner’s first day moves with it. With a later first day, the everyday banner fills the gap.</p>}
               <label className="admin-inline-check"><input type="checkbox" checked={!form.off} onChange={(event) => set({ off: !event.target.checked })} /> On</label>
               {form.off && !form.extra ? <p className="admin-muted">While it’s off, the banner after it starts earlier to fill its days.</p> : null}
             </fieldset>
