@@ -17,11 +17,9 @@ const mobileNavSections = [
     href: '/#explore-flavors',
     links: [
       { label: 'Flavors', href: exploreSectionHref('explore-flavors') },
-      { label: 'Bundles', href: exploreSectionHref('explore-bundles') },
       { label: 'New Arrivals', href: exploreSectionHref('explore-new-arrivals') },
       { label: 'Gluten Free', href: exploreSectionHref('explore-gluten-free') },
-      { label: 'Vegan', href: exploreSectionHref('explore-vegan') },
-      { label: 'Online Exclusives', href: exploreSectionHref('explore-online-exclusives') }
+      { label: 'Vegan', href: exploreSectionHref('explore-vegan') }
     ]
   },
   {
@@ -30,7 +28,6 @@ const mobileNavSections = [
     href: '/order',
     links: [
       { label: 'Prepackaged Ice Cream', href: orderFilterHref('Prepackaged') },
-      { label: 'Bundles', href: orderFilterHref('Bundles') },
       { label: 'Ice Cream Sandwiches', href: orderFilterHref('Ice Cream Sandwiches') },
       { label: 'Ice Cream Cakes', href: orderFilterHref('Cakes') },
       { label: 'Cones and Toppings', href: orderFilterHref('Cones and Toppings') },
@@ -147,11 +144,9 @@ function PrimaryNav({ exploreHref = '/#explore-flavors', mobile = false, onNavig
             <div className="nav-mega-column">
               <span className="nav-mega-label">Explore</span>
               <a href={exploreSectionHref('explore-flavors')}>Flavors</a>
-              <a href={exploreSectionHref('explore-bundles')}>Bundles</a>
               <a href={exploreSectionHref('explore-new-arrivals')}>New Arrivals</a>
               <a href={exploreSectionHref('explore-gluten-free')}>Gluten Free</a>
               <a href={exploreSectionHref('explore-vegan')}>Vegan</a>
-              <a href={exploreSectionHref('explore-online-exclusives')}>Online Exclusives</a>
             </div>
             <a className="nav-mega-feature" href={exploreSectionHref('explore-flavors')}>
               <img src={exploreImage} alt="Steel Barrel Creamery flavors" />
@@ -177,7 +172,6 @@ function PrimaryNav({ exploreHref = '/#explore-flavors', mobile = false, onNavig
             <div className="nav-mega-column">
               <span className="nav-mega-label">Order</span>
               <a href={orderFilterHref('Prepackaged')}>Prepackaged Ice Cream</a>
-              <a href={orderFilterHref('Bundles')}>Bundles</a>
               <a href={orderFilterHref('Ice Cream Sandwiches')}>Ice Cream Sandwiches</a>
               <a href={orderFilterHref('Cakes')}>Ice Cream Cakes</a>
               <a href={orderFilterHref('Cones and Toppings')}>Cones and Toppings</a>
@@ -186,7 +180,6 @@ function PrimaryNav({ exploreHref = '/#explore-flavors', mobile = false, onNavig
               {isHiddenOrderFilter('Containers and Extras') ? null : (
                 <a href={orderFilterHref('Containers and Extras')}>Containers and Extras</a>
               )}
-              <a href={orderFilterHref('Subscription')}>Subscription</a>
             </div>
           </div>
         </div>

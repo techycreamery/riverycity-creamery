@@ -7,11 +7,9 @@ import partyPhoto from '../assets/illustrations/party_in_a_box.svg';
 import sandwichPhoto from '../assets/ice_cream_sandwiches.jpg';
 import conePhoto from '../assets/salted_caramel.jpg';
 import flavorsPhoto from '../assets/strawberry_hearts.jpg';
-import bundlesPhoto from '../assets/coconut_top_home.jpg';
 import newArrivalsPhoto from '../assets/ricotta_fig.jpg';
 import glutenFreePhoto from '../assets/cookes_cream_top_order.jpg';
 import veganPhoto from '../assets/chocolate_top_home.jpg';
-import exclusivesPhoto from '../assets/honeycomb.jpg';
 import sweetCreamScoop from '../assets/scoops/vanilla_sweet_cream_scoop.png';
 import saltedCaramelScoop from '../assets/scoops/salted_caramel_scoop.png';
 import cookiesCreamScoop from '../assets/scoops/cookies_and_cream_scoop.png';
@@ -161,17 +159,6 @@ const exploreSections = [
     secondaryLabel: 'Visit the Shop'
   },
   {
-    id: 'explore-bundles',
-    label: 'Bundles',
-    title: 'Dessert for a crowd in one order',
-    copy: 'Party boxes, sandwich packs, and cakes make family nights, office treats, and birthdays easy.',
-    image: bundlesPhoto,
-    ctaHref: '/order?filter=Bundles',
-    ctaLabel: 'Browse Bundles',
-    secondaryHref: '/order?filter=Party%20Boxes',
-    secondaryLabel: 'Party Boxes'
-  },
-  {
     id: 'explore-new-arrivals',
     label: 'New Arrivals',
     title: 'Something new in the dipping case',
@@ -203,17 +190,6 @@ const exploreSections = [
     ctaLabel: 'Shop Vegan',
     secondaryHref: 'tel:+14062186410',
     secondaryLabel: 'Call (406) 218-6410'
-  },
-  {
-    id: 'explore-online-exclusives',
-    label: 'Online Exclusives',
-    title: 'Order ahead and skip the line',
-    copy: 'Order online for pickup or local delivery in Missoula, and get your order confirmation and pickup reminder by text.',
-    image: exclusivesPhoto,
-    ctaHref: '/order',
-    ctaLabel: 'Start an Order',
-    secondaryHref: '/scoop-shops',
-    secondaryLabel: 'Hours & Location'
   }
 ];
 

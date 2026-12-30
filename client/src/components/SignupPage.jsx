@@ -49,10 +49,10 @@ function SignupPage({ openCart, cartCount = 0 }) {
           <div className="account-page-grid">
             <div className="account-page-copy">
               <span className="eyebrow">Create Account</span>
-              <h1>Save orders, track rewards, and manage subscriptions.</h1>
+              <h1>Save orders and track your rewards.</h1>
               <p>
                 Create a customer account to keep your order history in one place and
-                unlock rewards and recurring take-home plans.
+                earn rewards.
               </p>
             </div>
             <form className="account-card" onSubmit={handleSubmit}>

@@ -385,15 +385,15 @@ function AccountPage({ openCart, cartCount = 0 }) {
               {rewardState.error ? <p className="account-error" role="alert">{rewardState.error}</p> : null}
             </section>
 
-            <section className="account-card">
+            {account?.subscriptions?.length ? <section className="account-card">
               <h2>Subscriptions</h2>
-              {(account?.subscriptions || []).map((subscription) => (
+              {account.subscriptions.map((subscription) => (
                 <article className="account-list-item" key={subscription.name}>
                   <strong>{subscription.name}</strong>
                   <span>{subscription.status}</span>
                 </article>
               ))}
-            </section>
+            </section> : null}
           </div>
         </div>
       </section>

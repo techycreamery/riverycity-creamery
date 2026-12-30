@@ -46,7 +46,7 @@ function LoginPage({ openCart, cartCount = 0 }) {
           <div className="account-page-grid">
             <div className="account-page-copy">
               <span className="eyebrow">Customer Login</span>
-              <h1>Sign in to see orders, rewards, and subscriptions.</h1>
+              <h1>Sign in to see your orders and rewards.</h1>
               <p>
                 Use your Steel Barrel account to reorder favorites, check loyalty status,
                 and manage your standing dessert habits.

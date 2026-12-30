@@ -13,7 +13,6 @@ const BUILT_IN_FILTERS = [
   { name: HOLIDAY_FILTER, showFrom: monthDay(HOLIDAY_START), showUntil: monthDay(HOLIDAY_END) },
   { name: SEASONAL_FILTER },
   { name: 'Prepackaged' },
-  { name: 'Bundles' },
   { name: 'Ice Cream Sandwiches' },
   { name: 'Cakes' },
   { name: 'Cones and Toppings' },
