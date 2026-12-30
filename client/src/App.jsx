@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { readOrderEdit } from './components/orderEdit';
 import { rememberCodeFromUrl } from './components/checkoutPerks';
 import './App.css';
@@ -19,36 +19,37 @@ import DrinksFloatsDrawer from './components/DrinksFloatsDrawer';
 import PartyBoxDrawer from './components/PartyBoxDrawer';
 import OrderSupportChat from './components/OrderSupportChat';
 import OfferBanner from './components/OfferBanner';
+import { lazyPage } from './lib/lazyPage';
 import { trackPageView, trackAddToCart, trackCheckout } from './lib/siteAnalytics';
 
 // Pages other than home and order load on first visit; this also keeps Stripe
 // (imported by checkout) off the other pages.
-const AboutPage = lazy(() => import('./components/AboutPage'));
-const PrivacyPolicyPage = lazy(() => import('./components/LegalPages').then((module) => ({ default: module.PrivacyPolicyPage })));
-const CookiePolicyPage = lazy(() => import('./components/PolicyPages').then((module) => ({ default: module.CookiePolicyPage })));
-const AccessibilityPage = lazy(() => import('./components/PolicyPages').then((module) => ({ default: module.AccessibilityPage })));
-const TermsPage = lazy(() => import('./components/LegalPages').then((module) => ({ default: module.TermsPage })));
-const ScoopShopsPage = lazy(() => import('./components/ScoopShopsPage'));
-const CheckoutPage = lazy(() => import('./components/CheckoutPage'));
-const OrderCompletePage = lazy(() => import('./components/OrderCompletePage'));
-const CommunicationPreferences = lazy(() => import('./components/CommunicationPreferences'));
-const LoginPage = lazy(() => import('./components/LoginPage'));
-const SignupPage = lazy(() => import('./components/SignupPage'));
-const AccountPage = lazy(() => import('./components/AccountPage'));
-const OrderEditPage = lazy(() => import('./components/OrderEditPage'));
-const AccountSignInPage = lazy(() => import('./components/AccountSignInPage'));
-const AccountLinkPage = lazy(() => import('./components/AccountLinkPage'));
-const ResetPasswordPage = lazy(() => import('./components/ResetPasswordPage'));
-const RateOrderPage = lazy(() => import('./components/RateOrderPage'));
-const AdminLoginPage = lazy(() => import('./components/AdminLoginPage'));
-const AdminDashboardPage = lazy(() => import('./components/AdminDashboardPage'));
-const NotFoundPage = lazy(() => import('./components/NotFoundPage'));
-const PartyOrdersPage = lazy(() => import('./components/PartyOrdersPage'));
-const LiveOrdersPage = lazy(() => import('./components/LiveOrdersPage'));
-const AdminSetupPage = lazy(() => import('./components/AdminSetupPage'));
-const PayPage = lazy(() => import('./components/PayPage'));
-const SchedulePage = lazy(() => import('./components/SchedulePage'));
-const SubscribePage = lazy(() => import('./components/SubscribePage'));
+const AboutPage = lazyPage(() => import('./components/AboutPage'));
+const PrivacyPolicyPage = lazyPage(() => import('./components/LegalPages').then((module) => ({ default: module.PrivacyPolicyPage })));
+const CookiePolicyPage = lazyPage(() => import('./components/PolicyPages').then((module) => ({ default: module.CookiePolicyPage })));
+const AccessibilityPage = lazyPage(() => import('./components/PolicyPages').then((module) => ({ default: module.AccessibilityPage })));
+const TermsPage = lazyPage(() => import('./components/LegalPages').then((module) => ({ default: module.TermsPage })));
+const ScoopShopsPage = lazyPage(() => import('./components/ScoopShopsPage'));
+const CheckoutPage = lazyPage(() => import('./components/CheckoutPage'));
+const OrderCompletePage = lazyPage(() => import('./components/OrderCompletePage'));
+const CommunicationPreferences = lazyPage(() => import('./components/CommunicationPreferences'));
+const LoginPage = lazyPage(() => import('./components/LoginPage'));
+const SignupPage = lazyPage(() => import('./components/SignupPage'));
+const AccountPage = lazyPage(() => import('./components/AccountPage'));
+const OrderEditPage = lazyPage(() => import('./components/OrderEditPage'));
+const AccountSignInPage = lazyPage(() => import('./components/AccountSignInPage'));
+const AccountLinkPage = lazyPage(() => import('./components/AccountLinkPage'));
+const ResetPasswordPage = lazyPage(() => import('./components/ResetPasswordPage'));
+const RateOrderPage = lazyPage(() => import('./components/RateOrderPage'));
+const AdminLoginPage = lazyPage(() => import('./components/AdminLoginPage'));
+const AdminDashboardPage = lazyPage(() => import('./components/AdminDashboardPage'));
+const NotFoundPage = lazyPage(() => import('./components/NotFoundPage'));
+const PartyOrdersPage = lazyPage(() => import('./components/PartyOrdersPage'));
+const LiveOrdersPage = lazyPage(() => import('./components/LiveOrdersPage'));
+const AdminSetupPage = lazyPage(() => import('./components/AdminSetupPage'));
+const PayPage = lazyPage(() => import('./components/PayPage'));
+const SchedulePage = lazyPage(() => import('./components/SchedulePage'));
+const SubscribePage = lazyPage(() => import('./components/SubscribePage'));
 
 function readCartCount() {
   try {

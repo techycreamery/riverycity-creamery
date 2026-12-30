@@ -3,7 +3,8 @@ import { MarkLast } from './BrandBits';
 import { builtInPicture } from './homeBanners';
 import './BannerMotion.css';
 
-const BannerMotion = lazy(() => import('./BannerMotion'));
+// Only decoration: if it can't load, the picture stays still.
+const BannerMotion = lazy(() => import('./BannerMotion').catch(() => ({ default: () => null })));
 
 // The home page's big banner: a picture with a card of words over its edge.
 // Also drawn as the preview in the back office (Website → Banners).
