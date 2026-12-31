@@ -32,17 +32,18 @@ const PERMISSION_LIST = [
   ['suppliers.edit', 'Production', 'Add and change suppliers', 'manager'],
   ['suppliers.order', 'Production', 'Make, send and cancel orders to suppliers', 'manager'],
   ['suppliers.passwords', 'Production', 'See supplier website passwords', 'owner'],
-  ['pricing.view', 'Pricing', 'See the price list, formulas and territories', 'manager'],
+  ['pricing.view', 'Pricing', 'See the price list and formulas', 'manager'],
   ['pricing.local', 'Pricing', 'Set a store’s own prices (within the allowed range)', 'manager'],
   ['pricing.formulas', 'Pricing', 'Change pricing categories and their formulas, and the price at each store', 'manager'],
   ['pricing.approve', 'Pricing', 'Approve prices, including a store’s own prices outside the allowed range', 'manager'],
-  ['territories.manage', 'Pricing', 'Add territories, choose their stores and set how far stores can move prices', 'owner'],
+  ['pricing.range', 'Pricing', 'Set how far stores can move prices (the lowest and highest formulas)', 'owner'],
   ['reports.view', 'Reports', 'See sales and website traffic reports', 'manager'],
   ['experiments.manage', 'Reports', 'Run A/B tests on the website', 'manager'],
   ['customers.manage', 'Customers', 'Customers, the mailing list and subscriptions', 'manager'],
   ['marketing.manage', 'Marketing', 'Discounts, texts, campaigns and socials', 'manager'],
   ['website.manage', 'Website', 'The home page banners, the order page layout and stores', 'manager'],
   ['devices.manage', 'Settings', 'Pair and remove store tablets and kiosks, and reset staff PINs', 'manager'],
+  ['territories.manage', 'Settings', 'Add territories and choose which stores are in them', 'owner'],
   ['users.manage', 'Settings', 'Add users and change their roles and permissions', 'owner'],
   ['connections.manage', 'Settings', 'Connections (QuickBooks and others)', 'owner'],
   ['site.setup', 'Settings', 'Site setup', 'owner']
@@ -53,7 +54,7 @@ const PERMISSION_LIST = [
 // company, never at a group or store (see lib/access.js).
 const COMPANY_ONLY = new Set([
   'tasks.rules', 'team.groups', 'notifications.team', 'production.link', 'catalog.edit', 'suppliers.edit', 'suppliers.passwords',
-  'pricing.formulas', 'territories.manage', 'experiments.manage', 'customers.manage', 'marketing.manage', 'website.manage',
+  'pricing.formulas', 'pricing.range', 'territories.manage', 'experiments.manage', 'customers.manage', 'marketing.manage', 'website.manage',
   'connections.manage', 'site.setup'
 ]);
 

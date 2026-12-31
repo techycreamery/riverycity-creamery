@@ -3,7 +3,7 @@ import PaneDivider from './PaneDivider';
 import { currency, shortDate } from './adminApi';
 import { uploadFile } from './MediaManager';
 
-// Reports → A/B tests: show visitors different versions of one thing on the
+// Website → A/B tests: show visitors different versions of one thing on the
 // website and see which leads to more orders. Each visitor keeps seeing the same
 // version. Ending a test can keep the winning version for everyone.
 

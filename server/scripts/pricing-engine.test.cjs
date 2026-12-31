@@ -13,6 +13,7 @@ const store = require('../lib/store');
 const catalog = require('../lib/catalog');
 const stores = require('../lib/stores');
 const pricing = require('../lib/pricingEngine');
+const territories = require('../lib/territories');
 const formula = require('../lib/priceFormula');
 const flavorPrices = require('../lib/flavorPrices');
 const items = store.collection('catalog_items');
@@ -80,7 +81,7 @@ test('a formula change waits for approval; approving changes what\'s charged and
 });
 
 test('older % settings become formulas that price the same', async () => {
-  const west = await pricing.createTerritory({ name: 'West', storeIds: [butte._id] });
+  const west = await territories.create({ name: 'West', storeIds: [butte._id] });
   // As they were saved before rules: +10% in West, +5% at Butte, ±5% in West, ±10% elsewhere.
   await store.collection('territories').update(west._id, { adjustmentPct: 10, bandPct: 5 });
   await store.collection('price_places').insert({ _id: `store:${butte._id}`, adjustmentPct: 5 });
@@ -99,11 +100,11 @@ test('older % settings become formulas that price the same', async () => {
   const home = find(await pricing.priceList({ storeId: missoula._id }), 'Vanilla', 'Pint');
   assert.equal(home.suggested, 8.95);
   assert.deepEqual([home.lowest, home.highest], [8.06, 9.85]);
-  await assert.rejects(pricing.createTerritory({ name: 'Other', storeIds: [butte._id] }), /already in West/);
+  await assert.rejects(territories.create({ name: 'west' }), /already a territory called/);
 });
 
 test('local prices: within the range apply at once, outside wait for approval', async () => {
-  const [west] = await pricing.listTerritories();
+  const [west] = await territories.list();
   const pint = find(await pricing.priceList({ storeId: butte._id }), 'Vanilla', 'Pint');
   const inside = await pricing.setLocalPrice({ place: `territory:${west._id}`, productId: vanilla._id, lineId: pint.lineId, price: 10.5, actor: 'Terry', canApprove: false });
   assert.equal(inside.status, 'approved');
@@ -123,9 +124,9 @@ test('local prices: within the range apply at once, outside wait for approval', 
 });
 
 test('company rules are formulas that know the store, city, state and groups', async () => {
-  const region = await pricing.createTerritory({ name: 'Mountain' });
-  const [west] = (await pricing.listTerritories()).filter((entry) => entry.name === 'West');
-  await pricing.updateTerritory(west._id, { parentId: region._id });
+  const region = await territories.create({ name: 'Mountain' });
+  const [west] = (await territories.list()).filter((entry) => entry.name === 'West');
+  await territories.update(west._id, { parentId: region._id });
   await pricing.setRule('adjust', 'if groups has "Mountain" and state = "MT" and city = "Butte" then base + 2 else base', 'Owner');
   const pint = async (id) => find(await pricing.priceList({ storeId: id }), 'Vanilla', 'Pint');
   assert.equal((await pint(butte._id)).suggested, 10.95);
@@ -155,8 +156,8 @@ test('a range that can’t be worked out means every local price needs approval'
 test('renaming a store or territory renames it in formulas; a missing one is pointed out', async () => {
   await pricing.setRule('adjust', '# "Butte" stays in notes\nif product = "Butte" then 1 else base * lookup(store, ["Butte", 1.05], 1) * lookup(territory, ["West", 1.1], 1)');
   await stores.update(butte._id, { name: 'Uptown "Butte"' });
-  const [west] = (await pricing.listTerritories()).filter((entry) => entry.name === 'West');
-  await pricing.updateTerritory(west._id, { name: 'Far West' });
+  const [west] = (await territories.list()).filter((entry) => entry.name === 'West');
+  await territories.update(west._id, { name: 'Far West' });
   const text = async () => (await pricing.listRules()).find((rule) => rule._id === 'adjust').formula;
   assert.equal(await text(), '# "Butte" stays in notes\nif product = "Butte" then 1 else base * lookup(store, [\'Uptown "Butte"\', 1.05], 1) * lookup(territory, ["Far West", 1.1], 1)');
   assert.equal(find(await pricing.priceList({ storeId: butte._id }), 'Vanilla', 'Pint').suggested, 10.95);
@@ -166,7 +167,7 @@ test('renaming a store or territory renames it in formulas; a missing one is poi
 });
 
 test('people limited to a territory only get its stores', async () => {
-  const [west] = (await pricing.listTerritories()).filter((entry) => entry.name === 'Far West');
+  const [west] = (await territories.list()).filter((entry) => entry.name === 'Far West');
   assert.deepEqual(await pricing.storesFor({ role: 'manager', territoryIds: [west._id] }), [butte._id]);
   assert.equal((await pricing.storesFor({ role: 'manager', territoryIds: [] })).length, 2);
   assert.equal((await pricing.storesFor({ role: 'owner', territoryIds: [west._id] })).length, 2);

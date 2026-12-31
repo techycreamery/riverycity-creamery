@@ -344,7 +344,7 @@ function BannersPanel({ request, authHeaders }) {
           <button type="button" className="admin-button admin-button-primary" onClick={() => open(newForm())}>+ New banner</button>
         </div>
         <p className="admin-muted">The top of the home page through the year. Open one to change its picture, words or dates.</p>
-        {tested ? <p className="messages-locked">An A/B test is changing the home page’s words or picture, so visitors may see its version instead of what’s here. See Reports → A/B tests.</p> : null}
+        {tested ? <p className="messages-locked">An A/B test is changing the home page’s words or picture, so visitors may see its version instead of what’s here. See Website → A/B tests.</p> : null}
         {error && !form ? <p className="account-error" role="alert">{error}</p> : null}
         <div className="admin-rows">
           {rows.map(({ id, change, spans }) => {

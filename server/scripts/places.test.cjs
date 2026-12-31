@@ -18,6 +18,7 @@ process.env.ADMIN_TOKEN_SECRET = crypto.randomBytes(24).toString('hex');
 const express = require('express');
 const stores = require('../lib/stores');
 const pricing = require('../lib/pricingEngine');
+const territories = require('../lib/territories');
 const places = require('../lib/places');
 const access = require('../lib/access');
 const permissions = require('../lib/permissions');
@@ -55,8 +56,8 @@ before(async () => {
   const hours = Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map((day) => [day, { closed: false, open: '12:00', close: '22:00' }]));
   ids.lakewood = (await stores.create({ name: 'Lakewood', address: { city: 'Lakewood', state: 'CO' }, hours, pickup: true, active: true }))._id;
   ids.boulder = (await stores.create({ name: 'Boulder', address: { city: 'Boulder', state: 'CO' }, hours, pickup: true, active: true }))._id;
-  ids.region = (await pricing.createTerritory({ name: 'Front Range', level: 'Region', storeIds: [] }))._id;
-  ids.denver = (await pricing.createTerritory({ name: 'Denver', level: 'Territory', parentId: ids.region, storeIds: [ids.lakewood, ids.boulder] }))._id;
+  ids.region = (await territories.create({ name: 'Front Range', level: 'Region', storeIds: [] }))._id;
+  ids.denver = (await territories.create({ name: 'Denver', level: 'Territory', parentId: ids.region, storeIds: [ids.lakewood, ids.boulder] }))._id;
 
   const app = express();
   app.use(express.json());
@@ -92,7 +93,7 @@ test('the tree: company, region, territory, stores; loops and deleted parents ar
   assert.deepEqual((await places.storesUnder(`group:${ids.region}`)).sort(), [ids.lakewood, ids.boulder].sort());
   assert.ok(await places.covers('company', `store:${ids.boulder}`));
   assert.ok(!(await places.covers(`store:${ids.lakewood}`, `group:${ids.denver}`)));
-  await assert.rejects(pricing.updateTerritory(ids.region, { parentId: ids.denver }), /inside itself/);
+  await assert.rejects(territories.update(ids.region, { parentId: ids.denver }), /inside itself/);
   const list = await places.list();
   assert.deepEqual(list.map((entry) => entry.name), ['All of Steel Barrel', 'Front Range', 'Denver', 'Boulder', 'Lakewood', 'Steel Barrel Creamery Missoula']);
 });
@@ -210,9 +211,18 @@ test('website-wide reports only from the whole-company view', async () => {
 });
 
 test('deleting a group keeps its people, one level up', async () => {
-  await pricing.removeTerritory(ids.denver);
+  await territories.remove(ids.denver);
   const fran = await staffUsers.users.get(ids.franchisee);
   assert.deepEqual(fran.assignments, [{ place: `group:${ids.region}`, role: 'owner' }]);
   const { nodes } = await places.load();
-  assert.equal(nodes.get(`store:${ids.boulder}`).parent, 'company');
+  assert.equal(nodes.get(`store:${ids.boulder}`).parent, `group:${ids.region}`);
+});
+
+test('people at a territory right under the company never end up with a role everywhere', async () => {
+  const solo = await territories.create({ name: 'Solo' });
+  const gus = await person('gus@example.invalid', 'Gus', [{ place: `group:${solo._id}`, role: 'owner' }]);
+  await assert.rejects(territories.remove(solo._id), /Gus works at Solo/);
+  assert.deepEqual((await staffUsers.users.get(gus._id)).assignments, [{ place: `group:${solo._id}`, role: 'owner' }]);
+  // Missoula has no territory here, so its people would move to the whole company.
+  await assert.rejects(stores.remove(ids.missoula), /works? at .*Missoula/);
 });

@@ -389,7 +389,7 @@ function OrderSection({
   openPartyBoxBuilder
 }) {
   // The ?filter= from the link; checked against the filters once the layout loads.
-  // Without one, an A/B test (Reports → A/B tests) can choose the starting filter and sort.
+  // Without one, an A/B test (Website → A/B tests) can choose the starting filter and sort.
   const linkFilter = useMemo(() => new URLSearchParams(window.location.search).get('filter') || '', []);
   const testFilter = useSlot('order.filter', 'All');
   const testSort = useSlot('order.sort', '');

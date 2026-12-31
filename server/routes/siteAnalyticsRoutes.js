@@ -1,5 +1,5 @@
 // Website traffic and A/B tests: the site's side (config and events, no sign-in)
-// and the back office's side (Reports → Traffic and Reports → A/B tests).
+// and the back office's side (Reports → Traffic and Website → A/B tests).
 const express = require('express');
 const analytics = require('../lib/siteAnalytics');
 const googleData = require('../lib/googleAnalyticsData');

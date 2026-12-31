@@ -20,7 +20,7 @@ const express = require('express');
 const store = require('../lib/store');
 const catalog = require('../lib/catalog');
 const stores = require('../lib/stores');
-const pricing = require('../lib/pricingEngine');
+const territories = require('../lib/territories');
 const staffUsers = require('../lib/staffUsers');
 const storeStock = require('../lib/storeStock');
 const stock = require('../lib/inventory');
@@ -51,7 +51,7 @@ before(async () => {
   ids.missoula = (await stores.list())[0]._id;
   const hours = Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map((day) => [day, { closed: false, open: '12:00', close: '22:00' }]));
   ids.lakewood = (await stores.create({ name: 'Lakewood', address: { street: '1 Main St', city: 'Lakewood', state: 'CO' }, hours, pickup: true, active: true }))._id;
-  ids.denver = (await pricing.createTerritory({ name: 'Denver', storeIds: [ids.lakewood] }))._id;
+  ids.denver = (await territories.create({ name: 'Denver', storeIds: [ids.lakewood] }))._id;
   ids.supplier = (await store.collection('suppliers').insert({ name: 'Dairy Co', orderMethod: 'email', orderEmail: 'orders@example.invalid', deliveryDays: [], accountNumber: 'A-1' }))._id;
 
   const all = [];

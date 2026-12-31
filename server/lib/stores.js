@@ -155,9 +155,12 @@ async function remove(id) {
   const places = require('./places');
   const { nodes } = await places.load();
   const parentKey = nodes.get(places.storeKey(id))?.parent || places.COMPANY;
+  const staff = require('./staffUsers');
+  if (parentKey === places.COMPANY) await staff.checkNobodyAt(places.storeKey(id), all.find((entry) => entry._id === String(id))?.name || 'that store');
   await stores.remove(id);
+  await require('./territories').storeRemoved(String(id));
   places.changed();
-  await require('./staffUsers').movePlace(places.storeKey(id), parentKey);
+  await staff.movePlace(places.storeKey(id), parentKey);
 }
 
 // ---- Hours ----
@@ -295,6 +298,7 @@ async function publicList() {
 }
 
 module.exports = {
+  check: cleanStore,
   DAYS,
   list,
   get,

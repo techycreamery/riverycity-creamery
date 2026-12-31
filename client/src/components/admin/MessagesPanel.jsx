@@ -23,7 +23,7 @@ function MessagesPanel({ request, onOpenOrder, refreshKey }) {
   return (
     <div className="admin-card">
       <div className="admin-panel-head">
-        <h2>Messages</h2>
+        <h2>Sent messages</h2>
         <button type="button" className="admin-link-button" onClick={load}>
           Refresh
         </button>

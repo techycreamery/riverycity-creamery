@@ -1,6 +1,9 @@
 const express = require('express');
 const stores = require('../lib/stores');
-const { can } = require('../lib/adminAuth');
+const territories = require('../lib/territories');
+const staffUsers = require('../lib/staffUsers');
+const { assignmentsOf } = require('../lib/access');
+const { can, allows } = require('../lib/adminAuth');
 
 // Stores: public list for the site, and the back office's Stores section.
 const handle = (fn) => async (req, res) => {
@@ -30,14 +33,28 @@ const admin = express.Router();
 admin.use(require('./deliveryMapRoutes'));
 
 admin.get('/stores', can(), handle(async (req, res) => {
-  res.json({ stores: await stores.list() });
+  const [storeList, groups] = await Promise.all([stores.list(), territories.list()]);
+  // Who works at each territory is for the people who manage them.
+  const people = allows(req, 'territories.manage') ? await staffUsers.list() : [];
+  res.json({
+    stores: storeList.map((entry) => ({ ...entry, territoryId: groups.find((group) => (group.storeIds || []).includes(entry._id))?._id || '' })),
+    territories: groups.map(({ _id, name, level, parentId, storeIds }) => ({
+      _id, name, level: level || 'Territory', parentId: parentId || '', storeIds: storeIds || [],
+      people: people.filter((user) => assignmentsOf(user).some((entry) => entry.place === `group:${_id}`)).map((user) => user.name || user.email)
+    }))
+  });
 }));
 
-// A new store starts with the Low at / Fill to levels of the store named in
+// Every store is in a territory: body.territoryId, or body.newTerritory (a name) to
+// start one. A new store starts with the Low at / Fill to levels of the store named in
 // copyLevelsFrom (the home store when it's left out; '' for none).
 admin.post('/stores', can('website.manage'), handle(async (req, res) => {
   const body = req.body || {};
+  if (body.newTerritory && !allows(req, 'territories.manage')) return res.status(403).json({ error: 'Ask an owner to add the territory first.' });
+  stores.check(body);
+  const putIn = await territories.choose(body);
   const store = await stores.create(body);
+  await putIn(store._id);
   const storeStock = require('../lib/storeStock');
   const from = body.copyLevelsFrom === undefined ? await storeStock.homeStoreId() : String(body.copyLevelsFrom || '');
   let levels = null;
@@ -55,11 +72,34 @@ admin.post('/stores/:id/copy-levels', can('website.manage'), handle(async (req, 
 }));
 
 admin.patch('/stores/:id', can('website.manage'), handle(async (req, res) => {
-  res.json({ store: await stores.update(req.params.id, req.body || {}) });
+  const body = req.body || {};
+  const now = (await territories.ofStore(req.params.id))?._id || '';
+  const moving = Boolean(body.newTerritory) || (body.territoryId !== undefined && body.territoryId !== now);
+  let putIn = null;
+  if (allows(req, 'territories.manage')) {
+    if (moving || !now) putIn = await territories.choose(body);
+  } else if (moving) return res.status(403).json({ error: 'Only people who manage territories can move a store to another one.' });
+  const store = await stores.update(req.params.id, body);
+  if (putIn) await putIn(store._id);
+  res.json({ store });
 }));
 
 admin.delete('/stores/:id', can('website.manage'), handle(async (req, res) => {
   await stores.remove(req.params.id);
+  res.json({ ok: true });
+}));
+
+// ---- Territories ----
+admin.post('/territories', can('territories.manage'), handle(async (req, res) => {
+  res.status(201).json({ territory: await territories.create(req.body || {}) });
+}));
+
+admin.patch('/territories/:id', can('territories.manage'), handle(async (req, res) => {
+  res.json({ territory: await territories.update(req.params.id, req.body || {}) });
+}));
+
+admin.delete('/territories/:id', can('territories.manage'), handle(async (req, res) => {
+  await territories.remove(req.params.id);
   res.json({ ok: true });
 }));
 

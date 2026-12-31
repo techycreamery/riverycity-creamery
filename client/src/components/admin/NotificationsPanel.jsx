@@ -392,7 +392,7 @@ function NotificationsPanel({ request }) {
                         {label}
                       </label>
                     ))}
-                    {form.recipients.type === 'groups' && !groups.length ? <small>No groups yet. Make them under Groups.</small> : null}
+                    {form.recipients.type === 'groups' && !groups.length ? <small>No groups yet. Make them under Team groups.</small> : null}
                   </span>
                 ) : null}
                 <label className="notif-check">

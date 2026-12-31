@@ -12,7 +12,7 @@ process.env.MONGODB_URI = '';
 process.env.NOTIFICATIONS_ENABLED = '';
 
 const stores = require('../lib/stores');
-const pricing = require('../lib/pricingEngine');
+const territories = require('../lib/territories');
 const places = require('../lib/places');
 const scorecard = require('../lib/storeScorecard');
 
@@ -25,8 +25,8 @@ before(async () => {
   ids.missoula = (await stores.list())[0]._id;
   ids.lakewood = (await stores.create({ name: 'Lakewood', address: { city: 'Lakewood', state: 'CO' }, hours, pickup: true, active: true }))._id;
   ids.boulder = (await stores.create({ name: 'Boulder', address: { city: 'Boulder', state: 'CO' }, hours, pickup: true, active: true }))._id;
-  ids.denver = (await pricing.createTerritory({ name: 'Denver', storeIds: [ids.lakewood, ids.boulder] }))._id;
-  ids.montana = (await pricing.createTerritory({ name: 'Montana', storeIds: [ids.missoula] }))._id;
+  ids.denver = (await territories.create({ name: 'Denver', storeIds: [ids.lakewood, ids.boulder] }))._id;
+  ids.montana = (await territories.create({ name: 'Montana', storeIds: [ids.missoula] }))._id;
   places.changed?.();
 });
 

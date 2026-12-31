@@ -82,7 +82,7 @@ function GroupsPanel({ request, team, groups, onChanged }) {
       </form>
 
       <div className="admin-card">
-        <h2>Groups</h2>
+        <h2>Team groups</h2>
         <p className="admin-muted">Assign a task to a group and anyone in it can take it. Each group has its own room in Team Chat, and typing @ plus the group's name tags everyone in it.</p>
         {!groups.length ? <p className="admin-muted">No groups yet.</p> : null}
         <div className="admin-rows">

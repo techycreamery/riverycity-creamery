@@ -1,4 +1,4 @@
-// Website traffic and A/B tests (Reports → Traffic, Reports → A/B tests).
+// Website traffic and A/B tests (Reports → Traffic, Website → A/B tests).
 //
 // Traffic: the site sends small events (a page view, adding to the cart, starting
 // checkout, an order placed) with a random visitor id kept in the browser. No

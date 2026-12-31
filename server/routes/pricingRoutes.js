@@ -1,5 +1,6 @@
 const express = require('express');
 const pricing = require('../lib/pricingEngine');
+const territories = require('../lib/territories');
 const staffUsers = require('../lib/staffUsers');
 const { can, allows, actorName } = require('../lib/adminAuth');
 
@@ -28,7 +29,7 @@ async function checkPlace(req, place) {
   const [kind, id] = String(place || '').split(':');
   if (kind === 'store' && allowed.includes(id)) return;
   if (kind === 'territory') {
-    const territory = (await pricing.listTerritories()).find((entry) => entry._id === id);
+    const territory = (await territories.list()).find((entry) => entry._id === id);
     if (territory && (territory.storeIds || []).length && territory.storeIds.every((storeId) => allowed.includes(storeId))) return;
   }
   throw fail("You can only set prices for your own territory's stores.", 403);
@@ -61,7 +62,7 @@ router.get('/pricing', can('pricing.view'), handle(async (req, res) => {
       local: allows(req, 'pricing.local'),
       formulas: allows(req, 'pricing.formulas'),
       approve: allows(req, 'pricing.approve'),
-      territories: allows(req, 'territories.manage'),
+      range: allows(req, 'pricing.range'),
       wholeCompany: allowed.length === ctx.stores.length
     }
   });
@@ -143,25 +144,11 @@ router.post('/pricing/assign', can('pricing.formulas'), handle(async (req, res) 
 }));
 
 // ---- Company rules ----
-// How far stores can move prices is set by whoever manages territories.
-router.put('/pricing/rules/:id', can('pricing.formulas', 'territories.manage'), handle(async (req, res) => {
-  const needs = req.params.id === 'adjust' ? 'pricing.formulas' : 'territories.manage';
+// How far stores can move prices has a permission of its own.
+router.put('/pricing/rules/:id', can('pricing.formulas', 'pricing.range'), handle(async (req, res) => {
+  const needs = req.params.id === 'adjust' ? 'pricing.formulas' : 'pricing.range';
   if (!allows(req, needs)) throw fail('You don’t have permission to change this formula.', 403);
   res.json({ rule: await pricing.setRule(req.params.id, req.body?.formula, actorName(req)) });
-}));
-
-// ---- Territories ----
-router.post('/pricing/territories', can('territories.manage'), handle(async (req, res) => {
-  res.status(201).json({ territory: await pricing.createTerritory(req.body || {}) });
-}));
-
-router.patch('/pricing/territories/:id', can('territories.manage'), handle(async (req, res) => {
-  res.json({ territory: await pricing.updateTerritory(req.params.id, req.body || {}) });
-}));
-
-router.delete('/pricing/territories/:id', can('territories.manage'), handle(async (req, res) => {
-  await pricing.removeTerritory(req.params.id);
-  res.json({ ok: true });
 }));
 
 // ---- Local prices ----

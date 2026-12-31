@@ -72,7 +72,13 @@ test('stores: the Missoula shop is there to start, and staff manage stores', asy
   assert.match(bad.body.error, /Monday: closing time must be after opening time/);
   assert.equal((await call('POST', '/api/admin/stores', { name: 'No City', hours: weekHours() }, ownerToken)).status, 400);
 
+  const homeless = await call('POST', '/api/admin/stores', { name: 'Nowhere', address: { city: 'Missoula' }, hours: weekHours() }, ownerToken);
+  assert.equal(homeless.status, 400);
+  assert.match(homeless.body.error, /Choose the territory/);
+  assert.equal((await call('GET', '/api/admin/stores', null, ownerToken)).body.stores.length, 1);
+
   const created = await call('POST', '/api/admin/stores', {
+    newTerritory: 'Western Montana',
     name: 'Steel Barrel Southgate',
     address: { street: '2901 Brooks St', city: 'Missoula', state: 'MT', zip: '59801' },
     phone: '(406) 555-0199',
@@ -158,6 +164,29 @@ test('stores: staff orders check hours unless staff choose outside hours', async
   const open = await fetch(`http://127.0.0.1:${server.address().port}/api/orders/${allowed.body.order.id}`);
   assert.equal(open.status, 404);
   assert.doesNotMatch(await open.text(), /4065550123/);
+});
+
+test('every store is in one territory, and one that is in use can’t be deleted', async () => {
+  const look = async () => (await call('GET', '/api/admin/stores', null, ownerToken)).body;
+  let { stores: [first, second], territories: [west] } = await look();
+  assert.equal(second.territoryId, west._id);
+  assert.equal(first.territoryId, '');
+  // The first store came before territories: whoever manages them has to choose one.
+  assert.match((await call('PATCH', `/api/admin/stores/${first._id}`, { phone: '(406) 218-6410' }, ownerToken)).body.error, /Choose the territory/);
+  assert.equal((await call('PATCH', `/api/admin/stores/${first._id}`, { territoryId: west._id }, ownerToken)).status, 200);
+  assert.equal((await call('PATCH', `/api/admin/stores/${first._id}`, { phone: '(406) 218-6410' }, ownerToken)).status, 200);
+  assert.equal((await look()).territories[0].storeIds.length, 2);
+
+  assert.match((await call('PATCH', `/api/admin/territories/${west._id}`, { storeIds: [first._id] }, ownerToken)).body.error, /Southgate needs a territory/);
+  assert.match((await call('DELETE', `/api/admin/territories/${west._id}`, null, ownerToken)).body.error, /Move the stores/);
+  // A new territory takes the stores it's given out of the one they were in.
+  const south = (await call('POST', '/api/admin/territories', { name: 'South', parentId: west._id, storeIds: [second._id] }, ownerToken)).body.territory;
+  let now = await look();
+  assert.deepEqual(now.territories.map((entry) => [entry.name, entry.storeIds]), [['South', [second._id]], ['Western Montana', [first._id]]]);
+  // Deleted, its stores go to the group around it.
+  assert.equal((await call('DELETE', `/api/admin/territories/${south._id}`, null, ownerToken)).status, 200);
+  now = await look();
+  assert.deepEqual([...now.territories[0].storeIds].sort(), [first._id, second._id].sort());
 });
 
 test('stores: the last active store can\'t be switched off or removed', async () => {

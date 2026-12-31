@@ -21,9 +21,9 @@
 
 const store = require('./store');
 const formula = require('./priceFormula');
+const territories = require('./territories');
 
 const categories = store.collection('pricing_categories');
-const territories = store.collection('territories');
 const rulesSaved = store.collection('pricing_rules'); // { _id: rule id, formula }
 const placeSettings = store.collection('price_places'); // older % settings; see formulasFromSettings
 const localPrices = store.collection('local_prices');
@@ -130,7 +130,7 @@ function formulasFromSettings({ territories: groups, places, stores: storeList }
 }
 
 async function listRules(given) {
-  const [saved, groups, places, storeList] = await Promise.all([rulesSaved.list(), given?.territories || listTerritories(), placeSettings.list(), given?.stores || require('./stores').list()]);
+  const [saved, groups, places, storeList] = await Promise.all([rulesSaved.list(), given?.territories || territories.list(), placeSettings.list(), given?.stores || require('./stores').list()]);
   const fromSettings = formulasFromSettings({ territories: groups, places, stores: storeList });
   return Object.entries(RULES).map(([id, rule]) => ({ _id: id, label: rule.label, help: rule.help, formula: saved.find((entry) => entry._id === id)?.formula ?? fromSettings[id] }));
 }
@@ -172,53 +172,8 @@ function unknownPlaces(source, { stores: storeList, territories: groups }) {
   }
 }
 
-// ---- Territories ----
-async function listTerritories() {
-  return (await territories.list()).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-async function cleanTerritory(input, selfId) {
-  const name = clean(input.name, 60);
-  if (!name) throw fail('Give the territory a name.');
-  const all = await listTerritories();
-  if (all.some((entry) => entry._id !== selfId && entry.name.toLowerCase() === name.toLowerCase())) throw fail(`There's already a territory called "${name}".`);
-  const storeIds = [...new Set((Array.isArray(input.storeIds) ? input.storeIds : []).map(String))];
-  const storeList = await require('./stores').list();
-  for (const id of storeIds) if (!storeList.some((entry) => entry._id === id)) throw fail('One of those stores no longer exists.');
-  for (const other of all) {
-    if (other._id === selfId) continue;
-    const clash = storeIds.find((id) => (other.storeIds || []).includes(id));
-    if (clash) throw fail(`${storeList.find((entry) => entry._id === clash)?.name || 'A store'} is already in ${other.name}. A store can be in one territory.`);
-  }
-  // Where it sits in the tree of places (lib/places.js): inside another group, or under the company.
-  const parentId = await require('./places').checkParent(selfId, String(input.parentId || ''));
-  const level = clean(input.level, 30) || 'Territory';
-  return { name, storeIds, parentId, level };
-}
-
-async function createTerritory(input = {}) {
-  const saved = await territories.insert(await cleanTerritory(input));
-  require('./places').changed();
-  return saved;
-}
-
-async function updateTerritory(id, input = {}) {
-  const current = await territories.get(id);
-  if (!current) throw fail('That territory no longer exists.', 404);
-  const saved = await territories.update(id, await cleanTerritory({ ...current, ...input }, id));
-  await placeRenamed('territory', current.name, saved.name);
-  require('./places').changed();
-  return saved;
-}
-
-async function removeTerritory(id) {
-  // Groups inside it move up to its parent.
-  const current = await territories.get(id);
-  for (const child of (await territories.list()).filter((entry) => entry.parentId === id)) await territories.update(child._id, { parentId: current?.parentId || '' });
-  const parentKey = current?.parentId ? `group:${current.parentId}` : 'company';
-  await territories.remove(id);
-  require('./places').changed();
-  await require('./staffUsers').movePlace(`group:${id}`, parentKey);
+// A territory was deleted (lib/territories.js): its local prices go too.
+async function territoryRemoved(id) {
   for (const entry of (await localPrices.list()).filter((price) => price.place === `territory:${id}`)) await localPrices.remove(entry._id);
 }
 
@@ -285,7 +240,7 @@ async function loadContext() {
   const described = catalog.describe(items).filter((item) => item.type === 'sellable');
   const [cats, terrs, locals, approvals, storeList, productCats] = await Promise.all([
     listCategories(),
-    listTerritories(),
+    territories.list(),
     localPrices.list(),
     approved.list(),
     require('./stores').list(),
@@ -559,10 +514,7 @@ module.exports = {
   createCategory,
   updateCategory,
   removeCategory,
-  listTerritories,
-  createTerritory,
-  updateTerritory,
-  removeTerritory,
+  territoryRemoved,
   NAMES,
   RULES,
   listRules,

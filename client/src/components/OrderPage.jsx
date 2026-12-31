@@ -14,7 +14,7 @@ function OrderPage({
   openPartyBoxBuilder,
   cartCount = 0
 }) {
-  // A/B tests (Reports → A/B tests) can change these words.
+  // A/B tests (Website → A/B tests) can change these words.
   const headline = useSlot('order.headline', 'Build your order and send it straight to the creamery.');
   const copy = useSlot('order.copy', 'Choose pickup or local delivery in Missoula, add notes for cakes or party packs, and submit everything in one place.');
   return (

@@ -21,7 +21,7 @@ process.env.STAFF_PIN = '8642';
 
 const express = require('express');
 const stores = require('../lib/stores');
-const pricing = require('../lib/pricingEngine');
+const territories = require('../lib/territories');
 const staffUsers = require('../lib/staffUsers');
 const orders = require('../lib/orders');
 const devices = require('../lib/devices');
@@ -55,7 +55,7 @@ before(async () => {
   ids.missoula = (await stores.list())[0]._id;
   const hours = Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map((day) => [day, { closed: false, open: '00:00', close: '23:59' }]));
   ids.lakewood = (await stores.create({ name: 'Lakewood', address: { city: 'Lakewood', state: 'CO' }, hours, pickup: true, active: true }))._id;
-  await pricing.createTerritory({ name: 'Denver', storeIds: [ids.lakewood] });
+  await territories.create({ name: 'Denver', storeIds: [ids.lakewood] });
   ids.homeOrder = String((await order(ids.missoula, 'Mia'))._id);
   ids.lakeOrder = String((await order(ids.lakewood, 'Leo'))._id);
 

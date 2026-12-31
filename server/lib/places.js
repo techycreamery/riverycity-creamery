@@ -4,7 +4,7 @@
 //     group:<id>                 a grouping of stores, any depth (e.g. Region → Territory)
 //       store:<id>               one shop
 //
-// Groups are the pricing engine's territories (collection `territories`): each
+// Groups are the territories (lib/territories.js, collection `territories`): each
 // can sit inside another group (parentId) and has a level name ("Territory",
 // "Region"…). A store belongs to at most one group (territory.storeIds); a store
 // in no group, and a group with no parent, sit directly under the company.

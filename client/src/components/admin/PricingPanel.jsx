@@ -8,7 +8,6 @@ import { currency, shortDate } from './adminApi';
 const VIEWS = [
   ['prices', 'Prices'],
   ['formulas', 'Formulas'],
-  ['territories', 'Territories'],
   ['waiting', 'Waiting & history']
 ];
 
@@ -502,7 +501,7 @@ function PreviewRows({ title, preview, fromLabel, data, storeId, setStoreId }) {
 
 // A company rule: one formula that runs for every product at every store.
 function RuleEditor({ rule, data, request, onSaved, onClose }) {
-  const locked = !(rule._id === 'adjust' ? data.can.formulas : data.can.territories);
+  const locked = !(rule._id === 'adjust' ? data.can.formulas : data.can.range);
   const [text, setText] = useState(rule.formula);
   const [storeId, setStoreId] = useState(data.storeId);
   const [state, setState] = useState({ busy: false, error: '' });
@@ -729,7 +728,7 @@ function FormulasView({ data, request, reload }) {
       </div>
       <div className="admin-card">
         <h2>Company rules</h2>
-        <p className="admin-muted">These run for every product at every store, after its own formula.</p>
+        <p className="admin-muted">These run for every product at every store, after its own formula. They can name a store or a territory; those are set up in <a href="#Stores">Settings → Stores &amp; territories</a>.</p>
         <div className="admin-rows">
           {data.rules.map((entry) =>
             rule === entry._id ? (
@@ -744,159 +743,13 @@ function FormulasView({ data, request, reload }) {
                 </span>
                 <span className="admin-row-side">
                   <button type="button" className="admin-link-button" onClick={() => setRule(entry._id)}>
-                    {(entry._id === 'adjust' ? data.can.formulas : data.can.territories) ? 'Edit' : 'See formula'}
+                    {(entry._id === 'adjust' ? data.can.formulas : data.can.range) ? 'Edit' : 'See formula'}
                   </button>
                 </span>
               </article>
             )
           )}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function TerritoryForm({ territory, data, request, onSaved, onCancel }) {
-  const [form, setForm] = useState({ name: territory.name || '', level: territory.level || 'Territory', parentId: territory.parentId || '', storeIds: territory.storeIds || [] });
-  // Groups it can sit inside: any other group except ones inside this one.
-  const insideOf = (id, target) => {
-    for (let at = data.territories.find((entry) => entry._id === id), guard = 0; at && guard < 20; at = data.territories.find((entry) => entry._id === at.parentId), guard += 1) {
-      if (at._id === target) return true;
-    }
-    return false;
-  };
-  const parents = data.territories.filter((entry) => !territory._id || (entry._id !== territory._id && !insideOf(entry._id, territory._id)));
-  const [error, setError] = useState('');
-  const elsewhere = (storeId) => data.territories.find((entry) => entry._id !== territory._id && (entry.storeIds || []).includes(storeId));
-  const save = async () => {
-    setError('');
-    try {
-      if (territory._id) await request(`/pricing/territories/${territory._id}`, { method: 'PATCH', body: form });
-      else await request('/pricing/territories', { method: 'POST', body: form });
-      onSaved(territory._id ? 'Saved. Any price it changes waits for approval under Prices.' : 'Territory added.');
-    } catch (saveError) {
-      setError(saveError.message);
-    }
-  };
-  return (
-    <div className="pricing-territory-form">
-      <div className="pricing-formula-fields">
-        <label>
-          Name
-          <input value={form.name} maxLength={60} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Western Montana" />
-        </label>
-        <label>
-          Kind of group
-          <input value={form.level} maxLength={30} list="place-levels" onChange={(event) => setForm({ ...form, level: event.target.value })} placeholder="Territory" />
-          <datalist id="place-levels">
-            <option value="Territory" />
-            <option value="Region" />
-            <option value="District" />
-            <option value="Franchise" />
-          </datalist>
-        </label>
-        <label>
-          Inside
-          <select value={form.parentId} onChange={(event) => setForm({ ...form, parentId: event.target.value })}>
-            <option value="">All of Steel Barrel</option>
-            {parents.map((entry) => (
-              <option key={entry._id} value={entry._id}>{entry.name}{entry.level ? ` (${entry.level})` : ''}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <fieldset className="pricing-stores-pick">
-        <legend>Stores in it</legend>
-        {data.allStores.map((entry) => (
-          <label key={entry._id} className="permission-item">
-            <input
-              type="checkbox"
-              checked={form.storeIds.includes(entry._id)}
-              onChange={() => setForm({ ...form, storeIds: form.storeIds.includes(entry._id) ? form.storeIds.filter((id) => id !== entry._id) : [...form.storeIds, entry._id] })}
-            />
-            <span>
-              {entry.name}
-              {elsewhere(entry._id) ? <span className="admin-muted"> · in {elsewhere(entry._id).name}</span> : null}
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      {error ? <p className="account-error">{error}</p> : null}
-      <div className="pricing-actions">
-        <button type="button" className="button button-primary" onClick={save}>
-          {territory._id ? 'Save Territory' : 'Add Territory'}
-        </button>
-        <button type="button" className="admin-link-button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function TerritoriesView({ data, request, reload }) {
-  const [editing, setEditing] = useState(null);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const run = async (fn, text) => {
-    setError('');
-    try {
-      await fn();
-      setMessage(text);
-      reload();
-    } catch (runError) {
-      setError(runError.message);
-    }
-  };
-  const saved = (text) => {
-    setEditing(null);
-    setMessage(text);
-    reload();
-  };
-  return (
-    <div className="admin-card">
-      <div className="pricing-toolbar">
-        <h2>Territories &amp; groups</h2>
-        {data.can.territories && !editing ? (
-          <button type="button" className="button button-primary" onClick={() => setEditing({})}>
-            Add Territory
-          </button>
-        ) : null}
-      </div>
-      <p className="admin-muted">A territory groups stores, usually run by one owner. Groups can sit inside other groups (a region of territories); sales roll up through them, and people given a role at a group work at every store inside it. To price by territory, use its name in a formula under Formulas.</p>
-      {message ? <p className="admin-note">{message}</p> : null}
-      {error ? <p className="account-error">{error}</p> : null}
-      {editing && !editing._id ? <TerritoryForm territory={editing} data={data} request={request} onSaved={saved} onCancel={() => setEditing(null)} /> : null}
-      <div className="admin-rows">
-        {data.territories.map((territory) =>
-          editing?._id === territory._id ? (
-            <TerritoryForm key={territory._id} territory={territory} data={data} request={request} onSaved={saved} onCancel={() => setEditing(null)} />
-          ) : (
-            <article key={territory._id} className="admin-row admin-row-static">
-              <span className="admin-row-main">
-                <strong>
-                  {territory.name}
-                  {territory.level && territory.level !== 'Territory' ? <span className="admin-muted"> · {territory.level}</span> : null}
-                </strong>
-                {territory.parentId ? <span className="admin-muted">Inside {data.territories.find((entry) => entry._id === territory.parentId)?.name || 'another group'}</span> : null}
-                <span className="admin-muted">{(territory.storeIds || []).map((id) => data.allStores.find((entry) => entry._id === id)?.name).filter(Boolean).join(', ') || 'No stores yet'}</span>
-              </span>
-              <span className="admin-row-side">
-                {data.can.territories ? (
-                  <button type="button" className="admin-link-button" onClick={() => setEditing(territory)}>
-                    Edit
-                  </button>
-                ) : null}
-                {data.can.territories ? (
-                  <button type="button" className="admin-link-button" onClick={() => window.confirm(`Delete ${territory.name}? Its local prices are removed too.`) && run(() => request(`/pricing/territories/${territory._id}`, { method: 'DELETE' }), 'Territory deleted.')}>
-                    Delete
-                  </button>
-                ) : null}
-              </span>
-            </article>
-          )
-        )}
-        {!data.territories.length ? <p className="admin-muted">No territories yet.</p> : null}
       </div>
     </div>
   );
@@ -1012,7 +865,6 @@ function PricingPanel({ request }) {
       {error ? <p className="account-error">{error}</p> : null}
       {view === 'prices' ? <PricesView data={data} request={request} reload={load} storeId={storeId || data.storeId} setStoreId={setStoreId} /> : null}
       {view === 'formulas' ? <FormulasView data={data} request={request} reload={load} /> : null}
-      {view === 'territories' ? <TerritoriesView key={JSON.stringify(data.stores)} data={data} request={request} reload={load} /> : null}
       {view === 'waiting' ? <WaitingView data={data} request={request} reload={load} /> : null}
     </div>
   );

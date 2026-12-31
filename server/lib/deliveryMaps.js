@@ -142,7 +142,7 @@ function storeAddress(storeDoc) {
 
 function needStoreAddress(storeDoc) {
   const line = storeAddress(storeDoc);
-  if (!line) throw fail(`Add ${storeDoc?.name || 'the store'}'s street address in Settings → Stores to see distances and routes.`, 409, 'store-address');
+  if (!line) throw fail(`Add ${storeDoc?.name || 'the store'}'s street address in Settings → Stores & territories to see distances and routes.`, 409, 'store-address');
   return line;
 }
 
@@ -240,7 +240,7 @@ async function measure(storeDoc, addresses) {
     const places = await Promise.all(addresses.map((address) => (address ? locate(key, address) : null)));
     results = places.map((place, index) => ({ ...blank[index], location: place ? { lat: place.lat, lng: place.lng } : null, approximate: Boolean(place?.approximate), notFound: Boolean(addresses[index]) && !place }));
     const home = await locate(key, needStoreAddress(storeDoc));
-    if (!home) throw fail(`Google couldn't find ${storeDoc.name}'s address. Check it in Settings → Stores.`, 409, 'store-address');
+    if (!home) throw fail(`Google couldn't find ${storeDoc.name}'s address. Check it in Settings → Stores & territories.`, 409, 'store-address');
     const found = results.filter((entry) => entry.location);
     if (found.length) {
       const away = await drivesFrom(key, home, found.map((entry) => entry.location));
@@ -272,7 +272,7 @@ async function route(storeDoc, stops, { optimize = true } = {}) {
   const key = await serverKey();
   const homeLine = needStoreAddress(storeDoc);
   const home = await locate(key, homeLine);
-  if (!home) throw fail(`Google couldn't find ${storeDoc.name}'s address. Check it in Settings → Stores.`, 409, 'store-address');
+  if (!home) throw fail(`Google couldn't find ${storeDoc.name}'s address. Check it in Settings → Stores & territories.`, 409, 'store-address');
   const places = await Promise.all(stops.map((stop) => locate(key, stop.address)));
   const lost = stops.filter((stop, index) => !places[index]);
   if (lost.length) throw fail(`Google couldn't find the address for order ${lost.map((stop) => `#${stop.reference}`).join(', ')}. Untick it, or check the address with the customer.`);

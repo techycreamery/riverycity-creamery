@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import TerritoryForm from './TerritoryForm';
 
 const DAYS = [
   ['mon', 'Monday'],
@@ -12,8 +13,12 @@ const DAYS = [
 
 const defaultHours = () => Object.fromEntries(DAYS.map(([day]) => [day, { closed: false, open: '12:00', close: '22:00' }]));
 
+const NEW_TERRITORY = 'new';
+
 const blank = () => ({
   name: '',
+  territoryId: '',
+  newTerritory: '',
   address: { street: '', city: 'Missoula', state: 'MT', zip: '' },
   phone: '',
   email: '',
@@ -47,10 +52,30 @@ function hoursLine(hours = {}) {
   return groups.map((group) => `${group.names.length > 1 ? `${group.names[0]}–${group.names.at(-1)}` : group.names[0]} ${group.text}`).join(' · ');
 }
 
-// Stores: each shop's address, owner, weekly hours and closed days. Pickup times on the
+// The list on the left: each territory with its stores and the groups inside it
+// indented under it. Stores without a territory come first.
+function placeRows(stores, territories) {
+  const known = new Set(territories.map((entry) => entry._id));
+  const rows = stores.filter((store) => !known.has(store.territoryId)).map((entry) => ({ kind: 'store', entry, depth: 0 }));
+  const walk = (parentId, depth) => {
+    for (const entry of territories) {
+      if ((known.has(entry.parentId) ? entry.parentId : '') !== parentId || depth > 20) continue;
+      rows.push({ kind: 'territory', entry, depth });
+      for (const store of stores) if (store.territoryId === entry._id) rows.push({ kind: 'store', entry: store, depth: depth + 1 });
+      walk(entry._id, depth + 1);
+    }
+  };
+  walk('', 0);
+  return rows;
+}
+
+// Settings → Stores & territories. Stores: each shop's territory, address, owner, weekly hours and closed days. Pickup times on the
 // website come from these hours, and orders are checked against them.
-function StoresPanel({ request, canEdit }) {
+function StoresPanel({ request, canEdit, canTerritories }) {
   const [stores, setStores] = useState([]);
+  const [territories, setTerritories] = useState([]);
+  // The territory open on the right ({} for a new one), instead of a store.
+  const [territory, setTerritory] = useState(null);
   const [form, setForm] = useState(null);
   const [editingId, setEditingId] = useState('');
   const [error, setError] = useState('');
@@ -62,7 +87,9 @@ function StoresPanel({ request, canEdit }) {
 
   const load = async () => {
     try {
-      setStores((await request('/stores')).stores || []);
+      const payload = await request('/stores');
+      setStores(payload.stores || []);
+      setTerritories(payload.territories || []);
     } catch (loadError) {
       setError(loadError.message);
     }
@@ -78,9 +105,18 @@ function StoresPanel({ request, canEdit }) {
     if (!levels.copied && !levels.kept) return ` ${from} has no Low at levels to copy.`;
     return ` Copied ${levels.copied} stock level${levels.copied === 1 ? '' : 's'} from ${from}${levels.kept ? `; kept ${levels.kept} already set here` : ''}.`;
   };
-  const startNew = () => {
+  const openTerritory = (entry) => {
+    setForm(null);
     setEditingId('');
-    setForm(blank());
+    setError('');
+    setNote('');
+    setTerritory(entry);
+  };
+  const territoryPick = (id = '') => ({ territoryId: id || (territories.length === 1 ? territories[0]._id : ''), newTerritory: '' });
+  const startNew = () => {
+    setTerritory(null);
+    setEditingId('');
+    setForm({ ...blank(), ...territoryPick() });
     setLevelsFrom(stores[0]?._id || '');
     setError('');
     setNote('');
@@ -105,8 +141,9 @@ function StoresPanel({ request, canEdit }) {
   const edit = (store) => {
     setLevelsFrom(stores.find((entry) => entry._id !== store._id)?._id || '');
     setReplaceLevels(false);
+    setTerritory(null);
     setEditingId(store._id);
-    setForm({ ...blank(), ...store, address: { ...blank().address, ...store.address }, owner: { ...blank().owner, ...store.owner }, hours: { ...defaultHours(), ...store.hours }, closedDates: store.closedDates || [], deliveryZips: (store.deliveryZips || []).join(', '), deliveryFee: store.deliveryFee ?? '' });
+    setForm({ ...blank(), ...store, address: { ...blank().address, ...store.address }, owner: { ...blank().owner, ...store.owner }, hours: { ...defaultHours(), ...store.hours }, closedDates: store.closedDates || [], deliveryZips: (store.deliveryZips || []).join(', '), deliveryFee: store.deliveryFee ?? '', newTerritory: '' });
     setError('');
     setNote('');
   };
@@ -122,9 +159,11 @@ function StoresPanel({ request, canEdit }) {
     setError('');
     try {
       let copied = '';
-      if (editingId) await request(`/stores/${editingId}`, { method: 'PATCH', body: form });
+      const isNew = form.territoryId === NEW_TERRITORY;
+      const body = { ...form, territoryId: isNew ? undefined : form.territoryId, newTerritory: isNew ? form.newTerritory : undefined };
+      if (editingId) await request(`/stores/${editingId}`, { method: 'PATCH', body });
       else {
-        const payload = await request('/stores', { method: 'POST', body: { ...form, copyLevelsFrom: levelsFrom } });
+        const payload = await request('/stores', { method: 'POST', body: { ...body, copyLevelsFrom: levelsFrom } });
         copied = levelsNote(payload.levels, levelsFrom);
       }
       setNote(`Saved ${form.name}.${copied}`);
@@ -152,35 +191,66 @@ function StoresPanel({ request, canEdit }) {
     }
   };
 
+  const rows = placeRows(stores, territories);
   return (
     <div className="admin-grid-two stores-layout">
       <section className="admin-card">
         <div className="admin-panel-head">
-          <h2>Stores</h2>
-          {canEdit ? (
-            <button type="button" className="admin-button admin-button-primary" onClick={startNew}>
-              + Add store
-            </button>
-          ) : null}
+          <h2>Stores &amp; territories</h2>
+          <div className="admin-actions">
+            {canTerritories ? (
+              <button type="button" className="admin-button" onClick={() => openTerritory({})}>
+                + Add territory
+              </button>
+            ) : null}
+            {canEdit ? (
+              <button type="button" className="admin-button admin-button-primary" onClick={startNew}>
+                + Add store
+              </button>
+            ) : null}
+          </div>
         </div>
+        <p className="admin-muted">Every store belongs to a territory, usually run by one owner. Territories can sit inside bigger groups, like a region.</p>
+        {error && !form ? <p className="admin-error" role="alert">{error}</p> : null}
         {note ? <p className="admin-note">{note}</p> : null}
         <div className="admin-list">
-          {stores.map((store) => (
-            <button key={store._id} type="button" className={`admin-row store-row${editingId === store._id ? ' is-selected' : ''}`} onClick={() => edit(store)}>
-              <strong>{store.name}</strong>
-              {!store.active ? <span className="admin-pill">Off</span> : null}
-              {store.active && !store.pickup ? <span className="admin-pill">No pickup</span> : null}
-              <span className="admin-muted">
-                {[store.address?.street, store.address?.city, store.address?.state].filter(Boolean).join(', ')}
-                {store.owner?.name ? ` · Owner: ${store.owner.name}` : ''}
-              </span>
-              <span className="admin-muted store-hours-line">{hoursLine(store.hours)}</span>
+          {rows.map(({ kind, entry, depth }) => (kind === 'territory' ? (
+            <button key={entry._id} type="button" className={`admin-row territory-row${territory?._id === entry._id ? ' is-selected' : ''}`} style={{ marginLeft: depth * 18 }} onClick={() => openTerritory(entry)}>
+              <strong>{entry.name}</strong>
+              <span className="admin-muted">{entry.level}{entry.storeIds.length || territories.some((group) => group.parentId === entry._id) ? '' : ' · no stores yet'}</span>
             </button>
-          ))}
+          ) : (
+            <button key={entry._id} type="button" className={`admin-row store-row${editingId === entry._id ? ' is-selected' : ''}`} style={{ marginLeft: depth * 18 }} onClick={() => edit(entry)}>
+              <strong>{entry.name}</strong>
+              {!entry.territoryId ? <span className="admin-pill admin-pill-pending">Needs a territory</span> : null}
+              {!entry.active ? <span className="admin-pill">Off</span> : null}
+              {entry.active && !entry.pickup ? <span className="admin-pill">No pickup</span> : null}
+              <span className="admin-muted">
+                {[entry.address?.street, entry.address?.city, entry.address?.state].filter(Boolean).join(', ')}
+                {entry.owner?.name ? ` · Owner: ${entry.owner.name}` : ''}
+              </span>
+              <span className="admin-muted store-hours-line">{hoursLine(entry.hours)}</span>
+            </button>
+          )))}
         </div>
       </section>
 
-      {form ? (
+      {territory ? (
+        <TerritoryForm
+          key={territory._id || 'new'}
+          territory={territory}
+          territories={territories}
+          stores={stores}
+          canEdit={canTerritories}
+          request={request}
+          onSaved={async (text) => {
+            setTerritory(null);
+            setNote(text);
+            await load();
+          }}
+          onClose={() => setTerritory(null)}
+        />
+      ) : form ? (
         <form className="admin-card admin-form-card" onSubmit={save}>
           <h2>{editingId ? form.name || 'Store' : 'New store'}</h2>
           {error ? <p className="admin-error">{error}</p> : null}
@@ -189,6 +259,26 @@ function StoresPanel({ request, canEdit }) {
               Store name
               <input value={form.name} onChange={(event) => setField('name', event.target.value)} placeholder="Steel Barrel Creamery Missoula" required />
             </label>
+
+            <div className="admin-field-row">
+              <label>
+                Territory
+                <select value={form.territoryId} disabled={Boolean(editingId) && !canTerritories} required={canTerritories || !editingId} onChange={(event) => setField('territoryId', event.target.value)}>
+                  <option value="">{editingId && !canTerritories ? 'None' : 'Choose one…'}</option>
+                  {territories.map((entry) => (
+                    <option key={entry._id} value={entry._id}>{entry.name}{entry.level === 'Territory' ? '' : ` (${entry.level})`}</option>
+                  ))}
+                  {canTerritories ? <option value={NEW_TERRITORY}>+ New territory…</option> : null}
+                </select>
+              </label>
+              {form.territoryId === NEW_TERRITORY ? (
+                <label>
+                  New territory’s name
+                  <input value={form.newTerritory} maxLength={60} onChange={(event) => setField('newTerritory', event.target.value)} placeholder="Western Montana" required />
+                </label>
+              ) : null}
+            </div>
+            {!canTerritories && !editingId && !territories.length ? <p className="admin-muted">There are no territories yet. Ask an owner to add one first.</p> : null}
 
             <h3>Address</h3>
             <label>
@@ -338,7 +428,7 @@ function StoresPanel({ request, canEdit }) {
         </form>
       ) : (
         <section className="admin-card">
-          <p className="admin-muted">Pick a store to see or change its address, owner and hours.</p>
+          <p className="admin-muted">Pick a store to see or change its territory, address, owner and hours, or a territory to see its stores.</p>
         </section>
       )}
     </div>

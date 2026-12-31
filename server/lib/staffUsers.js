@@ -182,6 +182,15 @@ async function updateUser(id, changes, actingUser) {
   return publicUser(await users.update(id, patch));
 }
 
+// Before deleting a place that sits right under the company: moving its people up
+// would give them their role everywhere, so they have to be moved by hand.
+async function checkNobodyAt(key, name) {
+  const there = (await users.list()).filter((user) => access().assignmentsOf(user).some((entry) => entry.place === key));
+  if (!there.length) return;
+  const names = there.slice(0, 3).map((user) => user.name || user.email).join(', ') + (there.length > 3 ? ` and ${there.length - 3} more` : '');
+  throw Object.assign(new Error(`${names} ${there.length === 1 ? 'works' : 'work'} at ${name}. Change where they work in Users first.`), { status: 400, userFacing: true });
+}
+
 // When a store or group is deleted, people who worked there keep their role one level up.
 async function movePlace(fromKey, toKey) {
   for (const user of await users.list()) {
@@ -193,4 +202,4 @@ async function movePlace(fromKey, toKey) {
   }
 }
 
-module.exports = { checkManages, ROLES, login, googleLogin, fromToken, list, invite, newSetupLink, findByInvite, finishSetup, updateUser, owners, publicUser, movePlace, ENV_OWNER_ID, users };
+module.exports = { checkManages, ROLES, login, googleLogin, fromToken, list, invite, newSetupLink, findByInvite, finishSetup, updateUser, owners, publicUser, movePlace, checkNobodyAt, ENV_OWNER_ID, users };

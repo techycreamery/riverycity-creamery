@@ -57,7 +57,7 @@ function GoogleMapsConnection({ request }) {
       <p className="admin-muted">Shows customers on a map, measures how far each delivery is from the store and finds the best route. "Open in Google Maps" buttons work without it.</p>
       {error ? <p className="account-error">{error}</p> : null}
       {note ? <p className="admin-success">{note}</p> : null}
-      {data?.storesWithoutAddress?.length ? <p className="maps-warning">Distances also need a street address in Settings → Stores for: {data.storesWithoutAddress.join(', ')}.</p> : null}
+      {data?.storesWithoutAddress?.length ? <p className="maps-warning">Distances also need a street address in Settings → Stores &amp; territories for: {data.storesWithoutAddress.join(', ')}.</p> : null}
       <details open={Boolean(maps) && !ready}>
         <summary>How to get the keys</summary>
         <div className="connection-setup">

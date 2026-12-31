@@ -5,7 +5,7 @@ import { heroOn } from './homeBanners';
 import { useSiteConfig, useSlot } from '../lib/siteAnalytics';
 
 // The banner for today (homeBanners.js and bannerDates.js, with staff's changes from
-// the back office). A/B tests (Reports → A/B tests) can change its words and picture.
+// the back office). A/B tests (Website → A/B tests) can change its words and picture.
 function TodaysBanner({ base, waiting }) {
   const eyebrow = useSlot('home.eyebrow', base.eyebrow);
   const title = useSlot('home.headline', base.title);

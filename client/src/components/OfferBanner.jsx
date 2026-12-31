@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useSlot } from '../lib/siteAnalytics';
 import { rememberCode, pendingCode } from './checkoutPerks';
 
-// An offer shown across the site by an A/B test (Reports → A/B tests), or by the
+// An offer shown across the site by an A/B test (Website → A/B tests), or by the
 // winning version of one. With a code, "Use it" saves it for checkout.
 const HIDDEN_ON = /^\/(admin|live-orders|party-orders|checkout|order-complete|pay|schedule|rate)(\/|$)/;
 

@@ -45,7 +45,7 @@ function ChatsPanel({ request, onCompose, onOpenOrder, onRefreshOverview, stores
     <div className={`admin-split${!selected && !error ? ' is-single' : ''}`}>
       <div className="admin-card admin-split-list">
         <div className="admin-panel-head">
-          <h2>Online chats</h2>
+          <h2>Website chats</h2>
           <button type="button" className="admin-link-button" onClick={load}>
             Refresh
           </button>

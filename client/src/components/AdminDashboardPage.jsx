@@ -44,38 +44,38 @@ import DeliveriesPanel from './admin/DeliveriesPanel';
 const TABS = [
   { id: 'Orders', group: 'Work', needs: 'orders.view' },
   { id: 'Deliveries', group: 'Work', needs: 'orders.view' },
-  { id: 'Chats', group: 'Work', needs: 'chats.use' },
   { id: 'Tasks', group: 'Work', needs: 'tasks.use' },
   { id: 'Team Chat', group: 'Work', needs: null },
-  { id: 'Messages', group: 'Work', needs: 'chats.use' },
   { id: 'Customers', group: 'Customers', needs: 'customers.manage' },
+  { id: 'Chats', label: 'Website chats', group: 'Customers', needs: 'chats.use' },
+  { id: 'Messages', label: 'Sent messages', group: 'Customers', needs: 'chats.use' },
   { id: 'Subscriptions', group: 'Customers', needs: 'customers.manage' },
-  { id: 'Mailing List', group: 'Marketing', needs: 'customers.manage' },
-  { id: 'Texts', group: 'Marketing', needs: 'marketing.manage' },
-  { id: 'Campaigns', group: 'Marketing', needs: 'marketing.manage' },
-  { id: 'Rewards', group: 'Marketing', needs: 'marketing.manage' },
-  { id: 'Message builder', group: 'Marketing', needs: 'marketing.manage' },
-  { id: 'Socials', group: 'Marketing', needs: 'marketing.manage' },
   { id: 'Products', group: 'Inventory', needs: 'catalog.view' },
   { id: 'Stock', group: 'Inventory', needs: 'catalog.view' },
   { id: 'Supplier orders', group: 'Inventory', needs: 'catalog.view' },
-  { id: 'Pricing', group: 'Pricing', needs: 'pricing.view' },
-  { id: 'Discounts', group: 'Pricing', needs: 'marketing.manage' },
-  { id: 'Banners', group: 'Website', needs: 'website.manage' },
-  { id: 'Order Page', group: 'Website', needs: 'website.manage' },
-  { id: 'Sales', group: 'Reports', needs: 'reports.view' },
-  { id: 'Traffic', group: 'Reports', needs: 'reports.view' },
-  { id: 'A/B tests', group: 'Reports', needs: 'reports.view' },
   { id: 'Schedule', group: 'Production', needs: 'production.use' },
   { id: 'Recipes', group: 'Production', needs: 'catalog.view' },
   { id: 'Equipment', group: 'Equipment', needs: 'catalog.view' },
-  { id: 'Stores', group: 'Settings', needs: null },
+  { id: 'Pricing', group: 'Pricing', needs: 'pricing.view' },
+  { id: 'Discounts', group: 'Pricing', needs: 'marketing.manage' },
+  { id: 'Campaigns', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Texts', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Socials', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Mailing List', group: 'Marketing', needs: 'customers.manage' },
+  { id: 'Rewards', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Message builder', group: 'Marketing', needs: 'marketing.manage' },
+  { id: 'Banners', group: 'Website', needs: 'website.manage' },
+  { id: 'Order Page', group: 'Website', needs: 'website.manage' },
+  { id: 'A/B tests', group: 'Website', needs: 'reports.view' },
+  { id: 'Sales', group: 'Reports', needs: 'reports.view' },
+  { id: 'Traffic', group: 'Reports', needs: 'reports.view' },
+  { id: 'Stores', label: 'Stores & territories', group: 'Settings', needs: null },
   { id: 'Users', group: 'Settings', needs: 'users.manage' },
+  { id: 'Groups', label: 'Team groups', group: 'Settings', needs: 'team.groups' },
   { id: 'Devices', group: 'Settings', needs: 'devices.manage' },
   { id: 'Notifications', group: 'Settings', needs: null },
   { id: 'Connections', group: 'Settings', needs: 'connections.manage' },
-  { id: 'Site Setup', group: 'Settings', needs: 'site.setup' },
-  { id: 'Groups', group: 'Settings', needs: 'team.groups' }
+  { id: 'Site Setup', group: 'Settings', needs: 'site.setup' }
 ];
 const GROUPS = ['Work', 'Customers', 'Inventory', 'Production', 'Equipment', 'Pricing', 'Marketing', 'Website', 'Reports', 'Settings'];
 
@@ -306,7 +306,7 @@ function AdminDashboardPage() {
         {error ? <p className="account-error">{error}</p> : null}
 
         <button type="button" className="admin-nav-toggle" onClick={() => setNavOpen((open) => !open)} aria-expanded={navOpen}>
-          ☰ {shownTab}
+          ☰ {TABS.find((tab) => tab.id === shownTab)?.label || shownTab}
         </button>
 
         <div className="admin-layout">
@@ -325,7 +325,7 @@ function AdminDashboardPage() {
                         aria-current={shownTab === tab.id ? 'page' : undefined}
                         onClick={() => openTab(tab.id)}
                       >
-                        <span>{tab.id}</span>
+                        <span>{tab.label || tab.id}</span>
                         {badge[tab.id] ? <span className="admin-nav-count">{badge[tab.id]}</span> : null}
                       </button>
                       {tab.id === 'Orders' && shownTab === 'Orders' ? (
@@ -404,7 +404,7 @@ function AdminDashboardPage() {
           {shownTab === 'Recipes' ? <CatalogPanel key="recipes" request={request} canEdit={has('catalog.edit')} canStock={has('catalog.stock')} authHeaders={authHeaders} /> : null}
           {shownTab === 'Equipment' ? <CatalogPanel key="equipment" mode="equipment" request={request} canEdit={has('catalog.edit')} canStock={has('catalog.stock')} authHeaders={authHeaders} /> : null}
           {shownTab === 'Users' ? <UsersPanel request={request} authHeaders={authHeaders} users={users} groups={groups} currentUser={{ ...session.admin, role: profile?.role || role }} onChanged={loadUsers} onCompose={setDraft} rolesEditable={!place || place.all} /> : null}
-          {shownTab === 'Stores' ? <StoresPanel request={request} canEdit={has('website.manage')} /> : null}
+          {shownTab === 'Stores' ? <StoresPanel request={request} canEdit={has('website.manage')} canTerritories={has('territories.manage')} /> : null}
           {shownTab === 'Devices' ? <DevicesPanel request={request} currentUser={session.admin} /> : null}
           {shownTab === 'Groups' ? <GroupsPanel request={request} team={team} groups={groups} onChanged={loadUsers} /> : null}
           </div>
